@@ -1,5 +1,7 @@
-import * as React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
+import { BoardFieldError } from './api.ts'
+import { EditorConfirmation } from './EditorConfirmation.tsx'
 import {
   type Field,
   type Job,
@@ -11,150 +13,230 @@ import {
   stages,
   validate,
 } from './rules.ts'
+
+type SaveResult = Promise<Error | undefined>
+
 export function Editor({
   busy,
-  failure,
   initial,
+  index,
   others,
   close,
   submit,
   remove,
 }: {
   busy: boolean
-  failure: string
   initial: Job
+  index: number
   others: Job[]
   close: () => void
-  submit: (j: Job) => void
-  remove?: () => void
+  submit: (job: Job) => SaveResult
+  remove?: () => SaveResult
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const feedback = useRef<HTMLParagraphElement>(null)
   const [job, set] = useState(initial)
   const [touched, touch] = useState<Partial<Record<Field, boolean>>>({})
-  const [error, warn] = useState('')
-  useEffect(() => {
-    ref.current?.showModal()
+  const [failure, warn] = useState<Error | null>(null)
+  const [prompt, ask] = useState<'discard' | 'delete' | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [partialDate, setPartialDate] = useState(false)
+  const dirty =
+    partialDate || (Object.keys(initial) as (keyof Job)[]).some((key) => initial[key] !== job[key])
+  const field = failure instanceof BoardFieldError && failure.index === index ? failure.field : null
+
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    dialog.querySelector<HTMLInputElement>('#company')?.focus()
+    return () => dialog.close()
   }, [])
-  const props = (k: keyof Job) => ({
-    value: job[k],
-    onChange: (
-      e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-    ) => {
-      set({ ...job, [k]: e.target.value })
-      warn('')
+
+  useEffect(() => {
+    if (!dirty && !busy) return
+    function guard(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [dirty, busy])
+
+  useLayoutEffect(() => {
+    if (busy || !failure) return
+    const target = field ? ref.current?.querySelector<HTMLElement>('#' + field) : feedback.current
+    target?.focus()
+  }, [busy, failure, field])
+
+  function requestClose() {
+    if (busy || prompt) return
+    if (dirty) ask('discard')
+    else close()
+  }
+
+  const props = (key: keyof Job) => ({
+    id: key,
+    name: key,
+    value: job[key],
+    'aria-invalid': field === key,
+    'aria-describedby': field === key ? 'editor-error' : undefined,
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+      if (key === 'until') setPartialDate(event.target.validity.badInput)
+      set({ ...job, [key]: event.target.value })
+      if (!field || field === key) warn(null)
     },
   })
-  function input(field: Field, label: string, limit: number) {
-    const message = touched[field] ? fieldError(job, field) : ''
+
+  function serverError(key: keyof Job) {
+    return field === key && failure instanceof BoardFieldError ? (
+      <span className="alert" id="editor-error" role="alert">
+        {failure.detail}
+      </span>
+    ) : null
+  }
+
+  function input(key: Field, label: string, limit: number) {
+    const message = touched[key] ? fieldError(job, key) : ''
+    const control = props(key)
     return (
-      <div>
-        <label htmlFor={field} style={{ display: 'block' }}>
-          {label}
-        </label>
+      <div className="editor-field">
+        <label htmlFor={key}>{label}</label>
         <input
-          id={field}
-          name={field}
-          style={{ width: '100%' }}
-          {...props(field)}
-          required={field !== 'url'}
+          {...control}
+          required={key !== 'url'}
           maxLength={limit}
-          type={field === 'url' ? 'url' : 'text'}
-          placeholder={field === 'url' ? 'https://example.org/jobs/123' : undefined}
-          aria-invalid={!!message}
-          aria-describedby={message ? field + '-error' : undefined}
-          onBlur={() => touch((previous) => ({ ...previous, [field]: true }))}
+          type={key === 'url' ? 'url' : 'text'}
+          placeholder={key === 'url' ? 'https://example.org/jobs/123' : undefined}
+          aria-invalid={!!message || control['aria-invalid']}
+          aria-describedby={message ? key + '-error' : control['aria-describedby']}
+          onBlur={() => touch((previous) => ({ ...previous, [key]: true }))}
         />
+        {serverError(key)}
         {message && (
-          <p id={field + '-error'} className="alert" role="alert">
+          <p id={key + '-error'} className="alert" role="alert">
             {message}
           </p>
         )}
       </div>
     )
   }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || prompt) return
+    touch({ company: true, role: true, url: true })
+    const invalid = (['company', 'role', 'url'] as const).find((key) => fieldError(job, key))
+    if (invalid) {
+      ref.current?.querySelector<HTMLInputElement>('#' + invalid)?.focus()
+      return
+    }
+    if (!event.currentTarget.querySelector<HTMLInputElement>('#until')?.reportValidity()) return
+    const next = { ...job, company: job.company.trim(), role: job.role.trim(), url: job.url.trim() }
+    try {
+      validate(next)
+      if (others.some((other) => duplicate(other, next)))
+        throw Error('Already tracked. Check the original posting.')
+      warn(null)
+      const error = await submit(next)
+      if (error) warn(error)
+    } catch (error) {
+      warn(error as Error)
+    }
+  }
+
+  async function confirm() {
+    ask(null)
+    if (prompt === 'discard') {
+      close()
+      return
+    }
+    if (!remove) return
+    warn(null)
+    setDeleting(true)
+    const error = await remove()
+    if (error) {
+      setDeleting(false)
+      // The failed delete validated the remaining board, whose row indexes have shifted.
+      warn(new Error(error.message))
+    }
+  }
+
   const until = cooldown(others, job.company)
   return (
-    <dialog
-      ref={ref}
-      onCancel={(e) => (busy ? e.preventDefault() : close())}
-      aria-label="Application editor"
-    >
-      <form
-        inert={busy}
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          touch({ company: true, role: true, url: true })
-          const invalid = (['company', 'role', 'url'] as const).find((field) =>
-            fieldError(job, field),
-          )
-          if (invalid) {
-            ref.current?.querySelector<HTMLInputElement>('#' + invalid)?.focus()
-            return
-          }
-          const date = e.currentTarget.querySelector<HTMLInputElement>('input[type=date]')
-          if (date && !date.reportValidity()) return
-          try {
-            const next = {
-              ...job,
-              company: job.company.trim(),
-              role: job.role.trim(),
-              url: job.url.trim(),
-            }
-            validate(next)
-            if (others.some((j) => duplicate(j, next)))
-              throw Error('Already tracked. Check the original posting.')
-            submit(next)
-          } catch (err) {
-            warn((err as Error).message)
-          }
+    <>
+      <dialog
+        className="editor"
+        ref={ref}
+        aria-label="Application editor"
+        onCancel={(event) => {
+          event.preventDefault()
+          requestClose()
         }}
       >
-        <header>
-          <h2>{remove ? 'Edit application' : 'New application'}</h2>
-          <button type="button" onClick={close}>
-            Cancel
-          </button>
-        </header>
-        {input('company', 'Company', limits.company)}
-        {until && <p className="alert">Company cooldown until {until}</p>}
-        {input('role', 'Role', limits.role)}
-        {input('url', 'Posting URL', limits.url)}
-        <div className="pair">
-          <label>
-            Stage
-            <select {...props('stage')}>
-              {stages.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Reapply from
-            <input type="date" {...props('until')} />
-          </label>
-        </div>
-        <label>
-          Job description
-          <textarea maxLength={limits.jd} rows={4} {...props('jd')} />
-        </label>
-        <p>{hits(job.jd).join(' · ') || 'Paste a description to identify skill keywords.'}</p>
-        <label>
-          Notes
-          <textarea maxLength={limits.notes} rows={2} {...props('notes')} />
-        </label>
-        <p className="alert" role="alert">
-          {error || failure}
-        </p>
-        <footer>
-          {remove && (
-            <button type="button" className="alert" onClick={remove}>
-              Delete
-            </button>
-          )}
-          <button className="primary">Save application</button>
-        </footer>
-      </form>
-    </dialog>
+        <form noValidate onSubmit={save} aria-busy={busy}>
+          <fieldset disabled={busy}>
+            <header>
+              <h2>{remove ? 'Edit application' : 'New application'}</h2>
+              <button type="button" onClick={requestClose}>
+                Cancel
+              </button>
+            </header>
+            {input('company', 'Company', limits.company)}
+            {until && <p className="alert">Company cooldown until {until}</p>}
+            {input('role', 'Role', limits.role)}
+            {input('url', 'Posting URL', limits.url)}
+            <div className="pair">
+              <label>
+                Stage
+                <select {...props('stage')}>
+                  {stages.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                {serverError('stage')}
+              </label>
+              <label>
+                Reapply from
+                <input type="date" {...props('until')} />
+                {serverError('until')}
+              </label>
+            </div>
+            <label>
+              Job description
+              <textarea maxLength={limits.jd} rows={4} {...props('jd')} />
+            </label>
+            {serverError('jd')}
+            <p>{hits(job.jd).join(' · ') || 'Paste a description to identify skill keywords.'}</p>
+            <label>
+              Notes
+              <textarea maxLength={limits.notes} rows={2} {...props('notes')} />
+            </label>
+            {serverError('notes')}
+            {failure && !field && (
+              <p className="alert" ref={feedback} role="alert" tabIndex={-1}>
+                {failure.message}
+              </p>
+            )}
+            <footer>
+              {remove && (
+                <button type="button" className="alert" onClick={() => ask('delete')}>
+                  Delete
+                </button>
+              )}
+              <button className="primary">Save application</button>
+            </footer>
+          </fieldset>
+        </form>
+        <div role="status">{busy ? (deleting ? 'Deleting…' : 'Saving…') : ''}</div>
+      </dialog>
+      {prompt && (
+        <EditorConfirmation
+          action={prompt}
+          initial={initial}
+          keep={() => ask(null)}
+          confirm={confirm}
+        />
+      )}
+    </>
   )
 }

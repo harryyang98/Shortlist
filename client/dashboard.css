@@ -123,3 +123,15 @@ article,dialog{padding:16px}
 .preview th:first-child{width:30%}
 .preview footer{margin-top:12px}
 }
+
+.editor fieldset{padding:0;margin:0;border:0;min-width:0}
+.editor-field input{width:100%;margin-top:4px}
+.editor :focus-visible,.editor-confirm :focus-visible,.editor [role=alert]:focus{outline:3px solid #186c60;outline-offset:2px}
+.editor span.alert{display:block;font-size:14px}
+.editor [aria-invalid=true]{border-color:#a04425}
+.editor-confirm{width:min(440px,95%);overflow-wrap:anywhere}
+.editor-confirm p,.editor [role=alert]:not(:empty){margin-top:10px}
+.editor-confirm footer,.editor footer{flex-wrap:wrap}
+.editor-confirm .danger{color:white;background:#a03527;border-color:transparent}
+.editor-confirm .danger:hover{background:#82281e}
+@media(max-width:420px){.editor-confirm button{width:100%}}

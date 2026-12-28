@@ -1,5 +1,17 @@
 import { readSnapshot, type BoardRead } from './boardRead.ts'
-import { type Job, checkSize, validate } from './rules.ts'
+import { type Job, blank, checkSize, validate } from './rules.ts'
+
+export class BoardFieldError extends Error {
+  readonly index: number
+  readonly field: keyof Job
+  readonly detail: string
+  constructor(index: number, field: keyof Job, detail: string) {
+    super('jobs[' + index + '].' + field + ': ' + detail)
+    this.index = index
+    this.field = field
+    this.detail = detail
+  }
+}
 
 async function request(options: RequestInit): Promise<BoardRead> {
   let response: Response
@@ -19,12 +31,14 @@ async function request(options: RequestInit): Promise<BoardRead> {
   if (response.status === 413) throw Error('Board too large. Shorten descriptions or notes.')
   if (!response.ok) {
     const problem = await new Response(bytes).json().catch(() => null)
-    const first = Object.entries<string[]>(problem?.errors ?? {})[0]
-    throw Error(
-      first
-        ? first[0] + ': ' + first[1][0]
-        : 'Board request failed (' + response.status + '). Try again.',
-    )
+    const [path, messages] = Object.entries(problem?.errors ?? {})[0] ?? []
+    if (Array.isArray(messages) && typeof messages[0] === 'string' && messages[0]) {
+      const match = /^jobs\[(\d+)\]\.([a-z]+)$/.exec(path)
+      if (match && Object.hasOwn(blank, match[2]))
+        throw new BoardFieldError(Number(match[1]), match[2] as keyof Job, messages[0])
+      throw Error(path + ': ' + messages[0])
+    }
+    throw Error('Board request failed (' + response.status + '). Try again.')
   }
   return readSnapshot(bytes)
 }

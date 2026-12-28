@@ -1,3 +1,4 @@
+import { checkEditor } from './tests/editor-browser.mjs'
 import { checkImport } from './tests/import-browser.mjs'
 import { checkRecovery } from './tests/recovery-browser.mjs'
 import { checkFavicon } from './tests/favicon.mjs'
@@ -8,6 +9,7 @@ const origin = process.env.TEST_ORIGIN
 assert.ok(origin, 'Use a disposable test server')
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] })
 try {
+  await checkEditor(browser, origin)
   await checkRecovery(browser, origin)
   const page = await browser.newPage()
   page.setDefaultTimeout(8000)
@@ -49,7 +51,7 @@ try {
   await click('My board')
   await page.getByText('Test Engineer', { exact: true }).waitFor()
   assert.equal(await rows.count(), 1)
-  await click('Edit')
+  await click('Edit Test Engineer at Test')
   assert.equal(await stage.inputValue(), 'Interview')
   const notes = page.getByLabel('Notes')
   await notes.fill('Draft in stale editor')
@@ -69,17 +71,18 @@ try {
     .waitFor()
   assert.equal(await notes.inputValue(), 'Draft in stale editor')
   await click('Cancel')
+  await click('Discard changes')
   await click('My board')
   await page.locator('main[aria-busy=false]').waitFor()
-  await click('Edit')
+  await click('Edit Test Engineer at Test')
   assert.equal(await notes.inputValue(), 'Other tab')
-  page.once('dialog', (dialog) => dialog.accept())
   await click('Delete')
+  await click('Delete application')
   await page.getByText(/Add your first job/).waitFor()
   await checkImport(page, endpoint, board)
-  await click('Edit')
-  page.once('dialog', (dialog) => dialog.accept())
+  await click('Edit Test Engineer at Test')
   await click('Delete')
+  await click('Delete application')
   await page.getByText(/Add your first job/).waitFor()
   assert.deepEqual(errors, [])
   console.log('Desktop and mobile layout, filters, isolated boards and persistence passed.')
