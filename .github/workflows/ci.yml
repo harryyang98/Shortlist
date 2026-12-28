@@ -16,6 +16,8 @@ jobs:
       - run: docker compose up -d --build
       - run: curl --retry 15 --retry-all-errors --retry-delay 2 -fsS "$TEST_ORIGIN/health"
       - run: npm test
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+      - run: npm run browser
       - if: failure()
         run: docker compose logs
       - if: always()
