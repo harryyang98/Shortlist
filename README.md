@@ -32,6 +32,8 @@ Escape and Cancel close an unchanged editor immediately. With unsaved changes, [
 
 A failed save keeps the draft open. Correct the highlighted field or follow the error message. After a conflict, copy your edits before discarding and reloading My board. Drafts live in memory only. Browsers may suppress the reload or close warning, particularly on mobile.
 
+The list and editor show the latest saved **Reapply from** date for each company. The reminder clears at the start of that date in your browser’s local time, including when you return to a suspended tab. It never blocks an application. Changes to a date take effect when you save.
+
 ### Upgrade and backups
 
 Existing PostgreSQL installations reuse the board table and JSONB format. Keep the same Compose project name, volume and database password. Back up first.

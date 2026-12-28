@@ -7,6 +7,7 @@ import { planImport, type ImportPlan } from './importPlan.ts'
 import { downloadJson } from './download.ts'
 import { BoardRecovery } from './Recovery.tsx'
 import { sample } from './sample.ts'
+import { useLocalDay } from './useLocalDay.ts'
 import { Editor } from './Editor.tsx'
 import { Overview, colors } from './Overview.tsx'
 import { loadBoard, storeBoard } from './api.ts'
@@ -118,7 +119,8 @@ function App() {
     }
   }
 
-  const dates = useMemo(() => cooldowns(jobs), [jobs])
+  const today = useLocalDay()
+  const dates = useMemo(() => cooldowns(jobs, today), [jobs, today])
   const skills = useMemo(() => jobs.map((j) => hits(j.jd)), [jobs])
   const visible = jobs
     .map((j, i) => ({ j, i }))
@@ -341,6 +343,7 @@ function App() {
       )}
       {editing !== null && (
         <Editor
+          dates={dates}
           busy={busy}
           index={Math.max(0, editing)}
           initial={jobs[editing] ?? blank}

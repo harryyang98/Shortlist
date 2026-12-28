@@ -5,7 +5,7 @@ import { EditorConfirmation } from './EditorConfirmation.tsx'
 import {
   type Field,
   type Job,
-  cooldown,
+  norm,
   duplicate,
   fieldError,
   hits,
@@ -17,6 +17,7 @@ import {
 type SaveResult = Promise<Error | undefined>
 
 export function Editor({
+  dates,
   busy,
   initial,
   index,
@@ -25,6 +26,7 @@ export function Editor({
   submit,
   remove,
 }: {
+  dates: ReadonlyMap<string, string>
   busy: boolean
   initial: Job
   index: number
@@ -161,7 +163,7 @@ export function Editor({
     }
   }
 
-  const until = cooldown(others, job.company)
+  const until = dates.get(norm(job.company))
   return (
     <>
       <dialog
