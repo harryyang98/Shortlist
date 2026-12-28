@@ -86,3 +86,40 @@ article,dialog{padding:16px}
 .recovery dt{font-weight:600}
 .recovery footer{flex-wrap:wrap}
 .recovery button:disabled{cursor:not-allowed}
+
+.preview{width:min(740px,95%);overflow-wrap:anywhere}
+.preview[open]{display:flex;flex-direction:column}
+.preview> :not(.review-list){flex-shrink:0}
+.preview header{margin-bottom:12px}
+.preview h2{font-size:23px;letter-spacing:-.7px}
+.preview .categories{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 12px}
+.preview .categories button{padding:7px 11px;font-size:13px}
+.preview .categories button[aria-pressed=true]{color:white;background:#175f54}
+.preview button:disabled{cursor:not-allowed}
+.review-list{overflow:auto;max-height:51dvh;min-height:120px;overscroll-behavior:contain;border-block:1px solid #d9e0e7}
+.review-row{display:grid;grid-template-columns:114px minmax(0,1fr);gap:12px;padding:14px 4px}
+.review-row+.review-row{border-top:1px solid #e7ebef}
+.review-meta{color:#596b7d;font-size:13px}
+.review-meta strong{display:table;border-radius:5px;background:#edf1f5;padding:2px 7px;margin-top:4px}
+.review-meta .conflict{color:#804504;background:#fff0cf}
+.review-meta .invalid{color:#a32728;background:#ffe8e8}
+.review-meta .new{color:#175f54;background:#e4f4ee}
+.preview summary{cursor:pointer;font-weight:600;font-size:14px;color:#175f54;margin-top:6px}
+.preview table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;text-align:left;margin-top:8px}
+.preview th,.preview td{padding:6px;border-block:1px solid #e1e6ed;vertical-align:top;white-space:pre-wrap}
+.preview thead{background:#f5f7fa}
+.preview th:first-child{width:24%}
+.preview .acknowledge{display:flex;align-items:center;gap:9px}
+.preview .acknowledge input{width:17px;height:17px;flex-shrink:0;margin:0;accent-color:#175f54}
+.preview footer{flex-wrap:wrap}
+@media(max-width:560px){
+.review-row{grid-template-columns:1fr;gap:6px}
+.review-meta{display:flex;align-items:center;gap:8px}
+.review-meta strong{margin:0}
+.preview footer button{flex:1;padding:8px}
+.preview header{margin-bottom:4px}
+.preview .categories{margin:10px 0}
+.preview .categories button{padding:6px 9px}
+.preview th:first-child{width:30%}
+.preview footer{margin-top:12px}
+}

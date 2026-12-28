@@ -1,13 +1,5 @@
 import { readSnapshot, type BoardRead } from './boardRead.ts'
-import { type Job, limits, validate } from './rules.ts'
-
-export function checkSize(jobs: Job[]) {
-  if (jobs.length > limits.jobs)
-    throw Error('A board holds at most ' + limits.jobs + ' applications.')
-  const body = JSON.stringify({ revision: '0'.repeat(36), jobs })
-  if (new Blob([body]).size > limits.bytes)
-    throw Error('Board exceeds the request size limit. Shorten descriptions or notes.')
-}
+import { type Job, checkSize, validate } from './rules.ts'
 
 async function request(options: RequestInit): Promise<BoardRead> {
   let response: Response

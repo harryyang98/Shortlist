@@ -30,7 +30,17 @@ Build the client before running or publishing the API. It writes static files to
 
 Existing PostgreSQL installations reuse the board table and JSONB format. Keep the same Compose project name, volume and database password. Back up first.
 
-For the old file store, keep a private copy of `api/data/board.json`. Select **My board → Import JSON** and choose that copy or a browser export. Check the count and notes before retiring the old store. Imports keep existing records and skip duplicates. Exported JSON contains plaintext notes and descriptions. Keep it outside the repository.
+For the old file store, keep a private copy of `api/data/board.json`. Select **My board → Import JSON** and choose that copy or a browser export. Check the count and notes before retiring the old store. Review the preview before confirming. Exported JSON contains plaintext notes and descriptions. Keep it outside the repository.
+
+### Preview an import
+
+On the local app, select the intended board before choosing **Import JSON**. The [import preview](docs/import-preview.png) runs in the browser. Filter by category and expand a conflict to compare fields. Row numbers start at one and refer to the original board or the input file.
+
+- **New** rows are candidates for a single save. **Exact repeats** match all seven application fields and are skipped.
+- **Conflicts** match the posting URL or the company and role when a URL is missing, but differ in at least one field. The current board or first accepted file row wins. Acknowledge all conflicts to skip them, or cancel and revise the file. If two hiring cycles share a title, distinct posting URLs let you keep both.
+- **Invalid** rows block the entire import. Correct them and select the file again. The file and merged request must each fit the size limit. Empty and duplicate-only previews cannot trigger a save.
+
+**Download skipped rows** includes the affected input records, reasons and match references. Keep the report private. It is a review file, not a restorable backup. Only confirming an import writes to My board. If another tab saves first, cancel, reload My board and preview the file again.
 
 ### Recover a personal board
 
@@ -54,7 +64,7 @@ Links are optional. Store the original URL for navigation and backup. Compare a 
 - Compare ASCII and internationalized spellings of the same domain together. Ignore default ports, trailing slashes, fragments and case-insensitive `utm_` parameters.
 - Decode unreserved ASCII path escapes once. For example, `/jobs/%41` matches `/jobs/A`. Preserve path case and keep `%2F` distinct from a slash.
 - Sort query keys while preserving repeated-value order. Keep job identifiers and other parameters. Sites using fragments alone for job IDs remain a limitation.
-- If two stored links now match, [Board recovery](docs/posting-collision.png) retains both rows for review. Download the originals and correct the affected links before saving. Imports still skip duplicates.
+- If two stored links now match, [Board recovery](docs/posting-collision.png) retains both rows for review. Download the originals and correct the affected links before saving. Import previews flag matching URLs before confirmation.
 
 See [shared URL fixtures](tests/posting-urls.mjs) for examples exercised against both runtimes.
 
