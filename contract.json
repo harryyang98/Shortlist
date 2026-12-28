@@ -1,0 +1,10 @@
+{
+  "stages": ["Saved", "Applied", "Interview", "Offer", "Rejected", "Closed"],
+  "company": 120,
+  "role": 160,
+  "url": 4096,
+  "jd": 100000,
+  "notes": 20000,
+  "jobs": 2000,
+  "bytes": 16777216
+}

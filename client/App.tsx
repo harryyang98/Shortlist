@@ -1,0 +1,319 @@
+import { useMemo, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  type Job,
+  type Board,
+  blank,
+  stages,
+  norm,
+  hits,
+  limits,
+  mergeBackup,
+  backupJobs,
+  cooldowns,
+} from './rules.ts'
+import { sample } from './sample.ts'
+import { Editor } from './Editor.tsx'
+import { Overview, colors } from './Overview.tsx'
+import { loadBoard, storeBoard, checkSize } from './api.ts'
+declare const SHORTLIST_DEMO: boolean
+const publicDemo = SHORTLIST_DEMO
+
+function App() {
+  const [demo, mode] = useState(true)
+  const [examples, update] = useState(sample)
+  const [board, setBoard] = useState<Board | null>(null)
+  const [busy, lock] = useState(false)
+  const [notice, say] = useState('')
+  const [stage, byStage] = useState('')
+  const [skill, bySkill] = useState('')
+  const [query, search] = useState('')
+  const [editing, edit] = useState<number | null>(null)
+  const file = useRef<HTMLInputElement>(null)
+  const jobs = demo ? examples : (board?.jobs ?? [])
+  const filter = (s = '', k = '') => {
+    byStage(s)
+    bySkill(k)
+  }
+  function reset() {
+    filter()
+    search('')
+  }
+
+  async function open(isDemo: boolean) {
+    if (publicDemo || busy) return
+    reset()
+    say('')
+    if (!isDemo) {
+      lock(true)
+      try {
+        setBoard(await loadBoard())
+      } catch {
+        say('Could not load your board. Start the local API and try again.')
+        return
+      } finally {
+        lock(false)
+      }
+    }
+    mode(isDemo)
+  }
+
+  async function save(next: Job[], message = '') {
+    if (busy) return
+    say('')
+    lock(true)
+    try {
+      checkSize(next)
+      if (publicDemo || demo) {
+        update(next)
+        edit(null)
+        say(message)
+        return
+      }
+      if (!board) throw Error('Reload the board.')
+      setBoard(await storeBoard(board.revision, next))
+      edit(null)
+      say(message || 'Saved')
+    } catch (e) {
+      const reason = (e as Error).message
+      say('Could not confirm save. ' + reason)
+    } finally {
+      lock(false)
+    }
+  }
+
+  function backup() {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(jobs)], { type: 'application/json' }))
+    a.download = 'shortlist.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+  }
+
+  async function restore(input: HTMLInputElement) {
+    const item = input.files?.[0]
+    input.value = ''
+    if (!item) return
+    lock(true)
+    try {
+      if (item.size > limits.bytes) throw Error()
+      const merged = mergeBackup(jobs, backupJobs(JSON.parse(await item.text())))
+      await save(
+        merged,
+        'Imported ' + (merged.length - jobs.length) + ' applications. Duplicates skipped.',
+      )
+    } catch {
+      say('Invalid backup. No applications imported.')
+    } finally {
+      lock(false)
+    }
+  }
+
+  const dates = useMemo(() => cooldowns(jobs), [jobs])
+  const skills = useMemo(() => jobs.map((j) => hits(j.jd)), [jobs])
+  const visible = jobs
+    .map((j, i) => ({ j, i }))
+    .filter(
+      ({ j, i }) =>
+        (!stage || stage === j.stage) &&
+        (!skill || skills[i].includes(skill)) &&
+        norm([j.company, j.role, j.notes].join(' ')).includes(norm(query)),
+    )
+  return (
+    <>
+      <nav>
+        <div>
+          <strong>
+            <span>✓</span> Shortlist
+          </strong>
+          {publicDemo ? (
+            <div className="controls">
+              <button
+                onClick={() => {
+                  update(sample)
+                  reset()
+                  say('Sample data restored.')
+                }}
+              >
+                Reset demo
+              </button>
+              <a
+                href="https://github.com/harryyang98/Shortlist"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub ↗
+              </a>
+            </div>
+          ) : (
+            <div className="switch">
+              {['Sample board', 'My board'].map((s, i) => (
+                <button
+                  key={s}
+                  disabled={busy}
+                  aria-pressed={demo === (i === 0)}
+                  onClick={() => open(i === 0)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </nav>
+      <main aria-busy={busy}>
+        <header>
+          <div>
+            <h1>Application dashboard</h1>
+            <p>
+              {publicDemo
+                ? 'Interactive demo · Use fictional data only. Changes disappear on refresh.'
+                : demo
+                  ? 'Fictional sample data · Resets on refresh'
+                  : 'Personal data · Saved on your local server'}
+            </p>
+          </div>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => {
+              say('')
+              edit(-1)
+            }}
+          >
+            + Add job
+          </button>
+        </header>
+        <div role="status">{busy ? 'Working…' : notice}</div>
+        <Overview skills={skills} jobs={jobs} stage={stage} skill={skill} filter={filter} />
+        <article className="list">
+          <header>
+            <h2>
+              Applications <small>{visible.length}</small>
+            </h2>
+            <div className="controls">
+              <input
+                type="search"
+                placeholder="Search company, role or notes"
+                aria-label="Search"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+              <select
+                value={stage}
+                aria-label="Filter stage"
+                onChange={(e) => byStage(e.target.value)}
+              >
+                <option value="">All stages</option>
+                {stages.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+          </header>
+          {(skill || stage || query) && (
+            <button className="clear" onClick={reset}>
+              Clear filters {skill} ×
+            </button>
+          )}
+          {!visible.length && (
+            <p>
+              {jobs.length
+                ? 'No results for these filters.'
+                : publicDemo
+                  ? 'Add a job or reset the demo.'
+                  : 'Add your first job or import a Shortlist JSON backup.'}
+            </p>
+          )}
+          {visible.map(({ j, i }) => {
+            const until = dates.get(norm(j.company))
+            return (
+              <div className="row" key={i}>
+                <div className="company">
+                  <b style={{ color: colors[i % 4] }}>{j.company.slice(0, 2).toUpperCase()}</b>
+                  <div>
+                    <strong>{j.role}</strong>
+                    <br />
+                    {j.url ? (
+                      <a href={j.url} target="_blank" rel="noopener noreferrer">
+                        {j.company} ↗
+                      </a>
+                    ) : (
+                      j.company
+                    )}
+                    {until && <div className="alert">Reapply from {until}</div>}
+                  </div>
+                </div>
+                <div className="tags">
+                  {skills[i].slice(0, 3).map((s) => (
+                    <span key={s}>{s}</span>
+                  ))}
+                </div>
+                <select
+                  disabled={busy}
+                  aria-label={j.company + ' stage'}
+                  value={j.stage}
+                  style={{ borderLeft: '4px solid ' + colors[stages.indexOf(j.stage)] }}
+                  onChange={(e) =>
+                    save(jobs.map((x) => (x === j ? { ...j, stage: e.target.value } : x)))
+                  }
+                >
+                  {stages.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    say('')
+                    edit(i)
+                  }}
+                >
+                  Edit
+                </button>
+              </div>
+            )
+          })}
+          {!publicDemo && (
+            <footer>
+              <button onClick={backup}>Export JSON</button>
+              <button disabled={busy} onClick={() => file.current?.click()}>
+                Import JSON
+              </button>
+              <input
+                hidden
+                ref={file}
+                type="file"
+                accept=".json"
+                onChange={(e) => restore(e.target)}
+              />
+            </footer>
+          )}
+        </article>
+      </main>
+      {editing !== null && (
+        <Editor
+          busy={busy}
+          failure={notice}
+          initial={jobs[editing] ?? blank}
+          others={jobs.filter((_, i) => i !== editing)}
+          close={() => edit(null)}
+          submit={(j) => {
+            reset()
+            save(editing < 0 ? [j, ...jobs] : jobs.map((x, i) => (i === editing ? j : x)))
+          }}
+          remove={
+            editing < 0
+              ? undefined
+              : () => {
+                  if (confirm('Delete this application and its cooldown?'))
+                    save(jobs.filter((_, i) => i !== editing))
+                }
+          }
+        />
+      )}
+    </>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<App />)

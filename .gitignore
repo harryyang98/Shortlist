@@ -6,6 +6,5 @@ data/
 *.user
 *.log
 shortlist.json
-web/dashboard.js
-web/dashboard.css
-web/dashboard.html
+api/wwwroot/
+dist/
