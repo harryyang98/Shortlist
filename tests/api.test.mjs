@@ -15,7 +15,8 @@ test('board contract on a disposable server', { skip: !base }, async () => {
   const initial = await read()
   assert.deepEqual(initial.jobs, [], 'Use an empty test database')
   const {revision} = initial
-  for (const invalid of [{stage:'Other'}, {until:'2026-02-31'}, {url:'javascript:void(0)'}, {role:' '}]) {
+  for (const invalid of [{stage:'Other'}, {until:'2026-02-31'}, {url:'javascript:void(0)'}, {role:' '},
+    {company:'test'}, {role:'tetst'}, {company:'333'}, {role:'...'}, {url:'https://test..com'}]) {
     assert.equal((await write(revision,[{...job,...invalid}])).status,400)
   }
   const tracking = {...job,url:job.url+'?utm_source=news'}
