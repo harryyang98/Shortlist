@@ -12,13 +12,7 @@ const labels: Record<keyof Job, string> = {
   jd: 'Job description',
 }
 
-export function downloadJson(blob: Blob, name: string) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
-}
+import { downloadJson } from './download.ts'
 
 export function BoardRecovery({
   snapshot,

@@ -11,7 +11,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: node --test tests/rules.test.mjs tests/limits.test.mjs tests/recovery.test.mjs
+      - run: node --test tests/rules.test.mjs tests/limits.test.mjs tests/recovery.test.mjs tests/import.test.mjs
       - run: npm run demo
       - run: node demo-smoke.mjs
   integration:

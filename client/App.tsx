@@ -1,22 +1,15 @@
 import { useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  type Job,
-  blank,
-  stages,
-  norm,
-  hits,
-  limits,
-  mergeBackup,
-  backupJobs,
-  cooldowns,
-} from './rules.ts'
+import { type Job, checkSize, blank, stages, norm, hits, limits, cooldowns } from './rules.ts'
 import type { BoardRead } from './boardRead.ts'
-import { BoardRecovery, downloadJson } from './Recovery.tsx'
+import { ImportPreview } from './ImportPreview.tsx'
+import { planImport, type ImportPlan } from './importPlan.ts'
+import { downloadJson } from './download.ts'
+import { BoardRecovery } from './Recovery.tsx'
 import { sample } from './sample.ts'
 import { Editor } from './Editor.tsx'
 import { Overview, colors } from './Overview.tsx'
-import { loadBoard, storeBoard, checkSize } from './api.ts'
+import { loadBoard, storeBoard } from './api.ts'
 declare const SHORTLIST_DEMO: boolean
 const publicDemo = SHORTLIST_DEMO
 
@@ -31,6 +24,8 @@ function App() {
   const [skill, bySkill] = useState('')
   const [query, search] = useState('')
   const [editing, edit] = useState<number | null>(null)
+  const [preview, setPreview] = useState<{ filename: string; plan: ImportPlan } | null>(null)
+  const importButton = useRef<HTMLButtonElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const jobs = demo ? examples : snapshot?.kind === 'ready' ? snapshot.board.jobs : []
   const filter = (s = '', k = '') => {
@@ -70,12 +65,14 @@ function App() {
         checkSize(next)
         update(next)
         edit(null)
+        setPreview(null)
         say(message)
         return
       }
       if (!board) throw Error('Reload the board.')
       setSnapshot({ kind: 'ready', board: await storeBoard(board.revision, next) })
       edit(null)
+      setPreview(null)
       say(message || 'Saved')
     } catch (e) {
       const reason = (e as Error).message
@@ -92,17 +89,20 @@ function App() {
   async function restore(input: HTMLInputElement) {
     const item = input.files?.[0]
     input.value = ''
-    if (!item) return
+    if (!item || busy || publicDemo) return
     lock(true)
+    say('')
     try {
-      if (item.size > limits.bytes) throw Error()
-      const merged = mergeBackup(jobs, backupJobs(JSON.parse(await item.text())))
-      await save(
-        merged,
-        'Imported ' + (merged.length - jobs.length) + ' applications. Duplicates skipped.',
+      if (item.size > limits.bytes)
+        throw Error('File exceeds the ' + limits.bytes / 1048576 + ' MiB backup limit.')
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await item.arrayBuffer())
+      setPreview({ filename: item.name, plan: planImport(jobs, JSON.parse(text)) })
+    } catch (error) {
+      say(
+        error instanceof SyntaxError || error instanceof TypeError
+          ? 'Invalid backup. Choose a UTF-8 JSON file.'
+          : (error as Error).message,
       )
-    } catch {
-      say('Invalid backup. No applications imported.')
     } finally {
       lock(false)
     }
@@ -287,7 +287,7 @@ function App() {
           {!publicDemo && (
             <footer>
               <button onClick={backup}>Export JSON</button>
-              <button disabled={busy} onClick={() => file.current?.click()}>
+              <button ref={importButton} disabled={busy} onClick={() => file.current?.click()}>
                 Import JSON
               </button>
               <input
@@ -301,6 +301,30 @@ function App() {
           )}
         </article>
       </main>
+      {!publicDemo && preview && (
+        <ImportPreview
+          {...preview}
+          busy={busy}
+          failure={notice}
+          close={() => {
+            setPreview(null)
+            say('')
+            requestAnimationFrame(() => importButton.current?.focus())
+          }}
+          confirm={(next) => {
+            const added = preview.plan.counts.new
+            save(
+              next,
+              'Imported ' +
+                added +
+                (added === 1 ? ' application.' : ' applications.') +
+                ' Skipped ' +
+                (preview.plan.rows.length - added) +
+                '.',
+            )
+          }}
+        />
+      )}
       {editing !== null && (
         <Editor
           busy={busy}

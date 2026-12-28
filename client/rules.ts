@@ -177,39 +177,10 @@ export function cooldowns(jobs: Job[]) {
   return dates
 }
 
-// FileStore serialized .NET property names, while browser exports are plain arrays.
-export function backupJobs(data: unknown): unknown {
-  if (!data || typeof data !== 'object' || !('Jobs' in data) || !Array.isArray(data.Jobs))
-    return data
-  if (data.Jobs.length > limits.jobs) throw Error('Backup too large.')
-  return data.Jobs.map(({ Company, Role, Stage, Url, Until, Jd, Notes }) => ({
-    company: Company,
-    role: Role,
-    stage: Stage,
-    url: Url,
-    until: Until,
-    jd: Jd,
-    notes: Notes,
-  }))
-}
-
-export function mergeBackup(existing: Job[], incoming: unknown): Job[] {
-  if (!Array.isArray(incoming) || incoming.length > limits.jobs) throw Error('Invalid backup.')
-  const merged = [...existing]
-  const urls = new Set<string>()
-  const titles = new Map<string, boolean>()
-  for (const [index, value] of [...existing, ...incoming].entries()) {
-    validate(value)
-    const title = norm(value.company) + '\n' + norm(value.role)
-    const url = link(value.url)
-    const importing = index >= existing.length
-    if (importing && (url ? urls.has(url) || titles.get(title) : titles.has(title))) continue
-    titles.set(title, !url || !!titles.get(title))
-    if (url) urls.add(url)
-    if (!importing) continue
-    const { company, role, stage, until, jd, notes } = value
-    merged.push({ company, role, stage, until, jd, notes, url: value.url })
-    if (merged.length > limits.jobs) throw Error('Too many applications.')
-  }
-  return merged
+export function checkSize(jobs: Job[]) {
+  if (jobs.length > limits.jobs)
+    throw Error('A board holds at most ' + limits.jobs + ' applications.')
+  const body = JSON.stringify({ revision: '0'.repeat(36), jobs })
+  if (new Blob([body]).size > limits.bytes)
+    throw Error('Board exceeds the request size limit. Shorten descriptions or notes.')
 }
