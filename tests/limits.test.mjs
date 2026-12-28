@@ -31,11 +31,24 @@ test('merging into a full board skips duplicates and rejects overflow atomically
 })
 
 test('cooldowns use the latest future date for each normalized company', () => {
-  const dates = cooldowns([
-    { ...job, company: ' Cedar  Labs ', until: '2099-02-01' },
-    { ...job, company: 'CEDAR LABS', until: '2099-01-01' },
-    { ...job, company: 'Orbit', until: '2000-01-01' },
-    { ...job, company: 'Pine', until: '' },
-  ])
+  const dates = cooldowns(
+    [
+      { ...job, company: ' Cedar  Labs ', until: '2099-02-01' },
+      { ...job, company: 'CEDAR LABS', until: '2099-01-01' },
+      { ...job, company: 'Orbit', until: '2000-01-01' },
+      { ...job, company: 'Pine', until: '' },
+    ],
+    '2024-02-28',
+  )
   assert.deepEqual([...dates], [['cedar labs', '2099-02-01']])
+})
+
+test('a company is eligible on its latest saved date, including leap day', () => {
+  const jobs = [
+    { ...job, company: 'Acme', until: '2024-02-28' },
+    { ...job, company: ' ACME ', until: '2024-02-29' },
+  ]
+  assert.equal(cooldowns(jobs, '2024-02-28').get('acme'), '2024-02-29')
+  assert.equal(cooldowns(jobs, '2024-02-29').size, 0)
+  assert.equal(cooldowns(jobs, '2024-03-01').size, 0)
 })

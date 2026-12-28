@@ -1,3 +1,4 @@
+import { checkCooldowns } from './tests/cooldown-browser.mjs'
 import { checkEditor } from './tests/editor-browser.mjs'
 import { checkImport } from './tests/import-browser.mjs'
 import { checkRecovery } from './tests/recovery-browser.mjs'
@@ -9,6 +10,7 @@ const origin = process.env.TEST_ORIGIN
 assert.ok(origin, 'Use a disposable test server')
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] })
 try {
+  await checkCooldowns(browser, origin)
   await checkEditor(browser, origin)
   await checkRecovery(browser, origin)
   const page = await browser.newPage()

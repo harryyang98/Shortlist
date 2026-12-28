@@ -102,10 +102,6 @@ function duplicate(a: Job, b: Job) {
 }
 export { hits, norm, link, duplicate, nameError }
 
-export function cooldown(jobs: Job[], company: string) {
-  return cooldowns(jobs).get(norm(company))
-}
-
 export type Field = 'company' | 'role' | 'url'
 export function fieldError(job: Job, field: Field) {
   if (field !== 'url') return nameError(job[field], field)
@@ -165,14 +161,12 @@ export function isJob(value: unknown): value is Job {
     })
   )
 }
-export function cooldowns(jobs: Job[]) {
-  const now = new Date()
-  now.setHours(0, 0, 0, 0)
+export function cooldowns(jobs: Job[], today: string) {
   const dates = new Map<string, string>()
   for (const job of jobs) {
     const key = norm(job.company)
-    if (job.until > (dates.get(key) ?? '') && new Date(job.until + 'T00:00:00') > now)
-      dates.set(key, job.until)
+    // Validated YYYY-MM-DD strings sort in calendar order.
+    if (job.until > (dates.get(key) ?? today)) dates.set(key, job.until)
   }
   return dates
 }
