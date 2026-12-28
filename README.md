@@ -4,19 +4,28 @@ A personal job tracker for people who apply to the same companies across multipl
 
 [Build checks](https://github.com/harryyang98/Shortlist/actions)
 
+## React dashboard
+
+The stage chart and skill bars are interactive. Select an interview stage and a skill to see matching roles, or select the centre of the chart to clear both filters. The charts describe the whole board. Each posting contributes at most once per skill. Stage counts are current snapshots, so they do not imply historical conversion rates.
+
+The React and TypeScript client includes the application editor, search, JSON backup tools and separate sample and personal boards. It shares keyword and duplicate rules with the lightweight client.
+
 ## Try it locally
 
-With the .NET 10 SDK, run from the repository root:
+With Node.js 24 and the .NET 10 SDK, run from the repository root:
+
+    npm install
+    npm run build
 
     dotnet run --project api --urls http://127.0.0.1:5187
 
-Open [localhost:5187](http://127.0.0.1:5187). The sample board contains three fictional applications. Switch to **My applications** to use the file-backed board. This mode uses native JavaScript controls and stores records in api/data/board.json. Run one server process per data directory.
+Open the [React dashboard](http://127.0.0.1:5187/dashboard.html). The sample board contains 12 fictional applications. Choose **My board** to use the file-backed store in api/data/board.json. Run one server process per data directory. The [lightweight client](http://127.0.0.1:5187/) also works without npm.
 
 For PostgreSQL and the React + TypeScript stage dashboard, set POSTGRES_PASSWORD in a local .env file to a random alphanumeric value. Then run:
 
     docker compose up --build
 
-Use the same local address. Stop the other server first. Docker keeps records in a named volume. To move between stores, export JSON and import it on the other board. The original standalone Shortlist exports are supported too.
+Open [the Docker dashboard](http://127.0.0.1:5187/). Stop the other server first. Docker keeps records in a named volume. To move between stores, export JSON and import it on the other board. The original standalone Shortlist exports are supported too.
 
 ## What to try
 
@@ -41,11 +50,10 @@ Run the client rules with Node.js 24:
 
     node --test tests/rules.test.mjs
 
-On a fresh disposable instance, set TEST_ORIGIN to http://127.0.0.1:5187 and run npm test. The integration suite writes test records, races two updates and clears its test board. CI builds both containers and runs the suite against an isolated database.
+On a fresh disposable instance, set TEST_ORIGIN to http://127.0.0.1:5187 and run npm test. The integration suite writes test records, races two updates and clears its test board. CI builds both containers and runs the suite against an isolated database. It then runs smoke.mjs with Playwright against Chrome at desktop and mobile widths, checking filters, board isolation and persistence. Use a disposable database for this step as well.
 
 ## Roadmap
 
 - Add accessible reminders for approaching cooldown dates.
 - Persist stage history for time-to-interview analysis.
 - Evaluate opt-in semantic matching against the keyword baseline.
-

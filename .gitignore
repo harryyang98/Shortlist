@@ -7,3 +7,5 @@ data/
 *.log
 shortlist.json
 web/dashboard.js
+web/dashboard.css
+web/dashboard.html
