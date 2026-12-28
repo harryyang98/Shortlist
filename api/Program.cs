@@ -44,14 +44,37 @@ record Board(Guid Revision, Job[] Jobs);
 record Job(string Company, string Role, string Url, string Stage, string Until, string Jd, string Notes)
 {
     public static string Normalize(string text) => Regex.Replace(text.Trim(), @"\s+", " ").ToLowerInvariant();
+    static bool ValidName(string value, bool company)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length > (company ? 120 : 160) ||
+            Regex.IsMatch(value, @"[\p{Cc}<>]|https?://|www\.", RegexOptions.IgnoreCase))
+            return false;
+        var clean = Regex.Replace(value.Normalize(System.Text.NormalizationForm.FormKC), @"\p{Cf}", "").Trim().ToLowerInvariant();
+        var token = Regex.Replace(clean, @"[^\p{L}\p{N}]", "");
+        if (!Regex.IsMatch(clean, @"\p{L}") || Regex.IsMatch(clean, @"^n\s*/\s*a$") ||
+            Regex.IsMatch(token, @"^(?:test|tetst|tset|testtest|testing|testcompany|testrole|testjob|dummy|placeholder|asdf(?:gh(?:jkl)?)?|qwerty(?:uiop)?|abc123|none|null|undefined|tbd|companyname|jobtitle)\d*$|^(.)\1{2,}$"))
+            return false;
+        return company ? token != "company" : !Regex.IsMatch(token, @"^(?:role|job|title|[a-z])$");
+    }
+
+    static bool ValidUrl(string url)
+    {
+        if (url == "") return true;
+        if (url is not { Length: <= 4096 } || !Regex.IsMatch(url, @"^https?://[^/\s]", RegexOptions.IgnoreCase) ||
+            Regex.IsMatch(url, @"[\s\\]") || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            uri.UserInfo != "" || uri.HostNameType is not (UriHostNameType.Dns or UriHostNameType.IPv4))
+            return false;
+        var host = uri.IdnHost;
+        return host.Contains('.') && host.Length <= 253 && host.Split('.').All(label =>
+            Regex.IsMatch(label, @"^(?!-)[a-zA-Z0-9-]{1,63}(?<!-)$"));
+    }
+
     public bool Valid() =>
-        !string.IsNullOrWhiteSpace(Company) && Company.Length <= 120 &&
-        !string.IsNullOrWhiteSpace(Role) && Role.Length <= 160 &&
+        ValidName(Company, true) && ValidName(Role, false) &&
         Stage is "Saved" or "Applied" or "Interview" or "Offer" or "Rejected" or "Closed" &&
         Jd is { Length: <= 100000 } && Notes is { Length: <= 20000 } &&
         (Until == "" || DateOnly.TryParseExact(Until, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) &&
-        (Url == "" || (Url is { Length: <= 4096 } && Uri.TryCreate(Url, UriKind.Absolute, out var u)
-            && u.Scheme is "http" or "https" && u.UserInfo == ""));
+        ValidUrl(Url);
 
     public string CanonicalUrl()
     {
