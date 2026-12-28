@@ -3,9 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <DefineConstants Condition="'$(Postgres)'=='true'">$(DefineConstants);POSTGRES</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(Postgres)'=='true'">
+  <ItemGroup>
     <PackageReference Include="Npgsql" Version="10.0.2" />
+    <EmbeddedResource Include="../contract.json" LogicalName="contract.json" />
   </ItemGroup>
 </Project>

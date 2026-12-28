@@ -1,30 +1,41 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { invalid, valid, duplicates, job } from './cases.mjs'
 
 const base = process.env.TEST_ORIGIN
-const job = {company:'Example',role:'Engineer',url:'https://example.org/a',
-  stage:'Saved',until:'',jd:'SQL',notes:''}
-
 test('board contract on a disposable server', { skip: !base }, async () => {
   const endpoint = base + '/api/board'
-  const read = async () => (await fetch(endpoint)).json()
-  const write = (revision, jobs) => fetch(endpoint, {
-    method:'PUT', headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({revision,jobs})
-  })
+  const read = async () => {
+    const response = await fetch(endpoint)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+    return response.json()
+  }
+  const put = (body, headers = {}) =>
+    fetch(endpoint, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    })
   const initial = await read()
   assert.deepEqual(initial.jobs, [], 'Use an empty test database')
-  const {revision} = initial
-  for (const invalid of [{stage:'Other'}, {until:'2026-02-31'}, {url:'javascript:void(0)'}, {role:' '},
-    {company:'test'}, {role:'tetst'}, {company:'333'}, {role:'...'}, {url:'https://test..com'}]) {
-    assert.equal((await write(revision,[{...job,...invalid}])).status,400)
+  const { revision } = initial
+  assert.equal((await put({ jobs: [] })).status, 400)
+  assert.equal((await put(initial, { Origin: 'https://example.org' })).status, 403)
+  assert.equal((await put(initial, { 'Content-Type': 'text/plain' })).status, 415)
+  for (const jobs of [...invalid.map((j) => [j]), ...duplicates, null, Array(2001).fill(job)]) {
+    const res = await put({ revision, jobs })
+    assert.equal(res.status, 400)
+    assert.match(res.headers.get('content-type'), /application\/problem\+json/)
+    assert.ok((await res.json()).errors)
   }
-  const tracking = {...job,url:job.url+'?utm_source=news'}
-  assert.equal((await write(revision,[job,tracking])).status,400)
-  const race = await Promise.all([write(revision,[job]),write(revision,[job])])
-  assert.deepEqual(race.map(r=>r.status).sort(),[200,409])
+  assert.deepEqual(await read(), initial)
+  const update = () => put({ revision, jobs: valid })
+  const race = await Promise.all([update(), update()])
+  assert.deepEqual(race.map((r) => r.status).sort(), [200, 409])
   const current = await read()
-  assert.deepEqual(current.jobs,[job])
-  assert.equal((await write(current.revision,[])).status,200)
-  assert.deepEqual((await read()).jobs,[])
+  assert.deepEqual(current.jobs, valid)
+  assert.equal((await put({ ...current, jobs: [] })).status, 200)
+  assert.deepEqual((await read()).jobs, [])
 })

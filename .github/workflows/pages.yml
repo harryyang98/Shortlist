@@ -20,50 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --no-save --no-audit --no-fund playwright-core@1.56.1
-      - run: npm run build
-      - name: Bundle the sample board only
-        run: |
-          mkdir -p dist/Shortlist
-          cp index.html dashboard.css dist/Shortlist/
-          ./node_modules/.bin/esbuild dashboard.tsx --bundle --format=esm --minify --define:SHORTLIST_DEMO=true --outfile=dist/Shortlist/dashboard.js
-      - name: Check demo isolation and interactions
-        run: |
-          python3 -m http.server 4173 --bind 127.0.0.1 --directory dist &
-          trap 'kill $!' EXIT
-          curl --retry 8 --retry-all-errors -fsS http://127.0.0.1:4173/Shortlist/ >/dev/null
-          node --input-type=module <<'JS'
-          import {chromium} from 'playwright-core'
-          import assert from 'node:assert/strict'
-          const browser = await chromium.launch({channel:'chrome',args:['--no-sandbox']})
-          try {
-            const page = await browser.newPage({viewport:{width:375,height:820}})
-            page.setDefaultTimeout(10000)
-            const requests = []
-            page.on('request', r=>requests.push(new URL(r.url()).pathname))
-            await page.goto('http://127.0.0.1:4173/Shortlist/')
-            const rows = page.locator('.row')
-            await rows.first().waitFor()
-            assert.equal(await rows.count(),12)
-            assert.equal(await page.getByText('My board',{exact:true}).count(),0)
-            assert.equal(await page.locator('input[type=file]').count(),0)
-            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),375)
-            await page.locator('.legend button').nth(2).click()
-            assert.equal(await rows.count(),2)
-            await page.locator('.bar').filter({hasText:'React'}).click()
-            assert.equal(await rows.count(),1)
-            const reset = page.getByRole('button',{name:'Reset demo'})
-            await reset.click()
-            await page.getByRole('button',{name:'+ Add job'}).click()
-            await page.getByLabel('Company',{exact:true}).fill('Example')
-            await page.getByLabel('Role',{exact:true}).fill('Engineer')
-            await page.getByText('Save application',{exact:true}).click()
-            assert.equal(await rows.count(),13)
-            await reset.click()
-            assert.equal(await rows.count(),12)
-            assert.ok(requests.every(path=>path.startsWith('/Shortlist/') && !path.includes('/api/')))
-          } finally { await browser.close() }
-          JS
+      - run: npm ci
+      - run: npm run demo
+      - run: node demo-smoke.mjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist/Shortlist
