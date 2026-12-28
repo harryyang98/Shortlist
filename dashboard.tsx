@@ -1,7 +1,7 @@
 import * as React from 'react'
 import {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {duplicate, hits, link, norm} from './web/rules.js'
+import {duplicate, hits, link, norm, nameError} from './web/rules.js'
 
 // Only the Pages build defines this constant. Local clients retain the private board.
 declare const SHORTLIST_DEMO: boolean
@@ -35,9 +35,18 @@ function cooldown(jobs:Job[], company:string) {
     new Date(j.until+'T00:00:00')>now).map(j=>j.until).sort().pop()
 }
 
+type Field = 'company' | 'role' | 'url'
+function fieldError(job:Job, field:Field) {
+  if (field!=='url') return nameError(job[field],field)
+  try { link(job.url.trim()); return '' }
+  catch { return 'Use a complete posting URL, e.g. https://example.org/jobs/123.' }
+}
+
 function validate(job:Job) {
   if (!job || Object.keys(blank).some(k=>typeof job[k as keyof Job] !== 'string'))
     throw Error('Missing application fields.')
+  const issue = nameError(job.company,'company') || nameError(job.role,'role')
+  if (issue) throw Error(issue)
   if (!job.company.trim() || !job.role.trim() || !stages.includes(job.stage) ||
       job.company.length>120 || job.role.length>160 || job.jd.length>100000 ||
       job.notes.length>20000 || job.url.length>4096)
@@ -97,16 +106,37 @@ function Editor({initial,others,close,submit,remove}:{
 }){
   const ref=useRef<HTMLDialogElement>(null)
   const [job,set]=useState(initial)
+  const [touched,touch]=useState<Partial<Record<Field,boolean>>>({})
   const [error,warn]=useState('')
   useEffect(()=>{ref.current?.showModal()},[])
   const props=(k:keyof Job)=>({value:job[k],onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>)=>{
     set({...job,[k]:e.target.value})
     warn('')
   }})
+  function input(field:Field,label:string,limit:number) {
+    const message=touched[field] ? fieldError(job,field) : ''
+    return <div>
+      <label htmlFor={field} style={{display:'block'}}>{label}</label>
+      <input id={field} name={field} style={{width:'100%'}} {...props(field)}
+        required={field!=='url'} maxLength={limit} type={field==='url'?'url':'text'}
+        placeholder={field==='url'?'https://example.org/jobs/123':undefined}
+        aria-invalid={!!message} aria-describedby={message?field+'-error':undefined}
+        onBlur={()=>touch(previous=>({...previous,[field]:true}))}/>
+      {message && <p id={field+'-error'} className="alert" role="alert">{message}</p>}
+    </div>
+  }
   const until=cooldown(others,job.company)
   return <dialog ref={ref} onCancel={close} aria-label="Application editor">
-    <form onSubmit={e=>{
+    <form noValidate onSubmit={e=>{
       e.preventDefault()
+      touch({company:true,role:true,url:true})
+      const invalid=(['company','role','url'] as const).find(field=>fieldError(job,field))
+      if(invalid){
+        ref.current?.querySelector<HTMLInputElement>('#'+invalid)?.focus()
+        return
+      }
+      const date=e.currentTarget.querySelector<HTMLInputElement>('input[type=date]')
+      if(date && !date.reportValidity())return
       try {
         const next={...job,company:job.company.trim(),role:job.role.trim(),url:job.url.trim()}
         validate(next)
@@ -116,10 +146,10 @@ function Editor({initial,others,close,submit,remove}:{
     }}>
       <header><h2>{remove?'Edit application':'New application'}</h2>
         <button type="button" onClick={close}>Cancel</button></header>
-      <label>Company<input required maxLength={120} {...props('company')}/></label>
+      {input('company','Company',120)}
       {until && <p className="alert">Company cooldown until {until}</p>}
-      <label>Role<input required maxLength={160} {...props('role')}/></label>
-      <label>Posting URL<input type="url" placeholder="https://" {...props('url')}/></label>
+      {input('role','Role',160)}
+      {input('url','Posting URL',4096)}
       <div className="pair"><label>Stage<select {...props('stage')}>{stages.map(s=><option key={s}>{s}</option>)}</select></label>
         <label>Reapply from<input type="date" {...props('until')}/></label></div>
       <label>Job description<textarea rows={4} {...props('jd')}/></label>
