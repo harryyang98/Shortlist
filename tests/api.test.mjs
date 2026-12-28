@@ -39,3 +39,25 @@ test('board contract on a disposable server', { skip: !base }, async () => {
   assert.equal((await put({ ...current, jobs: [] })).status, 200)
   assert.deepEqual((await read()).jobs, [])
 })
+
+test('refuses cross-site reads without exposing the board', { skip: !base }, async () => {
+  for (const headers of [{ Origin: 'https://example.org' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
+    const response = await fetch(base + '/api/board', { headers })
+    assert.equal(response.status, 403)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    assert.equal(response.headers.get('access-control-allow-origin'), null)
+    assert.doesNotMatch(await response.text(), /"jobs"|"revision"/)
+  }
+})
+
+test('malformed JSON cannot replace a board', { skip: !base }, async () => {
+  const url = base + '/api/board'
+  const before = await (await fetch(url)).json()
+  const response = await fetch(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{"jobs":[',
+  })
+  assert.equal(response.status, 400)
+  assert.deepEqual(await (await fetch(url)).json(), before)
+})
