@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: 24
       - run: docker compose up -d --build
-      - run: curl --retry 15 --retry-connrefused --retry-delay 2 -fsS "$TEST_ORIGIN/health"
+      - run: curl --retry 15 --retry-all-errors --retry-delay 2 -fsS "$TEST_ORIGIN/health"
       - run: npm test
       - if: failure()
         run: docker compose logs
