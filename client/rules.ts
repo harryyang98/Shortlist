@@ -105,23 +105,45 @@ export function fieldError(job: Job, field: Field) {
   }
 }
 
-export function validate(job: unknown): asserts job is Job {
-  if (!isJob(job)) throw Error('Missing application fields.')
-  const issue = nameError(job.company, 'company') || nameError(job.role, 'role')
-  if (issue) throw Error(issue)
-  if (!stages.includes(job.stage) || job.jd.length > limits.jd || job.notes.length > limits.notes)
-    throw Error('Check the company, role, stage and field lengths.')
-  if (
-    job.until &&
-    (job.until.startsWith('0000') ||
+export type JobIssues = Partial<Record<keyof Job, string>>
+
+export function jobIssues(job: Job): JobIssues {
+  const errors: JobIssues = {}
+  for (const field of ['company', 'role'] as const) {
+    const message = nameError(job[field], field)
+    if (message) errors[field] = message
+  }
+  if (!stages.includes(job.stage)) errors.stage = 'Choose an application stage.'
+  if (job.jd.length > limits.jd)
+    errors.jd = 'Shorten the job description to ' + limits.jd + ' characters.'
+  if (job.notes.length > limits.notes)
+    errors.notes = 'Shorten the notes to ' + limits.notes + ' characters.'
+  if (job.until) {
+    const date = new Date(job.until + 'T00:00:00Z')
+    if (
       !/^\d{4}-\d{2}-\d{2}$/.test(job.until) ||
-      new Date(job.until + 'T00:00:00Z').toISOString().slice(0, 10) !== job.until)
-  )
-    throw Error('Invalid reapplication date.')
-  link(job.url)
+      job.until.startsWith('0000') ||
+      !Number.isFinite(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== job.until
+    )
+      errors.until = 'Use a valid date (YYYY-MM-DD) or leave it blank.'
+  }
+  try {
+    link(job.url)
+  } catch {
+    errors.url =
+      'Enter a complete HTTP or HTTPS posting URL without credentials, or leave it blank.'
+  }
+  return errors
 }
 
-function isJob(value: unknown): value is Job {
+export function validate(job: unknown): asserts job is Job {
+  if (!isJob(job)) throw Error('Missing application fields.')
+  const [issue] = Object.values(jobIssues(job))
+  if (issue) throw Error(issue)
+}
+
+export function isJob(value: unknown): value is Job {
   return (
     !!value &&
     typeof value === 'object' &&
