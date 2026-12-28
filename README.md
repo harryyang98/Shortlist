@@ -30,7 +30,17 @@ Build the client before running or publishing the API. It writes static files to
 
 Existing PostgreSQL installations reuse the board table and JSONB format. Keep the same Compose project name, volume and database password. Back up first.
 
-For the old file store, keep a private copy of `api/data/board.json`. Select **My board → Import JSON** and choose that copy or a browser export. Check the count and notes before retiring the old store. Imports keep existing records and skip duplicates. Exported JSON contains plaintext notes and descriptions. Keep it outside the repository.
+For the old file store, keep a private copy of `api/data/board.json`. Select **My board → Import JSON** and choose that copy or a browser export. Check the count and notes before retiring the old store. Review the preview before confirming. Exported JSON contains plaintext notes and descriptions. Keep it outside the repository.
+
+### Preview an import
+
+On the local app, select the intended board before choosing **Import JSON**. The [import preview](docs/import-preview.png) runs in the browser. Filter by category and expand a conflict to compare fields. Row numbers start at one and refer to the original board or the input file.
+
+- **New** rows are candidates for a single save. **Exact repeats** match all seven application fields and are skipped.
+- **Conflicts** match the posting URL or the company and role when a URL is missing, but differ in at least one field. The current board or first accepted file row wins. Acknowledge all conflicts to skip them, or cancel and revise the file. If two hiring cycles share a title, distinct posting URLs let you keep both.
+- **Invalid** rows block the entire import. Correct them and select the file again. The file and merged request must each fit the size limit. Empty and duplicate-only previews cannot trigger a save.
+
+**Download skipped rows** includes the affected input records, reasons and match references. Keep the report private. It is a review file, not a restorable backup. Only confirming an import writes to My board. If another tab saves first, cancel, reload My board and preview the file again.
 
 ### Recover a personal board
 
@@ -46,6 +56,17 @@ If the response is malformed or contains unsupported fields, only download and r
 - `contract.json` supplies both runtimes with stages and limits. The server validates every write. Names need a Unicode letter and reject markup delimiters, links and controls. Posting URLs require HTTP(S) without credentials. Duplicate checks ignore fragments and UTM tags. When either URL is missing, normalized company and role determine a match.
 - `GET /api/board` returns jobs and a revision. `PUT /api/board` accepts the same shape. A conditional PostgreSQL update atomically replaces the board. Invalid requests return 400, oversized bodies 413 and stale revisions 409. On conflict, copy any draft, cancel the editor and select **My board** to reload. `GET /health` checks database availability.
 - A single JSONB document keeps imports atomic and compatible with existing volumes. Every change rewrites the document and unrelated edits can conflict. The limits are 2,000 records and 16 MiB per request or backup. For collaborative use, consider per-job rows and revisions.
+
+### Posting URL matching
+
+Links are optional. Store the original URL for navigation and backup. Compare a separate key in the client and API. Both accept HTTP(S) with a dotted domain or IPv4 address. They reject credentials, percent escapes in the host, invalid internationalized labels and numeric domain endings such as `jobs.123`. The client decodes Punycode before checking the browser's domain round trip.
+
+- Compare ASCII and internationalized spellings of the same domain together. Ignore default ports, trailing slashes, fragments and case-insensitive `utm_` parameters.
+- Decode unreserved ASCII path escapes once. For example, `/jobs/%41` matches `/jobs/A`. Preserve path case and keep `%2F` distinct from a slash.
+- Sort query keys while preserving repeated-value order. Keep job identifiers and other parameters. Sites using fragments alone for job IDs remain a limitation.
+- If two stored links now match, [Board recovery](docs/posting-collision.png) retains both rows for review. Download the originals and correct the affected links before saving. Import previews flag matching URLs before confirmation.
+
+See [shared URL fixtures](tests/posting-urls.mjs) for examples exercised against both runtimes.
 
 ## Verification
 

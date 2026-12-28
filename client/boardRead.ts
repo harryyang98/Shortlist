@@ -1,4 +1,13 @@
-import { type Board, type Job, type JobIssues, blank, isJob, jobIssues, limits } from './rules.ts'
+import {
+  type Board,
+  type Job,
+  type JobIssues,
+  blank,
+  isJob,
+  jobIssues,
+  limits,
+  link,
+} from './rules.ts'
 
 export type Recovery =
   | { kind: 'readonly'; original: Blob }
@@ -35,8 +44,26 @@ export function readSnapshot(bytes: ArrayBuffer): BoardRead {
     return { kind: 'readonly', original: original() }
   }
   if (!knownBoard(board)) return { kind: 'readonly', original: original() }
-  const issues = board.jobs.map(jobIssues)
+  const issues = boardIssues(board.jobs)
   return issues.some((issue) => Object.keys(issue).length)
     ? { kind: 'repair', board, issues, original: original() }
     : { kind: 'ready', board }
+}
+
+// Older snapshots can contain distinct spellings that now share a key.
+// Surface both rows for manual repair, never deduplicate during a read.
+export function boardIssues(jobs: Job[]) {
+  const issues = jobs.map(jobIssues)
+  const first = new Map<string, number>()
+  jobs.forEach((job, i) => {
+    if (!job.url || issues[i].url) return
+    const key = link(job.url)
+    const other = first.get(key)
+    if (other === undefined) first.set(key, i)
+    else {
+      issues[i].url = 'Same posting as application ' + (other + 1) + '. Check the job identifier.'
+      issues[other].url = 'Same posting as application ' + (i + 1) + '. Check the job identifier.'
+    }
+  })
+  return issues
 }

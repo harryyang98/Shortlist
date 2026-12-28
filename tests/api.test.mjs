@@ -1,3 +1,4 @@
+import { invalidUrls, samePosting, distinctPostings } from './posting-urls.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { invalid, valid, duplicates, job } from './cases.mjs'
@@ -61,3 +62,37 @@ test('malformed JSON cannot replace a board', { skip: !base }, async () => {
   assert.equal(response.status, 400)
   assert.deepEqual(await (await fetch(url)).json(), before)
 })
+
+test(
+  'posting URL contract preserves original spellings and refuses duplicate writes',
+  { skip: !base },
+  async () => {
+    const url = base + '/api/board'
+    const read = async () => (await fetch(url)).json()
+    let current = await read()
+    assert.deepEqual(current.jobs, [], 'Use an empty disposable database')
+    const put = (jobs) =>
+      fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision: current.revision, jobs }),
+      })
+    for (const urls of [...invalidUrls.map((url) => [url]), ...samePosting]) {
+      const response = await put(urls.map((url) => ({ ...job, url })))
+      assert.equal(response.status, 400, urls.join(' vs '))
+      const errors = (await response.json()).errors
+      if (urls.length === 1) assert.ok(errors['jobs[0].url'])
+      else assert.match(errors['jobs[1].url'][0], /duplicate/i, urls.join(' vs '))
+    }
+    assert.deepEqual(await read(), current)
+    for (const urls of distinctPostings) {
+      const jobs = urls.map((url) => ({ ...job, url }))
+      const response = await put(jobs)
+      assert.equal(response.status, 200, urls.join(' vs '))
+      current = await response.json()
+      assert.deepEqual(current.jobs, jobs)
+      assert.deepEqual(await read(), current)
+    }
+    assert.equal((await put([])).status, 200)
+  },
+)

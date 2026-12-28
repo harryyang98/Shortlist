@@ -87,3 +87,16 @@ test('a successful response missing a record cannot close recovery', async (t) =
   respond(t, JSON.stringify({ revision: crypto.randomUUID(), jobs: [] }))
   await assert.rejects(storeBoard(revision, [job]), /reload/i)
 })
+
+test('new posting-key collisions retain both originals for explicit repair', async (t) => {
+  const jobs = [
+    { ...job, url: 'https://example.org/jobs/a%2fb', notes: 'First' },
+    { ...job, url: 'https://example.org/jobs/a%2Fb', notes: 'Second' },
+  ]
+  respond(t, JSON.stringify({ revision, jobs }))
+  const result = await loadBoard()
+  assert.equal(result.kind, 'repair')
+  assert.deepEqual(result.board.jobs, jobs)
+  assert.match(result.issues[0].url, /application 2/)
+  assert.match(result.issues[1].url, /application 1/)
+})

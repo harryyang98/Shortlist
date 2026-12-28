@@ -1,6 +1,9 @@
+import { invalidUrls, samePosting, distinctPostings } from './posting-urls.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { hits, duplicate, link, nameError, validate, mergeBackup } from '../client/rules.ts'
+import { hits, duplicate, link, nameError, validate } from '../client/rules.ts'
+import { valid, invalid, duplicates, job } from './cases.mjs'
+import { planImport } from '../client/importPlan.ts'
 
 test('preserves language boundaries and punctuation', () => {
   assert.deepEqual(hits('JavaScript, C#, ASP.NET'), ['C#', '.NET', 'JavaScript'])
@@ -32,20 +35,18 @@ test('validates posting domains and normalizes query key order', () => {
   assert.equal(link('https://example.org/jobs/?z=1&a=3'), link('https://example.org/jobs?a=3&z=1'))
 })
 
-import { valid, invalid, duplicates, job } from './cases.mjs'
 test('validates the same fixtures as the API', () => {
   for (const j of valid) validate(j)
   for (const j of invalid) assert.throws(() => validate(j))
 })
 test('merges without mutating the original board or copying unknown fields', () => {
-  for (const [a, b] of duplicates) assert.deepEqual(mergeBackup([a], [b]), [a])
+  for (const [a, b] of duplicates) assert.equal(planImport([a], [b]).counts.new, 0)
   const existing = [job]
-  assert.throws(() => mergeBackup(existing, [valid[1], null]))
+  assert.equal(planImport(existing, [valid[1], null]).jobs, null)
   assert.deepEqual(existing, [job])
-  assert.deepEqual(mergeBackup([], [{ ...job, extra: 1 }]), [job])
-  assert.deepEqual(mergeBackup([], valid), valid)
+  assert.deepEqual(planImport([], [{ ...job, extra: 1 }]).jobs, [job])
+  assert.deepEqual(planImport([], valid).jobs, valid)
 })
-import { backupJobs } from '../client/rules.ts'
 test('migrates original FileStore records and keeps personal data on import', () => {
   const file = {
     Revision: 'old',
@@ -61,7 +62,24 @@ test('migrates original FileStore records and keeps personal data on import', ()
       },
     ],
   }
-  assert.deepEqual(mergeBackup([], backupJobs(file)), [job])
+  assert.deepEqual(planImport([], file).jobs, [job])
   const edited = { ...job, notes: 'keep me' }
-  assert.deepEqual(mergeBackup([edited], backupJobs(file)), [edited])
+  assert.deepEqual(planImport([edited], file).rows[0].match.job, edited)
+})
+
+test('posting URL validation rejects malformed authorities', () => {
+  for (const url of invalidUrls) assert.throws(() => validate({ ...job, url }), url)
+})
+
+test('posting keys and backup imports agree on URL identity', () => {
+  for (const [same, pairs] of [
+    [true, samePosting],
+    [false, distinctPostings],
+  ])
+    for (const [left, right] of pairs) {
+      const a = { ...job, url: left }
+      const b = { ...job, url: right }
+      assert.equal(duplicate(a, b), same, left + ' vs ' + right)
+      assert.deepEqual(planImport([a], [b]).jobs, same ? null : [a, b])
+    }
 })

@@ -1,3 +1,4 @@
+import { checkImport } from './tests/import-browser.mjs'
 import { checkRecovery } from './tests/recovery-browser.mjs'
 import { checkFavicon } from './tests/favicon.mjs'
 import assert from 'node:assert/strict'
@@ -75,20 +76,7 @@ try {
   page.once('dialog', (dialog) => dialog.accept())
   await click('Delete')
   await page.getByText(/Add your first job/).waitFor()
-  const upload = (data) =>
-    page.locator('input[type=file]').setInputFiles({
-      name: 'backup.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(data)),
-    })
-  await upload([...board.jobs, null])
-  await page.getByText(/Invalid backup/).waitFor()
-  assert.equal(await rows.count(), 0)
-  assert.deepEqual((await (await fetch(endpoint)).json()).jobs, [])
-  await upload([...board.jobs, ...board.jobs])
-  await page.getByText(/Imported 1 applications/).waitFor()
-  assert.equal(await rows.count(), 1)
-  assert.deepEqual((await (await fetch(endpoint)).json()).jobs, board.jobs)
+  await checkImport(page, endpoint, board)
   await click('Edit')
   page.once('dialog', (dialog) => dialog.accept())
   await click('Delete')

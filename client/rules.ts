@@ -1,3 +1,4 @@
+import punycode from 'punycode/punycode.js'
 import limits from '../contract.json' with { type: 'json' }
 export { limits }
 export const stages = limits.stages
@@ -57,11 +58,17 @@ function link(s: string) {
     !/^https?:\/\/[^/\s]/i.test(s) ||
     /[\s\\]/.test(s) ||
     /[\p{Cc}]/u.test(s) ||
-    /^https?:\/\/[^/?#]*@/i.test(s) ||
+    /^https?:\/\/[^/?#]*[@%]/i.test(s) ||
     s.length > limits.url
   )
     throw Error('Enter a full posting URL starting with https:// or http://.')
   const u = new URL(s)
+  // ASCII-only URL parsing can skip validation of an already encoded IDN.
+  if (u.hostname.includes('xn--')) {
+    const unicode = punycode.toUnicode(u.hostname)
+    if (new URL('https://' + unicode).hostname !== u.hostname)
+      throw Error('Invalid internationalized domain.')
+  }
   const labels = u.hostname.split('.')
   if (
     u.username ||
@@ -74,7 +81,12 @@ function link(s: string) {
   u.hash = ''
   for (const key of [...u.searchParams.keys()]) if (/^utm_/i.test(key)) u.searchParams.delete(key)
   u.searchParams.sort()
-  return u.origin + u.pathname.replace(/\/+$/, '') + u.search
+  // Decode unreserved ASCII once. Keep encoded path separators distinct from literal slashes.
+  const path = u.pathname.replace(/%[0-9a-f]{2}/gi, (escape) => {
+    const char = String.fromCharCode(parseInt(escape.slice(1), 16))
+    return /[a-zA-Z0-9._~-]/.test(char) ? char : escape.toUpperCase()
+  })
+  return u.origin + path.replace(/\/+$/, '') + u.search
 }
 
 function duplicate(a: Job, b: Job) {
@@ -165,39 +177,10 @@ export function cooldowns(jobs: Job[]) {
   return dates
 }
 
-// FileStore serialized .NET property names, while browser exports are plain arrays.
-export function backupJobs(data: unknown): unknown {
-  if (!data || typeof data !== 'object' || !('Jobs' in data) || !Array.isArray(data.Jobs))
-    return data
-  if (data.Jobs.length > limits.jobs) throw Error('Backup too large.')
-  return data.Jobs.map(({ Company, Role, Stage, Url, Until, Jd, Notes }) => ({
-    company: Company,
-    role: Role,
-    stage: Stage,
-    url: Url,
-    until: Until,
-    jd: Jd,
-    notes: Notes,
-  }))
-}
-
-export function mergeBackup(existing: Job[], incoming: unknown): Job[] {
-  if (!Array.isArray(incoming) || incoming.length > limits.jobs) throw Error('Invalid backup.')
-  const merged = [...existing]
-  const urls = new Set<string>()
-  const titles = new Map<string, boolean>()
-  for (const [index, value] of [...existing, ...incoming].entries()) {
-    validate(value)
-    const title = norm(value.company) + '\n' + norm(value.role)
-    const url = link(value.url)
-    const importing = index >= existing.length
-    if (importing && (url ? urls.has(url) || titles.get(title) : titles.has(title))) continue
-    titles.set(title, !url || !!titles.get(title))
-    if (url) urls.add(url)
-    if (!importing) continue
-    const { company, role, stage, until, jd, notes } = value
-    merged.push({ company, role, stage, until, jd, notes, url: value.url })
-    if (merged.length > limits.jobs) throw Error('Too many applications.')
-  }
-  return merged
+export function checkSize(jobs: Job[]) {
+  if (jobs.length > limits.jobs)
+    throw Error('A board holds at most ' + limits.jobs + ' applications.')
+  const body = JSON.stringify({ revision: '0'.repeat(36), jobs })
+  if (new Blob([body]).size > limits.bytes)
+    throw Error('Board exceeds the request size limit. Shorten descriptions or notes.')
 }

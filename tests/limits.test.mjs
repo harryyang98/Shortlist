@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkSize } from '../client/api.ts'
-import { cooldowns, limits, mergeBackup, validate } from '../client/rules.ts'
+import { planImport } from '../client/importPlan.ts'
+import { checkSize, cooldowns, limits, validate } from '../client/rules.ts'
 import { job } from './cases.mjs'
 
 test('accepts exact field limits and rejects one extra character', () => {
@@ -25,8 +25,8 @@ test('counts UTF-8 bytes including the revision envelope', () => {
 
 test('merging into a full board skips duplicates and rejects overflow atomically', () => {
   const jobs = Array.from({ length: limits.jobs }, (_, i) => ({ ...job, url: job.url + i }))
-  assert.deepEqual(mergeBackup(jobs, [jobs[0]]), jobs)
-  assert.throws(() => mergeBackup(jobs, [job]), /Too many/)
+  assert.equal(planImport(jobs, [jobs[0]]).counts.repeat, 1)
+  assert.match(planImport(jobs, [job]).blocked, /at most 2000/)
   assert.equal(jobs.length, limits.jobs)
 })
 
