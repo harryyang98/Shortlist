@@ -1,3 +1,4 @@
+import { checkRecovery } from './tests/recovery-browser.mjs'
 import { checkFavicon } from './tests/favicon.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
@@ -6,6 +7,7 @@ const origin = process.env.TEST_ORIGIN
 assert.ok(origin, 'Use a disposable test server')
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] })
 try {
+  await checkRecovery(browser, origin)
   const page = await browser.newPage()
   page.setDefaultTimeout(8000)
   const errors = []

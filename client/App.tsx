@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   type Job,
-  type Board,
   blank,
   stages,
   norm,
@@ -12,6 +11,8 @@ import {
   backupJobs,
   cooldowns,
 } from './rules.ts'
+import type { BoardRead } from './boardRead.ts'
+import { BoardRecovery, downloadJson } from './Recovery.tsx'
 import { sample } from './sample.ts'
 import { Editor } from './Editor.tsx'
 import { Overview, colors } from './Overview.tsx'
@@ -22,7 +23,8 @@ const publicDemo = SHORTLIST_DEMO
 function App() {
   const [demo, mode] = useState(true)
   const [examples, update] = useState(sample)
-  const [board, setBoard] = useState<Board | null>(null)
+  const [snapshot, setSnapshot] = useState<BoardRead | null>(null)
+  const board = snapshot && snapshot.kind !== 'readonly' ? snapshot.board : null
   const [busy, lock] = useState(false)
   const [notice, say] = useState('')
   const [stage, byStage] = useState('')
@@ -30,7 +32,7 @@ function App() {
   const [query, search] = useState('')
   const [editing, edit] = useState<number | null>(null)
   const file = useRef<HTMLInputElement>(null)
-  const jobs = demo ? examples : (board?.jobs ?? [])
+  const jobs = demo ? examples : snapshot?.kind === 'ready' ? snapshot.board.jobs : []
   const filter = (s = '', k = '') => {
     byStage(s)
     bySkill(k)
@@ -41,21 +43,22 @@ function App() {
   }
 
   async function open(isDemo: boolean) {
-    if (publicDemo || busy) return
+    if (publicDemo || busy) return false
     reset()
     say('')
     if (!isDemo) {
       lock(true)
       try {
-        setBoard(await loadBoard())
-      } catch {
-        say('Could not load your board. Start the local API and try again.')
-        return
+        setSnapshot(await loadBoard())
+      } catch (error) {
+        say((error as Error).message)
+        return false
       } finally {
         lock(false)
       }
     }
     mode(isDemo)
+    return true
   }
 
   async function save(next: Job[], message = '') {
@@ -63,15 +66,15 @@ function App() {
     say('')
     lock(true)
     try {
-      checkSize(next)
       if (publicDemo || demo) {
+        checkSize(next)
         update(next)
         edit(null)
         say(message)
         return
       }
       if (!board) throw Error('Reload the board.')
-      setBoard(await storeBoard(board.revision, next))
+      setSnapshot({ kind: 'ready', board: await storeBoard(board.revision, next) })
       edit(null)
       say(message || 'Saved')
     } catch (e) {
@@ -83,11 +86,7 @@ function App() {
   }
 
   function backup() {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(jobs)], { type: 'application/json' }))
-    a.download = 'shortlist.json'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+    downloadJson(new Blob([JSON.stringify(jobs)], { type: 'application/json' }), 'shortlist.json')
   }
 
   async function restore(input: HTMLInputElement) {
@@ -119,6 +118,17 @@ function App() {
         (!skill || skills[i].includes(skill)) &&
         norm([j.company, j.role, j.notes].join(' ')).includes(norm(query)),
     )
+  if (!publicDemo && !demo && snapshot && snapshot.kind !== 'ready') {
+    return (
+      <BoardRecovery
+        snapshot={snapshot}
+        busy={busy}
+        notice={notice}
+        reload={() => open(false)}
+        save={(jobs) => save(jobs, 'Repairs saved')}
+      />
+    )
+  }
   return (
     <>
       <nav>

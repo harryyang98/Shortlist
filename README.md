@@ -32,6 +32,14 @@ Existing PostgreSQL installations reuse the board table and JSONB format. Keep t
 
 For the old file store, keep a private copy of `api/data/board.json`. Select **My board → Import JSON** and choose that copy or a browser export. Check the count and notes before retiring the old store. Imports keep existing records and skip duplicates. Exported JSON contains plaintext notes and descriptions. Keep it outside the repository.
 
+### Recover a personal board
+
+If a stored application fails current validation, **My board** opens [Board recovery](docs/board-recovery.png). Download the original JSON before editing. This private file contains the complete API response, including its revision and any invalid values. Keep it outside the checkout. It is a recovery copy for inspection, not an import file or a database backup.
+
+Review the original applications, correct the highlighted fields and select **Save repairs**. All changes use the original revision in one request. A conflict leaves your changes in the tab. Copy them before reloading and compare with the latest records. Closing the tab loses unsaved edits.
+
+If the response is malformed or contains unsupported fields, only download and reload are available. Check that the client and server versions match. Do not replace the board with an empty array. If the server cannot return data at all, check the connection and the database backup.
+
 ## Architecture and limits
 
 - React and strict TypeScript handle filtering, the editor, sample data and backup parsing. The static Pages build omits personal board controls. Only the private build uses the local API.
