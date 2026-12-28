@@ -1,3 +1,4 @@
+import { checkFavicon } from './tests/favicon.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 
@@ -10,6 +11,7 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(origin)
+  await checkFavicon(page)
   const rows = page.locator('.row')
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
   await rows.first().waitFor()
@@ -37,11 +39,15 @@ try {
   await page.getByLabel('Role', { exact: true }).fill('Test Engineer')
   await click('Save application')
   await rows.first().waitFor()
+  const stage = page.getByLabel('Test stage', { exact: true })
+  await stage.selectOption('Interview')
+  await page.locator('main[aria-busy=false]').waitFor()
   await page.reload()
   await click('My board')
   await page.getByText('Test Engineer', { exact: true }).waitFor()
   assert.equal(await rows.count(), 1)
   await click('Edit')
+  assert.equal(await stage.inputValue(), 'Interview')
   const notes = page.getByLabel('Notes')
   await notes.fill('Draft in stale editor')
   const endpoint = origin + '/api/board'
@@ -64,6 +70,24 @@ try {
   await page.locator('main[aria-busy=false]').waitFor()
   await click('Edit')
   assert.equal(await notes.inputValue(), 'Other tab')
+  page.once('dialog', (dialog) => dialog.accept())
+  await click('Delete')
+  await page.getByText(/Add your first job/).waitFor()
+  const upload = (data) =>
+    page.locator('input[type=file]').setInputFiles({
+      name: 'backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
+  await upload([...board.jobs, null])
+  await page.getByText(/Invalid backup/).waitFor()
+  assert.equal(await rows.count(), 0)
+  assert.deepEqual((await (await fetch(endpoint)).json()).jobs, [])
+  await upload([...board.jobs, ...board.jobs])
+  await page.getByText(/Imported 1 applications/).waitFor()
+  assert.equal(await rows.count(), 1)
+  assert.deepEqual((await (await fetch(endpoint)).json()).jobs, board.jobs)
+  await click('Edit')
   page.once('dialog', (dialog) => dialog.accept())
   await click('Delete')
   await page.getByText(/Add your first job/).waitFor()

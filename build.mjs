@@ -13,5 +13,5 @@ await build({
   define: { SHORTLIST_DEMO: String(demo) },
   outfile: dir + '/dashboard.js',
 })
-for (const file of ['dashboard.css', 'index.html'])
+for (const file of ['dashboard.css', 'favicon.svg', 'index.html'])
   await copyFile('client/' + file, dir + '/' + file)
