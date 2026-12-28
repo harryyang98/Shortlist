@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortlist · Application tracker</title><link rel="stylesheet" href="style.css"></head>
+<body><nav><a class="logo" href="#demo">Shortlist<span>.</span></a><div class="flex"><a href="#demo">Sample board</a><a href="#tracker">My applications</a></div></nav>
+<main id="tracker"><div style="margin-top:30px" class="flex"><h2>Applications</h2><button id="add">+ Add job</button></div><p id="mode"></p><div id="summary" aria-label="Stage totals" class="flex"></div><div class="tools"><input type="search" id="search" placeholder="Search company, title or notes" aria-label="Search jobs"><select id="filter" aria-label="Filter stage"><option value="">All stages</option></select></div><div id="rows"></div><div class="actions"><button class="alt" id="backup">Export JSON</button><button class="alt" id="restore">Import JSON</button><input type="file" id="file" hidden accept=".json"></div><p id="notice" role="status"></p></main>
+<dialog id="editor"><form id="job"><div class="flex"><h3>Job details</h3><button type="button" class="alt" id="cancel">Close</button></div>
+<label>Company<input name="company" required maxlength="120" pattern=".*\S.*"></label><label>Role<input name="role" required maxlength="160" pattern=".*\S.*"></label>
+<label>Posting URL<input name="url" type="url" pattern="https?://.+" placeholder="https://…"></label><div class="flex"><label>Stage<br><select name="stage"></select></label><label>Company cooldown until<br><input type="date" name="until"></label></div>
+<label>Job description<textarea name="jd" rows="4"></textarea></label><p id="match"></p><label>Notes<textarea name="notes" rows="2"></textarea></label><p id="warning" role="alert" class="warn"></p><div class="flex"><button>Save job</button><button type="button" id="remove" class="alt">Delete</button></div></form></dialog>
+<script type="module" src="app.js"></script></body></html>
