@@ -2,7 +2,9 @@
 
 A personal job tracker for people who apply to the same companies across multiple hiring cycles. Catch repeat postings, check when you can reapply and see which skills appear in a job description.
 
-[Build checks](https://github.com/harryyang98/Shortlist/actions)
+[**Try the live demo**](https://harryyang98.github.io/Shortlist/) · [Build checks](https://github.com/harryyang98/Shortlist/actions)
+
+The live demo runs entirely in memory with fictional postings. Click **Interview**, filter by **React**, then use **Reset demo** to start over. No sign-in or database connection is needed.
 
 ## React dashboard
 

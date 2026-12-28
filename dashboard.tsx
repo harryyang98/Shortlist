@@ -3,6 +3,10 @@ import {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {duplicate, hits, link, norm} from './web/rules.js'
 
+// Only the Pages build defines this constant. Local clients retain the private board.
+declare const SHORTLIST_DEMO: boolean
+const publicDemo = typeof SHORTLIST_DEMO !== 'undefined' && SHORTLIST_DEMO
+
 const stages = ['Saved','Applied','Interview','Offer','Rejected','Closed']
 const colors = ['#6774ce','#238676','#e49c43','#95ba53','#cb6870','#98a3ad']
 const blank = {company:'', role:'', stage:'Saved', url:'', until:'', jd:'', notes:''}
@@ -144,7 +148,7 @@ function App(){
   function reset(){filter();search('')}
 
   async function open(isDemo:boolean){
-    if(busy)return
+    if(publicDemo || busy)return
     reset()
     say('')
     if(!isDemo){
@@ -161,7 +165,7 @@ function App(){
 
   async function save(next:Job[],message=''){
     if(busy)return
-    if(demo){update(next);edit(null);say(message);return}
+    if(publicDemo || demo){update(next);edit(null);say(message);return}
     lock(true)
     try{
       const res=await fetch('/api/board',{
@@ -211,12 +215,15 @@ function App(){
     norm([j.company,j.role,j.notes].join(' ')).includes(norm(query)))
   return <>
     <nav><div><strong><span>✓</span> Shortlist</strong>
-      <div className="switch">{['Sample board','My board'].map((s,i)=>
-        <button key={s} disabled={busy} aria-pressed={demo===(i===0)} onClick={()=>open(i===0)}>{s}</button>)}</div>
+      {publicDemo ? <div className="controls">
+        <button onClick={()=>{update(sample);reset();say('Sample data restored.')}}>Reset demo</button>
+        <a href="https://github.com/harryyang98/Shortlist" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div> : <div className="switch">{['Sample board','My board'].map((s,i)=>
+        <button key={s} disabled={busy} aria-pressed={demo===(i===0)} onClick={()=>open(i===0)}>{s}</button>)}</div>}
     </div></nav>
     <main aria-busy={busy}>
       <header><div><h1>Application dashboard</h1>
-        <p>{demo?'Fictional sample data · Resets on refresh':'Personal data · Saved on your local server'}</p></div>
+        <p>{publicDemo?'Interactive demo · Use fictional data only. Changes disappear on refresh.':demo?'Fictional sample data · Resets on refresh':'Personal data · Saved on your local server'}</p></div>
         <button className="primary" disabled={busy} onClick={()=>edit(-1)}>+ Add job</button></header>
       <div role="status">{busy?'Working…':notice}</div>
       <Overview jobs={jobs} stage={stage} skill={skill} filter={filter}/>
@@ -230,7 +237,7 @@ function App(){
           </div>
         </header>
         {(skill||stage||query)&&<button className="clear" onClick={reset}>Clear filters {skill} ×</button>}
-        {!visible.length&&<p>{jobs.length?'No results for these filters.':'Add your first job or import a Shortlist JSON backup.'}</p>}
+        {!visible.length&&<p>{jobs.length?'No results for these filters.':publicDemo?'Add a job or reset the demo.':'Add your first job or import a Shortlist JSON backup.'}</p>}
         {visible.map(({j,i})=>{
           const until=cooldown(jobs,j.company)
           return <div className="row" key={i}>
@@ -249,9 +256,9 @@ function App(){
             <button disabled={busy} onClick={()=>edit(i)}>Edit</button>
           </div>
         })}
-        <footer><button onClick={backup}>Export JSON</button>
+        {!publicDemo && <footer><button onClick={backup}>Export JSON</button>
           <button disabled={busy} onClick={()=>file.current?.click()}>Import JSON</button>
-          <input hidden ref={file} type="file" accept=".json" onChange={e=>restore(e.target)}/></footer>
+          <input hidden ref={file} type="file" accept=".json" onChange={e=>restore(e.target)}/></footer>}
       </article>
     </main>
     {editing!==null&&<Editor initial={jobs[editing]??blank} others={jobs.filter((_,i)=>i!==editing)}
