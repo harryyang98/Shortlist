@@ -1,4 +1,4 @@
-import {hits, norm, link, duplicate} from './rules.js'
+import {hits, norm, link, duplicate, nameError} from './rules.js'
 const el=id=>document.getElementById(id)
 function append(parent,tag,value,cls=''){let n=document.createElement(tag);n.textContent=value;n.className=cls;parent.append(n);return n}
 
@@ -9,7 +9,7 @@ const sample=[['Cedar Labs','Backend Engineer','Interview','C# .NET PostgreSQL A
 let demo=true,jobs=[],index=-1,examples=structuredClone(sample),revision,loading=false
 let chart
 function validate(data){
- if(!Array.isArray(data)||data.some(j=>!j||['company','role','url','stage','until','jd','notes'].some(k=>typeof j[k]!=='string')||!j.company.trim()||!j.role.trim()||!stages.includes(j.stage)||(j.until&&!/^\d{4}-\d\d-\d\d$/.test(j.until))||(j.url&&!link(j.url))))throw Error('Invalid backup')
+ if(!Array.isArray(data)||data.some(j=>!j||['company','role','url','stage','until','jd','notes'].some(k=>typeof j[k]!=='string')||nameError(j.company,'company')||nameError(j.role,'role')||!stages.includes(j.stage)||(j.until&&!/^\d{4}-\d\d-\d\d$/.test(j.until))||(j.url&&!link(j.url))))throw Error('Invalid backup')
  return data
 }
 async function save(){
@@ -35,6 +35,7 @@ function cooldown(company,skip=-1){
  let today=new Date();today.setHours(0,0,0,0)
  return jobs.filter((j,i)=>i!==skip&&norm(j.company)===norm(company)&&new Date(j.until+'T00:00:00')>today).map(j=>j.until).sort().pop()
 }
+function validLink(url){try{return !!link(url)}catch{return false}}
 function render(){
  const rows=el('rows'),summary=el('summary');rows.replaceChildren();if(!chart)summary.replaceChildren()
  if(chart) chart(stages,jobs,el('filter').value,stage=>{el('filter').value=stage;render()})
@@ -47,7 +48,7 @@ function render(){
  if((el('filter').value&&j.stage!==el('filter').value)||!norm([j.company,j.role,j.notes].join(' ')).includes(norm(el('search').value)))return
  const row=append(rows,'article','','row flex'),info=append(row,'div','')
  append(info,'h3',j.company+' · '+j.role)
- if(j.url){let a=append(info,'a','View posting ↗');a.href=link(j.url);a.target='_blank';a.rel='noopener noreferrer'}
+ if(j.url && validLink(j.url)){let a=append(info,'a','View posting ↗');a.href=link(j.url);a.target='_blank';a.rel='noopener noreferrer'}
  const until=cooldown(j.company);if(until)append(info,'p','Reapply from '+until,'warn')
  if(j.jd)append(info,'p','Skill keywords · '+(hits(j.jd).join(', ')||'No matches'))
  if(j.notes)append(info,'p',j.notes)
@@ -74,7 +75,7 @@ async function route(){
    const response=await fetch('/api/board',{cache:'no-store'})
    if(!response.ok)throw Error()
    const board=await response.json()
-   jobs=validate(board.jobs)
+   jobs=board.jobs
    revision=board.revision
    el('mode').textContent='Personal board · Stored on your local server.'
    el('tracker').inert=false
@@ -90,13 +91,13 @@ function read(){return Object.fromEntries([...new FormData(form)].map(([k,v])=>[
 function check(){
  const j=read(),until=cooldown(j.company,index)
  el('match').textContent='Skill keywords · '+(hits(j.jd).join(', ')||'No matches yet')
- let msg=''
- try{link(j.url);if(jobs.some((x,i)=>i!==index&&duplicate(j,x)))msg='Already tracked. Edit the existing job or use distinct posting URLs.'}catch{msg='Enter a valid HTTP or HTTPS address.'}
+ let msg=nameError(j.company,'company')||nameError(j.role,'role')
+ try{link(j.url);if(!msg&&jobs.some((x,i)=>i!==index&&duplicate(j,x)))msg='Already tracked. Edit the existing job or use distinct posting URLs.'}catch{msg='Enter a valid HTTP or HTTPS address.'}
  el('warning').textContent=msg||(until?'Company cooldown · Reapply from '+until:'')
  return !msg
 }
 function edit(i){index=i;form.reset();if(i>=0)for(const k of ['company','role','stage','url','until','jd','notes'])f[k].value=jobs[i][k]
- el('remove').hidden=i<0;check();el('editor').showModal();el('editor').scrollTop=0}
+ el('remove').hidden=i<0;check();if(i<0)el('warning').textContent='';el('editor').showModal();el('editor').scrollTop=0}
 el('add').onclick=()=>edit(-1);el('cancel').onclick=()=>el('editor').close()
 form.oninput=check;form.onsubmit=e=>{e.preventDefault();if(!check())return;if(index<0)jobs.unshift(read());else jobs[index]=read();el('editor').close();el('filter').value=el('search').value='';save()}
 el('remove').onclick=()=>{if(confirm('Delete this job and its cooldown record?')){jobs.splice(index,1);el('editor').close();save()}}
