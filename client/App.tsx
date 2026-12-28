@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { type Job, checkSize, blank, stages, norm, hits, limits, cooldowns } from './rules.ts'
 import type { BoardRead } from './boardRead.ts'
@@ -25,6 +25,14 @@ function App() {
   const [query, search] = useState('')
   const [editing, edit] = useState<number | null>(null)
   const [preview, setPreview] = useState<{ filename: string; plan: ImportPlan } | null>(null)
+  const addButton = useRef<HTMLButtonElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (editing !== null || !trigger.current) return
+    const button = trigger.current
+    trigger.current = null
+    ;(button.isConnected ? button : addButton.current)?.focus()
+  }, [editing])
   const importButton = useRef<HTMLButtonElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const jobs = demo ? examples : snapshot?.kind === 'ready' ? snapshot.board.jobs : []
@@ -64,19 +72,21 @@ function App() {
       if (publicDemo || demo) {
         checkSize(next)
         update(next)
-        edit(null)
-        setPreview(null)
-        say(message)
-        return
+      } else {
+        if (!board) throw Error('Reload the board.')
+        setSnapshot({ kind: 'ready', board: await storeBoard(board.revision, next) })
       }
-      if (!board) throw Error('Reload the board.')
-      setSnapshot({ kind: 'ready', board: await storeBoard(board.revision, next) })
-      edit(null)
+      if (editing !== null) {
+        if (next.length < jobs.length) trigger.current = addButton.current
+        else reset()
+        edit(null)
+      }
       setPreview(null)
-      say(message || 'Saved')
+      say(message || (demo ? '' : 'Saved'))
     } catch (e) {
-      const reason = (e as Error).message
-      say('Could not confirm save. ' + reason)
+      const error = e instanceof Error ? e : Error('Unexpected save failure.')
+      if (editing !== null) return error
+      say('Could not confirm save. ' + error.message)
     } finally {
       lock(false)
     }
@@ -184,9 +194,11 @@ function App() {
             </p>
           </div>
           <button
+            ref={addButton}
             className="primary"
             disabled={busy}
-            onClick={() => {
+            onClick={(event) => {
+              trigger.current = event.currentTarget
               say('')
               edit(-1)
             }}
@@ -273,8 +285,10 @@ function App() {
                   ))}
                 </select>
                 <button
+                  aria-label={'Edit ' + j.role + ' at ' + j.company}
                   disabled={busy}
-                  onClick={() => {
+                  onClick={(event) => {
+                    trigger.current = event.currentTarget
                     say('')
                     edit(i)
                   }}
@@ -328,21 +342,21 @@ function App() {
       {editing !== null && (
         <Editor
           busy={busy}
-          failure={notice}
+          index={Math.max(0, editing)}
           initial={jobs[editing] ?? blank}
           others={jobs.filter((_, i) => i !== editing)}
           close={() => edit(null)}
-          submit={(j) => {
-            reset()
+          submit={(j) =>
             save(editing < 0 ? [j, ...jobs] : jobs.map((x, i) => (i === editing ? j : x)))
-          }}
+          }
           remove={
             editing < 0
               ? undefined
-              : () => {
-                  if (confirm('Delete this application and its cooldown?'))
-                    save(jobs.filter((_, i) => i !== editing))
-                }
+              : () =>
+                  save(
+                    jobs.filter((_, i) => i !== editing),
+                    'Application deleted',
+                  )
           }
         />
       )}

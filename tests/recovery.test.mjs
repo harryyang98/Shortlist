@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadBoard, storeBoard } from '../client/api.ts'
+import { BoardFieldError, loadBoard, storeBoard } from '../client/api.ts'
 import { job } from './cases.mjs'
 
 const revision = '819523b6-16af-4903-8f2c-3ec2c32cdfc3'
@@ -99,4 +99,24 @@ test('new posting-key collisions retain both originals for explicit repair', asy
   assert.deepEqual(result.board.jobs, jobs)
   assert.match(result.issues[0].url, /application 2/)
   assert.match(result.issues[1].url, /application 1/)
+})
+
+test('preserve the row and field of an API validation error', async (t) => {
+  respond(t, JSON.stringify({ errors: { 'jobs[1].role': ['Check title.'] } }), 400)
+  await assert.rejects(
+    storeBoard(revision, [job, { ...job, role: 'Developer' }]),
+    (error) =>
+      error instanceof BoardFieldError &&
+      error.index === 1 &&
+      error.field === 'role' &&
+      error.detail === 'Check title.',
+  )
+})
+
+test('unknown server paths stay general errors', async (t) => {
+  respond(t, JSON.stringify({ errors: { 'jobs[0].constructor': ['Unknown field.'] } }), 400)
+  await assert.rejects(
+    storeBoard(revision, [job]),
+    (error) => !(error instanceof BoardFieldError) && error.message.includes('Unknown field.'),
+  )
 })

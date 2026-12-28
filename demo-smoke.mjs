@@ -58,6 +58,7 @@ try {
   await save.click()
   await page.getByText(/Already tracked/).waitFor()
   await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Discard changes' }).click()
   assert.equal(await rows.count(), 13)
   await reset.click()
   assert.equal(await rows.count(), 12)

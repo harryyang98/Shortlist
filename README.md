@@ -26,6 +26,12 @@ Use Node.js 24, the .NET 10 SDK and a running PostgreSQL database. Set `Connecti
 
 Build the client before running or publishing the API. It writes static files to `api/wwwroot`. The old dashboard address redirects to the root. The separate no-build client and compile-time file store have been retired.
 
+### Edit an application
+
+Escape and Cancel close an unchanged editor immediately. With unsaved changes, [Keep editing](docs/editor-confirmation.png) is the default. Escape from either confirmation returns to the editor. Deleting requires a separate confirmation and returns focus to **+ Add job**.
+
+A failed save keeps the draft open. Correct the highlighted field or follow the error message. After a conflict, copy your edits before discarding and reloading My board. Drafts live in memory only. Browsers may suppress the reload or close warning, particularly on mobile.
+
 ### Upgrade and backups
 
 Existing PostgreSQL installations reuse the board table and JSONB format. Keep the same Compose project name, volume and database password. Back up first.
