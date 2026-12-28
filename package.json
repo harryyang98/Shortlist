@@ -1,0 +1,19 @@
+{
+  "name": "shortlist",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit --strict --target es2022 --moduleResolution bundler --module esnext --jsx react-jsx dashboard.tsx && esbuild dashboard.tsx --bundle --format=esm --minify --outfile=web/dashboard.js",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
+  }
+}

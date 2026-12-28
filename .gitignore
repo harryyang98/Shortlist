@@ -1,0 +1,9 @@
+bin/
+obj/
+node_modules/
+.env
+data/
+*.user
+*.log
+shortlist.json
+web/dashboard.js
