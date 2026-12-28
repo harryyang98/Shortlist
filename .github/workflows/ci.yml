@@ -1,0 +1,22 @@
+name: Verify Shortlist
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: temporary-ci-only
+      TEST_ORIGIN: http://127.0.0.1:5187
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: docker compose up -d --build
+      - run: curl --retry 15 --retry-connrefused --retry-delay 2 -fsS "$TEST_ORIGIN/health"
+      - run: npm test
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v
