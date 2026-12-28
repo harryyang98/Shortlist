@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { Recovery } from './boardRead.ts'
-import { jobIssues, stages, type Job } from './rules.ts'
+import { boardIssues, type Recovery } from './boardRead.ts'
+import { stages, type Job } from './rules.ts'
 
 const labels: Record<keyof Job, string> = {
   company: 'Company',
@@ -39,10 +39,7 @@ export function BoardRecovery({
   const dirty = Object.keys(drafts).length > 0
   const affected =
     snapshot.kind === 'repair' ? snapshot.issues.filter((i) => Object.keys(i).length).length : 0
-  const currentIssues =
-    snapshot.kind === 'repair'
-      ? snapshot.issues.map((issues, index) => (drafts[index] ? jobIssues(drafts[index]) : issues))
-      : []
+  const currentIssues = boardIssues(jobs)
   const canSave = currentIssues.every((issues) => Object.keys(issues).length === 0)
 
   return (

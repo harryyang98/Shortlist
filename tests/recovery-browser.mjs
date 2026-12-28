@@ -94,8 +94,23 @@ export async function checkRecovery(browser, origin) {
       await page.locator('.row a').first().getAttribute('href'),
       'https://example.org/jobs/42',
     )
-    body = '{"revision":"truncated"'
+    const collision = JSON.stringify({
+      revision,
+      jobs: [
+        { ...job, url: 'https://example.org/jobs/%41' },
+        { ...job, url: 'https://example.org/jobs/A' },
+      ],
+    })
+    body = collision
     await button('My board').click()
+    await page.getByText(/Same posting as application 1/).waitFor()
+    assert.ok(await submit.isDisabled())
+    await fields.first().fill('https://example.org/jobs/B')
+    assert.ok(await submit.isEnabled())
+    assert.equal(await download(), collision)
+    page.once('dialog', (d) => d.accept())
+    body = '{"revision":"truncated"'
+    await button('Reload My board').click()
     await page.getByText('Unrecognized board data').waitFor()
     assert.equal(await download(), body)
     assert.equal(await submit.count(), 0)

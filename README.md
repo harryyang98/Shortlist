@@ -47,6 +47,17 @@ If the response is malformed or contains unsupported fields, only download and r
 - `GET /api/board` returns jobs and a revision. `PUT /api/board` accepts the same shape. A conditional PostgreSQL update atomically replaces the board. Invalid requests return 400, oversized bodies 413 and stale revisions 409. On conflict, copy any draft, cancel the editor and select **My board** to reload. `GET /health` checks database availability.
 - A single JSONB document keeps imports atomic and compatible with existing volumes. Every change rewrites the document and unrelated edits can conflict. The limits are 2,000 records and 16 MiB per request or backup. For collaborative use, consider per-job rows and revisions.
 
+### Posting URL matching
+
+Links are optional. Store the original URL for navigation and backup. Compare a separate key in the client and API. Both accept HTTP(S) with a dotted domain or IPv4 address. They reject credentials, percent escapes in the host, invalid internationalized labels and numeric domain endings such as `jobs.123`. The client decodes Punycode before checking the browser's domain round trip.
+
+- Compare ASCII and internationalized spellings of the same domain together. Ignore default ports, trailing slashes, fragments and case-insensitive `utm_` parameters.
+- Decode unreserved ASCII path escapes once. For example, `/jobs/%41` matches `/jobs/A`. Preserve path case and keep `%2F` distinct from a slash.
+- Sort query keys while preserving repeated-value order. Keep job identifiers and other parameters. Sites using fragments alone for job IDs remain a limitation.
+- If two stored links now match, [Board recovery](docs/posting-collision.png) retains both rows for review. Download the originals and correct the affected links before saving. Imports still skip duplicates.
+
+See [shared URL fixtures](tests/posting-urls.mjs) for examples exercised against both runtimes.
+
 ## Verification
 
 After `npm ci`, run `npm test` for client rules. The API suite skips unless `TEST_ORIGIN` is set. Run `npm run demo` and `node demo-smoke.mjs` for the static demo.

@@ -1,3 +1,4 @@
+import punycode from 'punycode/punycode.js'
 import limits from '../contract.json' with { type: 'json' }
 export { limits }
 export const stages = limits.stages
@@ -57,11 +58,17 @@ function link(s: string) {
     !/^https?:\/\/[^/\s]/i.test(s) ||
     /[\s\\]/.test(s) ||
     /[\p{Cc}]/u.test(s) ||
-    /^https?:\/\/[^/?#]*@/i.test(s) ||
+    /^https?:\/\/[^/?#]*[@%]/i.test(s) ||
     s.length > limits.url
   )
     throw Error('Enter a full posting URL starting with https:// or http://.')
   const u = new URL(s)
+  // ASCII-only URL parsing can skip validation of an already encoded IDN.
+  if (u.hostname.includes('xn--')) {
+    const unicode = punycode.toUnicode(u.hostname)
+    if (new URL('https://' + unicode).hostname !== u.hostname)
+      throw Error('Invalid internationalized domain.')
+  }
   const labels = u.hostname.split('.')
   if (
     u.username ||
@@ -74,7 +81,12 @@ function link(s: string) {
   u.hash = ''
   for (const key of [...u.searchParams.keys()]) if (/^utm_/i.test(key)) u.searchParams.delete(key)
   u.searchParams.sort()
-  return u.origin + u.pathname.replace(/\/+$/, '') + u.search
+  // Decode unreserved ASCII once. Keep encoded path separators distinct from literal slashes.
+  const path = u.pathname.replace(/%[0-9a-f]{2}/gi, (escape) => {
+    const char = String.fromCharCode(parseInt(escape.slice(1), 16))
+    return /[a-zA-Z0-9._~-]/.test(char) ? char : escape.toUpperCase()
+  })
+  return u.origin + path.replace(/\/+$/, '') + u.search
 }
 
 function duplicate(a: Job, b: Job) {

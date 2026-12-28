@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.WebUtilities;
 
 record Board([property: JsonRequired] Guid Revision, Job[] Jobs);
 record Job(string Company, string Role, string Url, string Stage, string Until, string Jd, string Notes);
@@ -49,8 +48,9 @@ static class BoardValidation
             var key = (Normalize(job.Company), Normalize(job.Role));
             if (job.Url != "")
             {
-                if (!ValidUrl(job.Url, out var uri)) return new(path + ".url", "Invalid posting URL.");
-                if (!urls.Add(CanonicalUrl(uri!))) return new(path + ".url", "Duplicate posting URL.");
+                var urlKey = PostingUrl.ComparisonKey(job.Url);
+                if (urlKey is null) return new(path + ".url", "Invalid posting URL.");
+                if (!urls.Add(urlKey)) return new(path + ".url", "Duplicate posting URL.");
             }
             if (titles.TryGetValue(key, out var missingUrl) && (missingUrl || job.Url == ""))
                 return new(path, "Matching applications need distinct posting URLs.");
@@ -66,29 +66,4 @@ static class BoardValidation
         !Regex.IsMatch(value, @"[\p{Cc}<>]|https?://|www\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     static string Normalize(string text) => Regex.Replace(text.Trim(), @"\s+", " ").ToLowerInvariant();
-
-    static bool ValidUrl(string url, out Uri? uri)
-    {
-        uri = null;
-        if (!Text(url, Max.Url) || !Regex.IsMatch(url, @"^https?://[^/\s]", RegexOptions.IgnoreCase) ||
-            Regex.IsMatch(url, @"[\s\\\p{Cc}]|^https?://[^/?#]*@", RegexOptions.IgnoreCase) ||
-            !Uri.TryCreate(url, UriKind.Absolute, out uri) ||
-            uri.UserInfo != "" || uri.HostNameType is not (UriHostNameType.Dns or UriHostNameType.IPv4))
-            return false;
-        var host = uri.IdnHost;
-        return host.Contains('.') && host.Length <= 253 && host.Split('.').All(label =>
-            Regex.IsMatch(label, @"^(?!-)[a-zA-Z0-9-]{1,63}(?<!-)$"));
-    }
-
-    static string CanonicalUrl(Uri uri)
-    {
-        var pairs = new List<KeyValuePair<string, string?>>();
-        foreach (var p in new QueryStringEnumerable(uri.Query))
-            pairs.Add(new(p.DecodeName().ToString(), p.DecodeValue().ToString()));
-        var query = pairs
-            .Where(p => !p.Key.StartsWith("utm_", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(p => p.Key, StringComparer.Ordinal);
-        return uri.Scheme + "://" + uri.IdnHost + (uri.IsDefaultPort ? "" : ":" + uri.Port)
-            + uri.AbsolutePath.TrimEnd('/') + QueryString.Create(query);
-    }
 }

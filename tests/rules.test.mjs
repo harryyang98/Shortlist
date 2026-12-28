@@ -1,3 +1,4 @@
+import { invalidUrls, samePosting, distinctPostings } from './posting-urls.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { hits, duplicate, link, nameError, validate, mergeBackup } from '../client/rules.ts'
@@ -64,4 +65,21 @@ test('migrates original FileStore records and keeps personal data on import', ()
   assert.deepEqual(mergeBackup([], backupJobs(file)), [job])
   const edited = { ...job, notes: 'keep me' }
   assert.deepEqual(mergeBackup([edited], backupJobs(file)), [edited])
+})
+
+test('posting URL validation rejects malformed authorities', () => {
+  for (const url of invalidUrls) assert.throws(() => validate({ ...job, url }), url)
+})
+
+test('posting keys and backup imports agree on URL identity', () => {
+  for (const [same, pairs] of [
+    [true, samePosting],
+    [false, distinctPostings],
+  ])
+    for (const [left, right] of pairs) {
+      const a = { ...job, url: left }
+      const b = { ...job, url: right }
+      assert.equal(duplicate(a, b), same, left + ' vs ' + right)
+      assert.deepEqual(mergeBackup([a], [b]), same ? [a] : [a, b])
+    }
 })
