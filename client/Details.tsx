@@ -26,11 +26,13 @@ const empty: Round = {
 }
 
 export function Details({
+  libraryChanged,
   personal,
   row,
   close,
   save,
 }: {
+  libraryChanged: () => void
   personal: boolean
   row: ApplicationRow
   close: () => void
@@ -109,6 +111,7 @@ export function Details({
           </details>
         )}
         <ResumePanel
+          libraryChanged={libraryChanged}
           personal={personal}
           posting={job.jd}
           id={plan.resumeId}

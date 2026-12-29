@@ -75,3 +75,20 @@ test('in-app digest and deadlines span year boundaries and skip cancelled interv
   assert.match(notes[0], /Weekly summary · 1/)
   for (const kind of alertTypes) assert.ok(notes.some((n) => n.startsWith(kind)))
 })
+
+test('cooldown notifications use effective company and role dates once', () => {
+  const row = (until, roleOnly = false, role = 'Developer') => ({
+    job: { company: 'Example', role, until },
+    rounds: [],
+    roleOnly,
+  })
+  const notes = (...rows) => reminders(rows, [], { ...defaults, alerts: ['Cooldowns'] }, today)
+  assert.deepEqual(notes(row(today), row('2027-02-01'), row(today, true)), [])
+  assert.deepEqual(notes(row(today, true), row(today, true)), [
+    'Cooldowns · Example · Developer · eligible since ' + today,
+  ])
+  assert.deepEqual(notes(row(today), row(today), row('2026-12-27', true)), [
+    'Cooldowns · Example · eligible since ' + today,
+  ])
+  assert.match(notes(row(today), row('2027-02-01', true))[0], /role restrictions remain/)
+})

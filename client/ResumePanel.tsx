@@ -23,6 +23,7 @@ function post(data: unknown) {
 }
 
 export function ResumePanel({
+  libraryChanged,
   personal,
   posting,
   id,
@@ -30,6 +31,7 @@ export function ResumePanel({
   draft,
   working,
 }: {
+  libraryChanged: () => void
   personal: boolean
   posting: string
   id: string | null
@@ -181,6 +183,7 @@ export function ResumePanel({
               onClick={() =>
                 run(async () => {
                   const result = await request<{ id: string }>('', post({ name, body: text }))
+                  libraryChanged()
                   const data = await request<Library>()
                   load(data)
                   choose(data, result.id)
@@ -205,6 +208,7 @@ export function ResumePanel({
                   }
                   run(async () => {
                     await exchange(path + '/' + id, { method: 'DELETE' })
+                    libraryChanged()
                     const data = await request<Library>()
                     load(data)
                     choose(data, null)

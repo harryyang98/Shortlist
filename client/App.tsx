@@ -34,6 +34,7 @@ function App({ expired = false }: { expired?: boolean }) {
   const [login, promptLogin] = useState(expired)
   const [demo, mode] = useState(true)
   const [examples, update] = useState(() => sample.map((j) => exampleRow(j, undefined, true)))
+  const [libraryRevision, invalidateLibrary] = useState(0)
   const [detail, showDetail] = useState<number | null>(null)
   const [company, byCompany] = useState('')
   const [snapshot, setSnapshot] = useState<BoardRead | null>(null)
@@ -297,6 +298,7 @@ function App({ expired = false }: { expired?: boolean }) {
         <Overview skills={skills} jobs={jobs} stage={stage} skill={skill} filter={filter} />
         {items && (
           <Discovery
+            libraryRevision={libraryRevision}
             key={String(demo)}
             demo={demo}
             busy={busy}
@@ -498,6 +500,7 @@ function App({ expired = false }: { expired?: boolean }) {
       )}
       {detail !== null && items?.[detail] && (
         <Details
+          libraryChanged={() => invalidateLibrary((n) => n + 1)}
           personal={!publicDemo && !demo}
           row={items[detail]}
           close={() => showDetail(null)}

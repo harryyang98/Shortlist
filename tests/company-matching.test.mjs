@@ -96,3 +96,20 @@ test('text-only leads respect the same company and title as a saved application'
     true,
   )
 })
+
+test('ambiguous cross-feed descriptions remain distinct in all permutations', () => {
+  const a = listing('Greenhouse:x', '1'),
+    b = listing('Lever:x', '2'),
+    c = listing('Lever:x', '3')
+  const expected = groupOpenings([a, b, c])
+  assert.equal(expected.length, 3)
+  for (const order of [
+    [a, c, b],
+    [b, a, c],
+    [b, c, a],
+    [c, a, b],
+    [c, b, a],
+  ])
+    assert.deepEqual(groupOpenings(order), expected)
+  assert.deepEqual(groupOpenings([a, b]), groupOpenings([b, a]))
+})
