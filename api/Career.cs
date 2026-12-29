@@ -5,6 +5,7 @@ record CareerUpdate(Guid Revision, Dictionary<string,string> Values);
 
 static class Career
 {
+    record Offer(string Employer, string Role, string Currency, int Base, int Bonus, int Equity, int Benefits, int Signing, int Vacation, string Notes);
     record Contact(string Name, string Channel, string Referral);
     record Company(string CompanyName, string Notes, Contact[] Contacts);
     static bool Text(string? s, int max) => s != null && s.Length <= max && !s.Contains('\0');
@@ -25,6 +26,9 @@ static class Career
         if (fields == null || fields.Any(p => p.Value == null || p.Value.Contains('\0'))) return false;
         return section switch
         {
+            "offers" => Records<Offer>(fields, o => Required(o.Employer,120) && Required(o.Role,150) &&
+                o.Currency is "CAD" or "USD" or "EUR" or "GBP" && o.Vacation is >= 0 and <= 365 &&
+                o.Base > 0 && new[] { o.Base, o.Bonus, o.Equity, o.Benefits, o.Signing }.All(v => v is >= 0 and <= 100000000) && Text(o.Notes,1000)),
             "companies" => Records<Company>(fields, c => Required(c.CompanyName, 120) && Text(c.Notes, 1000) &&
                 c.Contacts is { Length: <= 10 } && c.Contacts.All(x => x != null && Required(x.Name, 100) &&
                 Text(x.Channel, 200) && x.Referral is "None" or "Requested" or "Referred" or "Declined")),

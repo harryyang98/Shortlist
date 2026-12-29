@@ -317,3 +317,5 @@ article form fieldset{border:none;min-width:0;padding:0}article form fieldset>bu
 @media(min-width:960px){.pages{overflow-y:auto}}
 @media(max-width:760px){.pages a{flex:1 0 19%;font-size:11px}html{scroll-padding-bottom:110px}main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}}
 @media(max-width:400px){.pages a{flex-basis:24%}html{scroll-padding-bottom:150px}main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}}
+
+.records article{overflow-wrap:anywhere}main>section>h2{margin-top:18px}
