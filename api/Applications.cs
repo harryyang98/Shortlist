@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Npgsql;
 
-record ApplicationRow(Guid Id, long Version, Job Job, DateTime CreatedAt, DateTime UpdatedAt, JsonElement History, DateOnly? Rejected, bool RoleOnly, JsonElement Rounds, Guid? ResumeId, int? CooldownMonths, JsonElement Tasks, DateOnly? Submitted);
+record ApplicationRow(Guid Id, long Version, Job Job, DateTime CreatedAt, DateTime UpdatedAt, JsonElement History, DateOnly? Rejected, bool RoleOnly, JsonElement Rounds, Guid? ResumeId, int? CooldownMonths, JsonElement Tasks, DateOnly? Submitted, DateOnly? Deadline);
 record ApplicationList(Guid Revision, ApplicationRow[] Items);
 record ImportRequest(Guid Revision, Job[] Jobs);
 
@@ -10,12 +10,8 @@ static class Applications
     public static async Task<ApplicationRow[]> Read(NpgsqlConnection db, CancellationToken ct, Guid? id = null, Query? query = null)
     {
         query ??= new();
-        // Cohort metrics need the first dated submission and last dated occurrence of each later stage.
-        var history = query.Dashboard ? """
-            (SELECT DISTINCT ON (stage) stage, occurred_at, version, rejection_date FROM shortlist.history
-             WHERE application_id=a.id ORDER BY stage, occurred_at IS NULL,
-             CASE WHEN split_part(stage,':',1)='Applied' THEN version ELSE -version END)
-            """ : "(SELECT stage,occurred_at,version,rejection_date FROM shortlist.history WHERE application_id=a.id)";
+        // Conversion depends on order, including repeated stages.
+        var history = "(SELECT stage,occurred_at,version,rejection_date FROM shortlist.history WHERE application_id=a.id)";
         var details = query.Dashboard ? "" : "'notes',i.notes,'outcome',i.outcome,";
         await using var command = new NpgsqlCommand($"""
             WITH page AS MATERIALIZED (
@@ -30,7 +26,7 @@ static class Applications
                     FROM {history} h)::text,a.rejected_on,a.role_only,
                    coalesce((SELECT jsonb_agg(jsonb_build_object('kind',i.kind,'date',i.scheduled_on,'status',i.status,
                      {details}'followUp',i.follow_up,'due',i.due_on,'done',i.follow_up_done) ORDER BY i.round)
-                   FROM shortlist.interviews i WHERE i.application_id=a.id),'[]')::text,a.resume_id,a.cooldown_months,a.tasks::text,a.submitted_on
+                   FROM shortlist.interviews i WHERE i.application_id=a.id),'[]')::text,a.resume_id,a.cooldown_months,a.tasks::text,a.submitted_on,a.deadline
             FROM page a ORDER BY a.position DESC
             """, db);
         command.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, (object?)id ?? DBNull.Value);
@@ -44,7 +40,7 @@ static class Applications
             rows.Add(new(reader.GetGuid(0), reader.GetInt64(1),
                 new(reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetString(5),
                     reader.GetString(6), reader.GetString(7), reader.GetString(8)),
-                reader.GetDateTime(9), reader.GetDateTime(10), JsonSerializer.Deserialize<JsonElement>(reader.GetString(11)), reader.IsDBNull(12) ? null : reader.GetFieldValue<DateOnly>(12), reader.GetBoolean(13), JsonSerializer.Deserialize<JsonElement>(reader.GetString(14)), reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetInt32(16), JsonSerializer.Deserialize<JsonElement>(reader.GetString(17)), reader.IsDBNull(18) ? null : reader.GetFieldValue<DateOnly>(18)));
+                reader.GetDateTime(9), reader.GetDateTime(10), JsonSerializer.Deserialize<JsonElement>(reader.GetString(11)), reader.IsDBNull(12) ? null : reader.GetFieldValue<DateOnly>(12), reader.GetBoolean(13), JsonSerializer.Deserialize<JsonElement>(reader.GetString(14)), reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetInt32(16), JsonSerializer.Deserialize<JsonElement>(reader.GetString(17)), reader.IsDBNull(18) ? null : reader.GetFieldValue<DateOnly>(18),reader.IsDBNull(19)?null:reader.GetFieldValue<DateOnly>(19)));
         return rows.ToArray();
     }
 
@@ -171,8 +167,8 @@ static class Applications
         foreach (var job in incoming.Reverse())
         {
             var sql = old == null ? """
-                INSERT INTO shortlist.applications(company_id,role,url,stage,reapply_on,jd,notes,rejected_on,cooldown_months)
-                VALUES ((SELECT id FROM shortlist.companies WHERE name=$1),$2,$3,$4,nullif($5,'')::date,$6,$7,$8,$9)
+                INSERT INTO shortlist.applications(company_id,role,url,stage,reapply_on,jd,notes,rejected_on,cooldown_months,deadline)
+                VALUES ((SELECT id FROM shortlist.companies WHERE name=$1),$2,$3,$4,nullif($5,'')::date,$6,$7,$8,$9,$10)
                 """ : """
                 UPDATE shortlist.applications SET company_id=(SELECT id FROM shortlist.companies WHERE name=$1),
                 role=$2,url=$3,stage=$4,reapply_on=nullif($5,'')::date,jd=$6,notes=$7,rejected_on=$8,cooldown_months=$9,
@@ -185,6 +181,16 @@ static class Applications
             foreach (var value in new[] { job.Company, job.Role, job.Url, job.Stage, job.Until, job.Jd, job.Notes }) save.Parameters.AddWithValue(value);
             Lifecycle.BindDates(save, rejected, months);
             if (old != null) save.Parameters.AddWithValue(old.Id);
+            else
+            {
+                DateOnly? deadline = null;
+                if (!importRevision.HasValue && ctx.Request.Query.TryGetValue("deadline", out var raw))
+                {
+                    if (!DateOnly.TryParseExact(raw.ToString(),"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var date)) return Results.BadRequest();
+                    deadline = date;
+                }
+                save.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Date,(object?)deadline ?? DBNull.Value);
+            }
             created = (Guid)(await save.ExecuteScalarAsync(ct))!;
             if (job.Stage != old?.Job.Stage) await Lifecycle.Record(db, created.Value, importRevision.HasValue, ct);
         }

@@ -10,6 +10,7 @@ export function reopening(row: ApplicationRow, stage: string) {
   )
 }
 export function plannedStage(row: ApplicationRow, plan: Plan) {
+  if (!plan.rejected && plan.submitted && kindOf(row.job.stage) === 'Saved') return 'Applied'
   if (
     !plan.rejected ||
     kindOf(row.job.stage) === 'Rejected' ||
@@ -56,6 +57,7 @@ export function exampleRow(
     rejected,
     cooldownMonths: months,
     roleOnly: plan?.roleOnly ?? previous?.roleOnly ?? false,
+    deadline: plan?.setDeadline ? plan.deadline : previous?.deadline,
     submitted: plan?.setSubmitted ? plan.submitted : previous?.submitted,
     resumeId: plan ? plan.resumeId : previous?.resumeId,
     tasks: plan?.tasks ?? previous?.tasks ?? [],
@@ -83,7 +85,7 @@ export function submission({
   return { day, later }
 }
 export function cohort(
-  rows: Pick<ApplicationRow, 'history' | 'submitted'>[],
+  rows: (Pick<ApplicationRow, 'history' | 'submitted'> & Partial<Pick<ApplicationRow, 'rounds'>>)[],
   from: string,
   to: string,
 ) {
@@ -99,6 +101,7 @@ export function cohort(
     if ((from && day < from) || (to && day > to)) continue
     submitted++
     const later = new Set(events.map((e) => kindOf(e.stage)))
+    if (row.rounds?.some((r) => r.status === 'Completed' && r.date >= day)) later.add('Interview')
     for (const stage of Object.keys(metrics) as (keyof typeof metrics)[])
       if (later.has(stage)) metrics[stage]++
   }

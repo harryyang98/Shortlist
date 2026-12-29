@@ -164,3 +164,7 @@ Track up to 50 companies with ten contacts each. Referral status is a private no
 ## Offers
 
 Compare recurring and first-year gross estimates within each currency. Use whole annual amounts for bonus, equity and benefits. Only signing is one-time. Copying an offer-stage application creates an independent draft.
+
+## Application safeguards
+
+Discovered deadlines carry over into saved applications and can be corrected in Details. The agenda covers today plus six days. Closed and rejected interviews stop generating reminders. Adding an actual submission date moves a saved role to Applied. Interview totals include completed rounds. Review possible old employer references before using a letter preview. If a source document is removed, unsaved edits remain in memory as a new draft.

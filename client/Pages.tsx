@@ -21,12 +21,14 @@ function subscribe(change: () => void) {
 const hash = () => location.hash.slice(1)
 export function usePages(fullBoard: boolean) {
   const [compact, collapse] = useState(false)
+  const [more, expand] = useState(false)
   const requested = useSyncExternalStore(subscribe, hash)
   const available = pages.filter((p) => fullBoard || p.id === 'applications' || p.id === 'skills')
   const current =
     available.find((p) => p.id === requested) ??
     (requested ? available.find((p) => p.id === 'applications')! : available[0])
   useLayoutEffect(() => {
+    expand(false)
     document.title = current.title + ' · Shortlist'
     window.scrollTo(0, 0)
     document.querySelector<HTMLElement>('main h1[tabindex]')?.focus({ preventScroll: true })
@@ -35,7 +37,14 @@ export function usePages(fullBoard: boolean) {
     page: current.id,
     title: current.title,
     navigation: (
-      <nav className={compact ? 'pages compact' : 'pages'} aria-label="Main pages">
+      <nav
+        data-expanded={more}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') expand(false)
+        }}
+        className={compact ? 'pages compact' : 'pages'}
+        aria-label="Main pages"
+      >
         <div>
           <button
             aria-expanded={!compact}
@@ -46,6 +55,7 @@ export function usePages(fullBoard: boolean) {
           </button>
           {available.map((p) => (
             <a
+              onClick={() => expand(false)}
               title={p.label}
               aria-label={p.label}
               key={p.id}
@@ -71,6 +81,11 @@ export function usePages(fullBoard: boolean) {
               <span>{p.label}</span>
             </a>
           ))}
+          {available.length > 4 && (
+            <button className="more" aria-expanded={more} onClick={() => expand(!more)}>
+              {more ? 'Close' : 'More'}
+            </button>
+          )}
         </div>
       </nav>
     ),

@@ -47,3 +47,29 @@ export function compose(
     .filter(Boolean)
     .join('\n\n')
 }
+
+export function conflicts(text: string, target: Job, jobs: Job[]) {
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
+  const body = norm(text)
+  const flags = new Set<string>()
+  for (const job of jobs)
+    for (const k of ['company', 'role'] as const) {
+      const term = norm(job[k])
+      if (
+        term &&
+        term !== norm(target[k]) &&
+        !norm(target[k]).includes(term) &&
+        body.includes(term)
+      )
+        flags.add(job[k])
+    }
+  for (const line of text.split('\n'))
+    if (
+      /^(dear|hello|hi)\s/i.test(line) &&
+      !norm(line).includes(norm(target.company)) &&
+      !/^dear hiring team[,!]?$/i.test(line.trim())
+    )
+      flags.add(line)
+  if ((text.match(/I am applying for/gi) ?? []).length > 1) flags.add('Repeated introduction')
+  return [...flags]
+}

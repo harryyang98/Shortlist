@@ -62,6 +62,7 @@ try {
     ['Saved', 'Interview'],
   )
   await button('Details for Engineer at Example Labs').click()
+  await page.getByLabel('Application deadline').fill('2024-02-01')
   await page.getByLabel('Actual submission date').fill('2024-01-01')
   await button('+ Add task').click()
   await page.getByLabel('Task title').fill('Prepare references')
@@ -76,11 +77,13 @@ try {
   await page.getByLabel('Months after rejection').fill('6')
   await page.getByLabel('Scope').selectOption('role')
   await button('Save details').click()
-  await page.getByText(/Follow up ·/).waitFor()
+  await page.locator('dialog.detail').waitFor({state:'detached'})
+  assert.equal(await page.getByText(/Follow up ·/).count(), 0)
   const summary = await (
     await fetch(origin + '/api/board', { headers: { 'X-Shortlist-View': 'dashboard' } })
   ).json()
   assert.equal(await stage.inputValue(), 'Rejected')
+  assert.equal(summary.items[0].deadline, '2024-02-01')
   assert.equal(summary.items[0].submitted, '2024-01-01')
   assert.equal(summary.items[0].tasks[0].done, true)
   assert.equal(summary.items[0].cooldownMonths, 6)

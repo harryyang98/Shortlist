@@ -49,11 +49,12 @@ function Library({ active, demo, items, revision, changed, letter }: Props & { l
   const [error, warn] = useState('')
   const [retry, refresh] = useState(0)
   const [ready, loaded] = useState(demo)
+  const [base, remember] = useState(empty)
   const original = versions.find((v) => v.id === draft.id) ?? empty
   const dirty =
-    draft.name !== original.name ||
-    draft.body !== original.body ||
-    draft.applicationId !== (original.applicationId ?? null)
+    draft.name !== base.name ||
+    draft.body !== base.body ||
+    draft.applicationId !== (base.applicationId ?? null)
   useEffect(() => {
     if (!active || demo) return
     let current = true
@@ -76,6 +77,12 @@ function Library({ active, demo, items, revision, changed, letter }: Props & { l
   useEffect(() => {
     if (!ready || !active) return
     if (draft.id && original === empty) {
+      remember(empty)
+      if (dirty) {
+        edit({ ...draft, id: '', version: 0 })
+        warn('Source deleted. Unsaved edits kept as a new draft.')
+        return
+      }
       edit(empty)
       say('This version is no longer available.')
     } else if (draft.applicationId && !items.some((row) => row.id === draft.applicationId)) {
@@ -94,6 +101,7 @@ function Library({ active, demo, items, revision, changed, letter }: Props & { l
   if (!active) return null
   function select(v: Version) {
     if (dirty && !window.confirm('Discard unsaved document changes?')) return
+    remember(v)
     edit({ ...v, applicationId: v.applicationId ?? null })
     say('')
     warn('')
@@ -108,6 +116,7 @@ function Library({ active, demo, items, revision, changed, letter }: Props & { l
       if (remove) {
         if (!demo) await exchange(path + '/' + draft.id, { method: 'DELETE' })
         list(versions.filter((v) => v.id !== draft.id))
+        remember(empty)
         edit(empty)
         say('Version deleted.')
       } else {
@@ -140,6 +149,7 @@ function Library({ active, demo, items, revision, changed, letter }: Props & { l
             1 + Math.max(0, ...versions.filter((v) => v.name === name).map((v) => v.version)),
         }
         list([next, ...versions])
+        remember(next)
         edit(next)
         say('Version saved.')
       }
