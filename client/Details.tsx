@@ -1,0 +1,285 @@
+import { useState, useLayoutEffect, useRef, useEffect } from 'react'
+import type { ApplicationRow, Plan, Round } from './rules.ts'
+import { afterMonths } from './tracking.ts'
+import { EditorConfirmation } from './EditorConfirmation.tsx'
+
+const kinds = [
+  'Recruiter screen',
+  'Online assessment',
+  'Technical phone',
+  'Coding',
+  'System design',
+  'Behavioral',
+  'Hiring manager',
+  'Final',
+  'Other',
+]
+const empty: Round = {
+  kind: kinds[0],
+  date: '',
+  status: 'Scheduled',
+  notes: '',
+  outcome: '',
+  followUp: '',
+  due: null,
+}
+
+export function Details({
+  row,
+  close,
+  save,
+}: {
+  row: ApplicationRow
+  close: () => void
+  save: (plan: Plan) => Promise<void>
+}) {
+  const { job } = row
+  const ref = useRef<HTMLDialogElement>(null)
+  const initial = {
+    rejected: row.rejected,
+    roleOnly: row.roleOnly,
+    until: job.until || null,
+    rounds: row.rounds,
+  }
+  const [plan, set] = useState<Plan>(initial)
+  const [confirm, ask] = useState(false)
+  const [error, warn] = useState('')
+  const [busy, lock] = useState(false)
+  const dirty = JSON.stringify(plan) !== JSON.stringify(initial)
+  function cancel() {
+    if (!busy) {
+      if (dirty) ask(true)
+      else close()
+    }
+  }
+  function update(i: number, patch: Partial<Round>) {
+    set({ ...plan, rounds: plan.rounds.map((r, j) => (i === j ? { ...r, ...patch } : r)) })
+  }
+  useLayoutEffect(() => {
+    const d = ref.current!
+    d.showModal()
+    return () => d.close()
+  }, [])
+  useEffect(() => {
+    if (!dirty) return
+    const guard = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [dirty])
+  return (
+    <>
+      <dialog
+        className="detail"
+        ref={ref}
+        aria-label="Application details"
+        onCancel={(e) => {
+          e.preventDefault()
+          cancel()
+        }}
+      >
+        <header>
+          <div>
+            <small>{job.stage}</small>
+            <h2>{job.role}</h2>
+            <p>{job.company}</p>
+          </div>
+          <button disabled={busy} onClick={cancel}>
+            Close
+          </button>
+        </header>
+        <section className="timeline">
+          {row.history.map((h, i) => (
+            <div key={i}>
+              <b>{h.stage}</b>
+              <p>{h.at ? new Date(h.at).toLocaleDateString() : 'Date unknown'}</p>
+            </div>
+          ))}
+        </section>
+        {job.notes && <p className="copy">{job.notes}</p>}
+        {job.jd && (
+          <details>
+            <summary>Job description</summary>
+            <p className="copy">{job.jd}</p>
+          </details>
+        )}
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (busy) return
+            lock(true)
+            warn('')
+            try {
+              await save(plan)
+              close()
+            } catch (err) {
+              warn((err as Error).message)
+              lock(false)
+            }
+          }}
+        >
+          <fieldset disabled={busy}>
+            <header>
+              <h3>Interviews</h3>
+              <button
+                type="button"
+                disabled={plan.rounds.length >= 30}
+                onClick={() => set({ ...plan, rounds: [...plan.rounds, empty] })}
+              >
+                + Add round
+              </button>
+            </header>
+            {!plan.rounds.length && <p>Record an interview and its next action.</p>}
+            {plan.rounds.map((r, i) => (
+              <fieldset className="round" key={i}>
+                <legend>Round {i + 1}</legend>
+                <div className="pair">
+                  <label>
+                    Interview type
+                    <select value={r.kind} onChange={(e) => update(i, { kind: e.target.value })}>
+                      {kinds.map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Interview date
+                    <input
+                      type="date"
+                      required
+                      value={r.date}
+                      onChange={(e) => update(i, { date: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <div className="pair">
+                  <label>
+                    Status
+                    <select
+                      value={r.status}
+                      onChange={(e) => update(i, { status: e.target.value })}
+                    >
+                      {['Scheduled', 'Completed', 'Cancelled'].map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Outcome
+                    <input
+                      maxLength={500}
+                      value={r.outcome}
+                      onChange={(e) => update(i, { outcome: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Interview notes
+                  <textarea
+                    maxLength={4000}
+                    value={r.notes}
+                    onChange={(e) => update(i, { notes: e.target.value })}
+                  />
+                </label>
+                <div className="pair">
+                  <label>
+                    Follow-up action
+                    <input
+                      maxLength={500}
+                      value={r.followUp}
+                      onChange={(e) => update(i, { followUp: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Follow-up date
+                    <input
+                      type="date"
+                      value={r.due ?? ''}
+                      onChange={(e) => update(i, { due: e.target.value || null })}
+                    />
+                  </label>
+                </div>
+                <button
+                  className="alert"
+                  type="button"
+                  onClick={() => set({ ...plan, rounds: plan.rounds.filter((_, j) => i !== j) })}
+                >
+                  Remove round
+                </button>
+              </fieldset>
+            ))}
+            <h3>Reapplication</h3>
+            <p>Set a reminder based on the employer’s guidance. You can still apply earlier.</p>
+            <div className="pair">
+              <label>
+                Rejection date
+                <input
+                  type="date"
+                  value={plan.rejected ?? ''}
+                  onChange={(e) => set({ ...plan, rejected: e.target.value || null })}
+                />
+              </label>
+              <label>
+                Eligible from
+                <input
+                  type="date"
+                  min={plan.rejected ?? undefined}
+                  value={plan.until ?? ''}
+                  onChange={(e) => set({ ...plan, until: e.target.value || null })}
+                />
+              </label>
+            </div>
+            <div className="pair">
+              <label>
+                Scope
+                <select
+                  value={plan.roleOnly ? 'role' : 'company'}
+                  onChange={(e) => set({ ...plan, roleOnly: e.target.value === 'role' })}
+                >
+                  <option value="company">Company</option>
+                  <option value="role">Same role here</option>
+                </select>
+              </label>
+              {plan.rejected && (
+                <label>
+                  Months after rejection
+                  <input
+                    type="number"
+                    min={1}
+                    max={120}
+                    placeholder="Optional"
+                    onChange={(e) => {
+                      const n = e.target.valueAsNumber
+                      if (plan.rejected && Number.isInteger(n) && n > 0 && n <= 120)
+                        set({ ...plan, until: afterMonths(plan.rejected, n) })
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          </fieldset>
+          {error && (
+            <p role="alert" className="alert">
+              {error}
+            </p>
+          )}
+          <footer>
+            <button type="button" disabled={busy} onClick={cancel}>
+              Cancel
+            </button>
+            <button className="primary" disabled={busy || !dirty}>
+              Save details
+            </button>
+          </footer>
+        </form>
+      </dialog>
+      {confirm && (
+        <EditorConfirmation
+          action="discard"
+          initial={job}
+          keep={() => ask(false)}
+          confirm={close}
+        />
+      )}
+    </>
+  )
+}

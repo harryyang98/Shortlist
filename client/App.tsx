@@ -1,6 +1,19 @@
+import { Details } from './Details.tsx'
+import { Insights } from './Insights.tsx'
+import { exampleRow } from './tracking.ts'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { type Job, checkSize, blank, stages, norm, hits, limits, cooldowns } from './rules.ts'
+import {
+  type Job,
+  checkSize,
+  blank,
+  stages,
+  norm,
+  hits,
+  limits,
+  cooldowns,
+  eligible,
+} from './rules.ts'
 import type { BoardRead } from './boardRead.ts'
 import { ImportPreview } from './ImportPreview.tsx'
 import { planImport, type ImportPlan } from './importPlan.ts'
@@ -10,13 +23,15 @@ import { sample } from './sample.ts'
 import { useLocalDay } from './useLocalDay.ts'
 import { Editor } from './Editor.tsx'
 import { Overview, colors } from './Overview.tsx'
-import { loadBoard, storeBoard, saveRows } from './api.ts'
+import { loadBoard, storeBoard, saveRows, exchange, reloadRows } from './api.ts'
 declare const SHORTLIST_DEMO: boolean
 const publicDemo = SHORTLIST_DEMO
 
 function App() {
   const [demo, mode] = useState(true)
-  const [examples, update] = useState(sample)
+  const [examples, update] = useState(() => sample.map((j) => exampleRow(j, undefined, true)))
+  const [detail, showDetail] = useState<number | null>(null)
+  const [company, byCompany] = useState('')
   const [snapshot, setSnapshot] = useState<BoardRead | null>(null)
   const board = snapshot && snapshot.kind !== 'readonly' ? snapshot.board : null
   const [busy, lock] = useState(false)
@@ -36,7 +51,9 @@ function App() {
   }, [editing])
   const importButton = useRef<HTMLButtonElement>(null)
   const file = useRef<HTMLInputElement>(null)
-  const jobs = demo ? examples : snapshot?.kind === 'ready' ? snapshot.board.jobs : []
+  const items = demo ? examples : board?.items
+  const sampleJobs = useMemo(() => examples.map((x) => x.job), [examples])
+  const jobs = demo ? sampleJobs : snapshot?.kind === 'ready' ? snapshot.board.jobs : []
   const filter = (s = '', k = '') => {
     byStage(s)
     bySkill(k)
@@ -44,6 +61,7 @@ function App() {
   function reset() {
     filter()
     search('')
+    byCompany('')
   }
 
   async function open(isDemo: boolean) {
@@ -72,7 +90,17 @@ function App() {
     try {
       if (publicDemo || demo) {
         checkSize(next)
-        update(next)
+        update(
+          next.map((j, i) => {
+            const same = examples.find((x) => x.job === j)
+            if (same) return same
+            return exampleRow(
+              j,
+              next.length === examples.length ? examples[i] : undefined,
+              preview !== null,
+            )
+          }),
+        )
       } else {
         if (!board) throw Error('Reload the board.')
         setSnapshot({
@@ -125,12 +153,23 @@ function App() {
   }
 
   const today = useLocalDay()
-  const dates = useMemo(() => cooldowns(jobs, today), [jobs, today])
+  const dates = useMemo(() => cooldowns(jobs, today, items), [jobs, today, items])
+  const companies = useMemo(() => {
+    const groups = new Map<string, { name: string; count: number }>()
+    for (const j of jobs) {
+      const key = norm(j.company)
+      const group = groups.get(key) ?? { name: j.company, count: 0 }
+      group.count++
+      groups.set(key, group)
+    }
+    return [...groups].sort(([a], [b]) => a.localeCompare(b))
+  }, [jobs])
   const skills = useMemo(() => jobs.map((j) => hits(j.jd)), [jobs])
   const visible = jobs
     .map((j, i) => ({ j, i }))
     .filter(
       ({ j, i }) =>
+        (!company || norm(j.company) === company) &&
         (!stage || stage === j.stage) &&
         (!skill || skills[i].includes(skill)) &&
         norm([j.company, j.role, j.notes].join(' ')).includes(norm(query)),
@@ -157,7 +196,7 @@ function App() {
             <div className="controls">
               <button
                 onClick={() => {
-                  update(sample)
+                  update(sample.map((j) => exampleRow(j, undefined, true)))
                   reset()
                   say('Sample data restored.')
                 }}
@@ -215,12 +254,25 @@ function App() {
         </header>
         <div role="status">{busy ? 'Working…' : notice}</div>
         <Overview skills={skills} jobs={jobs} stage={stage} skill={skill} filter={filter} />
+        {items && <Insights items={items} />}
         <article className="list">
           <header>
             <h2>
               Applications <small>{visible.length}</small>
             </h2>
-            <div className="controls">
+            <div className="controls filters">
+              <select
+                aria-label="Filter company"
+                value={company}
+                onChange={(e) => byCompany(e.target.value)}
+              >
+                <option value="">All companies</option>
+                {companies.map(([key, group]) => (
+                  <option value={key} key={key}>
+                    {group.name} ({group.count})
+                  </option>
+                ))}
+              </select>
               <input
                 type="search"
                 placeholder="Search company, role or notes"
@@ -240,7 +292,7 @@ function App() {
               </select>
             </div>
           </header>
-          {(skill || stage || query) && (
+          {(company || skill || stage || query) && (
             <button className="clear" onClick={reset}>
               Clear filters {skill} ×
             </button>
@@ -255,13 +307,27 @@ function App() {
             </p>
           )}
           {visible.map(({ j, i }) => {
-            const until = dates.get(norm(j.company))
+            const until = eligible(dates, j)
+            const row = items?.[i]
+            const due =
+              row?.rounds?.filter((r) => r.due && r.due <= today && r.status !== 'Cancelled') ?? []
             return (
               <div className="row" key={i}>
                 <div className="company">
                   <b style={{ color: colors[i % 4] }}>{j.company.slice(0, 2).toUpperCase()}</b>
                   <div>
-                    <strong>{j.role}</strong>
+                    {row ? (
+                      <button
+                        className="job-title"
+                        onClick={() => showDetail(i)}
+                        disabled={busy}
+                        aria-label={'Details for ' + j.role + ' at ' + j.company}
+                      >
+                        {j.role}
+                      </button>
+                    ) : (
+                      <strong>{j.role}</strong>
+                    )}
                     <br />
                     {j.url ? (
                       <a href={j.url} target="_blank" rel="noopener noreferrer">
@@ -271,6 +337,14 @@ function App() {
                       j.company
                     )}
                     {until && <div className="alert">Reapply from {until}</div>}
+                    {!until && j.until && j.until <= today && (
+                      <div className="due">Eligible to reapply</div>
+                    )}
+                    {due.map((r, k) => (
+                      <div className="alert" key={k}>
+                        Follow up · {r.due} {r.followUp}
+                      </div>
+                    ))}
                   </div>
                 </div>
                 <div className="tags">
@@ -364,6 +438,33 @@ function App() {
                 (preview.plan.rows.length - added) +
                 '.',
             )
+          }}
+        />
+      )}
+      {detail !== null && items?.[detail] && (
+        <Details
+          row={items[detail]}
+          close={() => showDetail(null)}
+          save={async (plan) => {
+            const row = items[detail]
+            if (publicDemo || demo) {
+              update(
+                examples.map((x) =>
+                  x === row ? { ...x, ...plan, job: { ...x.job, until: plan.until ?? '' } } : x,
+                ),
+              )
+            } else {
+              await exchange('/api/v1/applications/' + row.id + '/tracking', {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'If-Match': '"' + row.version + '"',
+                },
+                body: JSON.stringify(plan),
+              })
+              setSnapshot({ kind: 'ready', board: await reloadRows() })
+            }
+            say('Details saved')
           }}
         />
       )}

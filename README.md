@@ -36,6 +36,12 @@ A failed save keeps the draft open. Correct the highlighted field or follow the 
 
 The list and editor show the latest saved **Reapply from** date for each company. The reminder clears at the start of that date in your browser’s local time, including when you return to a suspended tab. It never blocks an application. Changes to a date take effect when you save.
 
+### Track interviews and outcomes
+
+On the sample board or a relational personal board, select a job title to open [application details](docs/interviews.png). Add up to 30 rounds with outcomes and follow-up dates. Due actions appear on the dashboard until you clear the date or cancel the round. Set an eligibility date directly or calculate it in calendar months from a rejection date. Same-role rules match normalized company and title. Company filters group spelling variants by case and whitespace. Reminders are advisory and stay in the app. The sample resets on refresh.
+
+**Submission outcomes** groups the whole board by each application's first dated Applied event within the inclusive UTC date range. Each bar counts distinct applications later recorded at that stage through today, divided by the cohort size. Repeat rounds do not inflate the count. Closed and withdrawn attempts stay in the denominator. Missing submission dates are excluded and counted separately. A zero denominator displays no rate. Sample rows start with unknown dates. Stage changes are recorded from now on.
+
 ### Upgrade and backups
 
 Existing PostgreSQL installations reuse the board table and JSONB format. Keep the same Compose project name, volume and database password. Back up first.

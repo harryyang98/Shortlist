@@ -28,6 +28,26 @@ try {
     row.history.map((h) => h.stage),
     ['Saved', 'Interview'],
   )
+  await button('Details for Engineer at Example Labs').click()
+  await button('+ Add round').click()
+  await page.getByLabel('Interview date').fill('2024-02-29')
+  await page.getByLabel('Interview notes').fill('Prepare a portfolio walkthrough')
+  await page.getByLabel('Follow-up action').fill('Send thanks')
+  await page.getByLabel('Follow-up date').fill('2024-03-01')
+  await page.getByLabel('Rejection date').fill('2024-08-31')
+  await page.getByLabel('Months after rejection').fill('6')
+  await page.getByLabel('Scope').selectOption('role')
+  await button('Save details').click()
+  await page.getByText(/Follow up ·/).waitFor()
+  await page.reload()
+  await button('My board').click()
+  await button('Details for Engineer at Example Labs').click()
+  assert.equal(await page.getByLabel('Eligible from').inputValue(), '2025-02-28')
+  assert.equal(
+    await page.getByLabel('Interview notes').inputValue(),
+    'Prepare a portfolio walkthrough',
+  )
+  await button('Close').click()
   const downloaded = page.waitForEvent('download')
   await button('Export with history').click()
   const data = JSON.parse(
@@ -38,7 +58,7 @@ try {
   await page.locator('#notes').fill('Unsubmitted draft')
   const result = await fetch(path + '/' + row.id, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'If-Match': '"2"' },
+    headers: { 'Content-Type': 'application/json', 'If-Match': '"3"' },
     body: JSON.stringify({ ...row.job, role: 'Updated engineer' }),
   })
   assert.equal(result.status, 200)
