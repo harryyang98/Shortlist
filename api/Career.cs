@@ -10,6 +10,7 @@ static class Career
         if (fields == null || fields.Any(p => p.Value == null || p.Value.Contains('\0'))) return false;
         return section switch
         {
+            "feedback" => fields.Count <= 500 && fields.All(p => p.Key.Length is > 0 and <= 4096 && p.Value is "hidden" or "favorite"),
             "profile" => fields.All(p => p.Key switch {
                 "name" or "target" or "location" => p.Value.Length <= 120,
                 "experience" => p.Value.Length <= 5000,
