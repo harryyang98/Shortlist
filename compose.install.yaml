@@ -1,0 +1,42 @@
+# Standalone stack. Use ops/private.sh with an external, owner-only state directory.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${SL_ADMIN:?}
+      POSTGRES_DB: shortlist
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d shortlist -h 127.0.0.1']
+      interval: 2s
+      retries: 30
+      timeout: 3s
+  app:
+    build: .
+    restart: unless-stopped
+    user: "${SL_UID:?}:${SL_GID:?}"
+    ports: ["127.0.0.1:${SL_PORT:?}:8080"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOME: /tmp
+      DATABASE_URL: "Host=db;Database=shortlist;Username=shortlist;Password=${SL_PASSWORD:?}"
+      SHORTLIST_STORAGE: relational
+      SHORTLIST_MEMBERS: "${SL_MEMBERS:?}"
+      SHORTLIST_KEYRING: /keys
+      ENABLE_AI_MATCHING: 'false'
+      MATCH_PROVIDER: local
+      JOBICY_ENABLED: 'false'
+    volumes:
+      - type: bind
+        source: ${SL_KEYS:?}
+        target: /keys
+        bind:
+          create_host_path: false
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+volumes:
+  database:

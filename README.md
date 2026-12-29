@@ -4,6 +4,8 @@ Track job applications across hiring cycles, spot repeat postings, and check com
 
 [Try the public demo](https://harryyang98.github.io/Shortlist/) · [Build checks](https://github.com/harryyang98/Shortlist/actions)
 
+[Private installation and encrypted recovery](docs/private-install.md) covers a separate loopback-only PostgreSQL stack and an optional daily backup timer.
+
 Select **Interview** and **React** to find matching roles. The chart centre clears both filters. Charts describe current stages across the whole board. Each description contributes at most once per skill. Keyword matching runs in the browser. The demo uses fictional records and resets on refresh.
 
 Open a job’s details to [compare resume evidence with a posting](docs/resume-matching.md). Use fictional text in the public demo. Version storage and document extraction require the private relational service.
