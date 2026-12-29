@@ -6,6 +6,7 @@ import { EditorConfirmation } from './EditorConfirmation.tsx'
 import {
   type Field,
   type Job,
+  eligible,
   norm,
   duplicate,
   fieldError,
@@ -179,7 +180,7 @@ export function Editor({
     }
   }
 
-  const until = dates.get(norm(job.company))
+  const until = eligible(dates, job)
   return (
     <>
       <dialog
@@ -200,7 +201,14 @@ export function Editor({
               </button>
             </header>
             {input('company', 'Company', limits.company)}
-            {until && <p className="alert">Company cooldown until {until}</p>}
+            {until && (
+              <p className="alert">
+                {dates.has(norm(job.company) + '\n' + norm(job.role))
+                  ? 'Role or company'
+                  : 'Company'}{' '}
+                cooldown until {until}
+              </p>
+            )}
             {input('role', 'Role', limits.role)}
             {input('url', 'Posting URL', limits.url)}
             <div className="pair">

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Npgsql;
 
-record ApplicationRow(Guid Id, long Version, Job Job, DateTime CreatedAt, DateTime UpdatedAt, JsonElement History);
+record ApplicationRow(Guid Id, long Version, Job Job, DateTime CreatedAt, DateTime UpdatedAt, JsonElement History, DateOnly? Rejected, bool RoleOnly, JsonElement Rounds);
 record ApplicationList(Guid Revision, ApplicationRow[] Items);
 record ImportRequest(Guid Revision, Job[] Jobs);
 
@@ -13,7 +13,10 @@ static class Applications
             SELECT a.id,a.version,c.name,a.role,a.url,a.stage,coalesce(to_char(a.reapply_on,'YYYY-MM-DD'),''),
                    a.jd,a.notes,a.created_at,a.updated_at,
                    (SELECT jsonb_agg(jsonb_build_object('stage',h.stage,'at',h.occurred_at) ORDER BY h.version)
-                    FROM shortlist.history h WHERE h.application_id=a.id)::text
+                    FROM shortlist.history h WHERE h.application_id=a.id)::text,a.rejected_on,a.role_only,
+                   coalesce((SELECT jsonb_agg(jsonb_build_object('kind',i.kind,'date',i.scheduled_on,'status',i.status,
+                     'notes',i.notes,'outcome',i.outcome,'followUp',i.follow_up,'due',i.due_on) ORDER BY i.round)
+                   FROM shortlist.interviews i WHERE i.application_id=a.id),'[]')::text
             FROM shortlist.applications a JOIN shortlist.companies c ON c.id=a.company_id
             """ + (id.HasValue ? " WHERE a.id=$1" : "") + " ORDER BY a.position DESC", db);
         if (id.HasValue) command.Parameters.AddWithValue(id.Value);
@@ -23,7 +26,7 @@ static class Applications
             rows.Add(new(reader.GetGuid(0), reader.GetInt64(1),
                 new(reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetString(5),
                     reader.GetString(6), reader.GetString(7), reader.GetString(8)),
-                reader.GetDateTime(9), reader.GetDateTime(10), JsonSerializer.Deserialize<JsonElement>(reader.GetString(11))));
+                reader.GetDateTime(9), reader.GetDateTime(10), JsonSerializer.Deserialize<JsonElement>(reader.GetString(11)), reader.IsDBNull(12) ? null : reader.GetFieldValue<DateOnly>(12), reader.GetBoolean(13), JsonSerializer.Deserialize<JsonElement>(reader.GetString(14))));
         return rows.ToArray();
     }
 
@@ -55,6 +58,7 @@ static class Applications
             response.Headers.ETag = Tag(row.Version);
             return Results.Ok(row);
         });
+        routes.MapPut("/{id:guid}/tracking", Tracking.Save);
         routes.MapPost("/", (Job job, HttpContext ctx, NpgsqlDataSource db, CancellationToken ct) => Write(db, ctx, null, [job], null, ct));
         routes.MapPost("/import", (ImportRequest batch, HttpContext ctx, NpgsqlDataSource db, CancellationToken ct) =>
             batch.Jobs is not { Length: > 0 } ? Task.FromResult(Results.BadRequest()) : Write(db, ctx, null, batch.Jobs, batch.Revision, ct));
@@ -77,6 +81,10 @@ static class Applications
             if (ctx.Request.Headers.IfMatch.Count == 0) return Results.Problem(statusCode: 428, title: "If-Match required.");
             if (ctx.Request.Headers.IfMatch.ToString() != Tag(old.Version)) return Results.StatusCode(412);
         }
+        if (old?.Rejected is DateOnly rejection && incoming.Length == 1 &&
+            DateOnly.TryParseExact(incoming[0].Until, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var until) && until < rejection)
+            return Results.ValidationProblem(new Dictionary<string,string[]> { ["jobs[0].until"] = ["Eligibility cannot precede rejection."] });
         var next = new Board(Guid.NewGuid(), incoming.Concat(rows.Where(r => r.Id != id).Select(r => r.Job)).ToArray());
         if (BoardValidation.Check(next) is { } error)
             return Results.ValidationProblem(new Dictionary<string, string[]> { { error.Field, [error.Message] } });

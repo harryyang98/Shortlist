@@ -12,7 +12,25 @@ export const blank = {
   notes: '',
 }
 export type Job = typeof blank
+export type Round = {
+  kind: string
+  date: string
+  status: string
+  notes: string
+  outcome: string
+  followUp: string
+  due: string | null
+}
+export type Plan = {
+  rejected: string | null
+  roleOnly: boolean
+  rounds: Round[]
+  until: string | null
+}
 export type ApplicationRow = {
+  rejected: string | null
+  roleOnly: boolean
+  rounds: Round[]
   id: string
   version: number
   job: Job
@@ -169,14 +187,19 @@ export function isJob(value: unknown): value is Job {
     })
   )
 }
-export function cooldowns(jobs: Job[], today: string) {
+export function cooldowns(jobs: Job[], today: string, items?: ApplicationRow[]) {
   const dates = new Map<string, string>()
-  for (const job of jobs) {
-    const key = norm(job.company)
+  for (const [i, job] of jobs.entries()) {
+    const key = norm(job.company) + (items?.[i]?.roleOnly ? '\n' + norm(job.role) : '')
     // Validated YYYY-MM-DD strings sort in calendar order.
     if (job.until > (dates.get(key) ?? today)) dates.set(key, job.until)
   }
   return dates
+}
+
+export function eligible(dates: ReadonlyMap<string, string>, job: Job) {
+  const company = norm(job.company)
+  return [dates.get(company) ?? '', dates.get(company + '\n' + norm(job.role)) ?? ''].sort()[1]
 }
 
 export function checkSize(jobs: Job[]) {
