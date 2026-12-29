@@ -41,3 +41,15 @@ Modes are Remote, Hybrid and On-site. Periods are hourly, daily, weekly, monthly
 PostgreSQL stores source leases before fetching. A crashed process leaves the next attempt at least 65 minutes away. Each successful snapshot writes in one implicit Npgsql batch transaction keyed by source and ID. Failures preserve the previous snapshot and retry after 65 minutes, doubling up to 1,040 minutes and honoring longer Retry-After values. Inspect source status in the panel and exception classes in the logs. Disable a broken source and recreate the process to stop retries.
 
 BackgroundService with database leases avoids another scheduler or broker for two periodic tasks. Hangfire or Quartz would add administration without a current need for job dashboards or complex calendars. Evaluate a durable outbox and SQS before external delivery, multiple worker pools or dead-letter handling. No external notifications are dispatched.
+
+## Skill insights
+
+Open **Skill insights · What to learn next** above Discover jobs. Choose 7, 14 or 30 calendar days including today. Enter comma-separated title fragments or a region to narrow the sample. Filters here are independent of ranking preferences.
+
+- **Recently published** uses the earliest known publication day among grouped listings. An import date never stands in for a publication date.
+- **Recently first seen** uses the first day the group was observed. This includes recent manual imports and feeds without reliable dates.
+- **Board · all dates** uses saved descriptions across stages. Applications lack reliable publishing dates. The legacy board only offers this mode.
+
+Counts reflect the available sample, including tracked roles, not the whole market. The denominator includes each nonempty description even if no supported keyword was found. Each skill counts once per opening. Explicit requirements take precedence over preferred wording, then other mentions. Expand a skill to inspect up to three posting excerpts. Feeds can shorten descriptions or flatten headings. English keyword and heading matches are approximate.
+
+Enter **Skills I have** or load a saved resume on a relational board. Selections in this panel do not change ranking preferences. Manual input stays in memory. If your resume misses a self-reported skill, consider adding a truthful project example. The three practice suggestions prioritize skills without evidence by required count, posting count and preferred count. With no recognized profile, they show general sample priorities. No external AI or paid API is used.
