@@ -7,7 +7,7 @@ export const shiftDay = (day: string, n: number) =>
 export type EventItem = {
   day: string
   title: string
-  kind: 'Interview' | 'Follow-up' | 'Reapply' | 'Deadline'
+  kind: 'Task' | 'Interview' | 'Follow-up' | 'Reapply' | 'Deadline'
   index: number
   round?: number
   match?: Match
@@ -19,7 +19,9 @@ export function agenda(items: ApplicationRow[], ranked: Match[]) {
     '',
     items,
   )
-  items.forEach(({ job, rounds }, index) => {
+  items.forEach(({ job, rounds, tasks }, index) => {
+    for (const task of tasks ?? [])
+      if (!task.done) events.push({ day: task.due, title: task.title, kind: 'Task', index })
     const closed = ['Closed', 'Rejected'].includes(kindOf(job.stage))
     if (closed && job.until && eligible(holds, job) === job.until)
       events.push({ day: job.until, title: 'Eligible to reapply', kind: 'Reapply', index })
@@ -28,7 +30,7 @@ export function agenda(items: ApplicationRow[], ranked: Match[]) {
       if (r.status === 'Cancelled') return
       if (r.status === 'Scheduled')
         events.push({ day: r.date, title: r.kind, kind: 'Interview', index, round })
-      if (r.due)
+      if (r.due && !r.done)
         events.push({
           day: r.due,
           title: r.followUp || 'Follow up',
@@ -52,6 +54,7 @@ export function upcoming(events: EventItem[], today: string) {
       e.day <= end &&
       (e.day >= today ||
         e.kind === 'Follow-up' ||
+        e.kind === 'Task' ||
         (e.kind === 'Reapply' && e.day >= shiftDay(today, -6))),
   )
 }

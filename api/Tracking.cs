@@ -2,8 +2,9 @@ using Npgsql;
 using NpgsqlTypes;
 using System.Text.Json;
 
-record Interview(string Kind, DateOnly Date, string Status, string Notes, string Outcome, string FollowUp, DateOnly? Due);
-record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId, int? CooldownMonths = null);
+record Interview(string Kind, DateOnly Date, string Status, string Notes, string Outcome, string FollowUp, DateOnly? Due, bool Done = false);
+record BoardTask(string Title, DateOnly Due, bool Done);
+record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId, int? CooldownMonths = null, BoardTask[]? Tasks = null);
 
 static class Tracking
 {
@@ -11,6 +12,9 @@ static class Tracking
 
     public static async Task<IResult> Save(Guid id, TrackingPlan plan, HttpContext context, Workspace workspace, CancellationToken ct)
     {
+        if (plan.Tasks is { Length: > 30 } || plan.Tasks?.Any(t => t == null || !Valid(t.Title, 200) ||
+            string.IsNullOrWhiteSpace(t.Title) || t.Due == default) == true)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["tasks"] = ["Check task titles and due dates."] });
         if (plan.Rejected > Lifecycle.Today(context.Request) || plan.CooldownMonths is < 1 or > 120 ||
             (plan.CooldownMonths.HasValue && (plan.Rejected is null ||
                 plan.Rejected.Value.AddMonths(plan.CooldownMonths.Value) != plan.Until)))
@@ -45,7 +49,7 @@ static class Tracking
         }
         await using var save = new NpgsqlCommand("""
             UPDATE shortlist.applications SET version=version+1, updated_at=clock_timestamp(),
-                rejected_on=$1, role_only=$2, reapply_on=$3, resume_id=$6, stage=$7, cooldown_months=$8
+                rejected_on=$1, role_only=$2, reapply_on=$3, resume_id=$6, stage=$7, cooldown_months=$8, tasks=coalesce($9,tasks)
             WHERE id=$4 AND '"'||version::text||'"'=$5
             """, db);
         save.Parameters.AddWithValue(NpgsqlDbType.Date, (object?)plan.Rejected ?? DBNull.Value);
@@ -56,6 +60,7 @@ static class Tracking
         save.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)plan.ResumeId ?? DBNull.Value);
         save.Parameters.AddWithValue(stage);
         save.Parameters.AddWithValue(NpgsqlDbType.Integer, (object?)plan.CooldownMonths ?? DBNull.Value);
+        save.Parameters.AddWithValue(NpgsqlDbType.Jsonb, plan.Tasks == null ? DBNull.Value : JsonSerializer.Serialize(plan.Tasks, JsonSerializerOptions.Web));
         try { if (await save.ExecuteNonQueryAsync(ct) != 1) return Results.StatusCode(412); }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation) { return Results.Conflict(); }
         if (stage != old.Job.Stage) await Lifecycle.Record(db, id, false, ct);
@@ -73,9 +78,9 @@ static class Tracking
         remove.Parameters.AddWithValue(id);
         await remove.ExecuteNonQueryAsync(ct);
         await using var replace = new NpgsqlCommand("""
-            INSERT INTO shortlist.interviews(application_id,round,kind,scheduled_on,status,notes,outcome,follow_up,due_on)
+            INSERT INTO shortlist.interviews(application_id,round,kind,scheduled_on,status,notes,outcome,follow_up,due_on,follow_up_done)
             SELECT $1,pos,value->>'Kind',(value->>'Date')::date,value->>'Status',value->>'Notes',
-                   value->>'Outcome',value->>'FollowUp',(value->>'Due')::date
+                   value->>'Outcome',value->>'FollowUp',(value->>'Due')::date,(value->>'Done')::boolean
             FROM jsonb_array_elements($2) WITH ORDINALITY AS rounds(value,pos)
             """, db);
         replace.Parameters.AddWithValue(id);

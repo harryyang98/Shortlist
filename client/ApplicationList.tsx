@@ -33,7 +33,9 @@ export function ApplicationList({
         const until = eligible(dates, j)
         const row = items?.[i]
         const due =
-          row?.rounds?.filter((r) => r.due && r.due <= today && r.status !== 'Cancelled') ?? []
+          row?.rounds?.filter(
+            (r) => !r.done && r.due && r.due <= today && r.status !== 'Cancelled',
+          ) ?? []
         return (
           <div className="row" key={row?.id ?? i}>
             <div className="company">
@@ -86,6 +88,13 @@ export function ApplicationList({
                     </button>
                   </div>
                 )}
+                {row?.tasks
+                  ?.filter((t) => !t.done && t.due <= today)
+                  .map((t, i) => (
+                    <p key={i} className="alert">
+                      {t.due} · {t.title}
+                    </p>
+                  ))}
                 {due.map((r, k) => (
                   <div className="alert" key={k}>
                     Follow up · {r.due} {r.followUp}

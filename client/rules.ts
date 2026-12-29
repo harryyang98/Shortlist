@@ -13,7 +13,9 @@ export const blank = {
   notes: '',
 }
 export type Job = typeof blank
+export type BoardTask = { title: string; due: string; done: boolean }
 export type Round = {
+  done?: boolean
   kind: string
   date: string
   status: string
@@ -23,6 +25,7 @@ export type Round = {
   due: string | null
 }
 export type Plan = {
+  tasks: BoardTask[]
   cooldownMonths: number | null
   resumeId: string | null
   rejected: string | null
@@ -31,6 +34,7 @@ export type Plan = {
   until: string | null
 }
 export type ApplicationRow = {
+  tasks?: BoardTask[]
   cooldownMonths?: number | null
   resumeId?: string | null
   rejected: string | null

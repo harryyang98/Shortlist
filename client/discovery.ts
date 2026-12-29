@@ -146,7 +146,7 @@ export function reminders(
       .filter(([key, until]) => key.includes('\n') && until > today)
       .map(([key]) => key.split('\n')[0]),
   )
-  for (const { job, rounds, roleOnly } of items) {
+  for (const { job, rounds, roleOnly, tasks } of items) {
     const company = norm(job.company)
     const key = roleOnly ? company + '\n' + norm(job.role) : company
     const until = roleOnly ? eligible(dates, job) : dates.get(company)
@@ -171,10 +171,13 @@ export function reminders(
           until,
       )
     }
+    for (const t of tasks ?? [])
+      if (!t.done && t.due <= date(7))
+        add('Follow-ups', job.company + ' · ' + t.title + ' · ' + t.due)
     for (const r of rounds) {
       if (r.status === 'Cancelled') continue
       if (soon(r.date) && r.status === 'Scheduled') add('Interviews', job.company + ' · ' + r.date)
-      if (r.due && r.due <= date(7)) add('Follow-ups', job.company + ' · ' + r.due)
+      if (!r.done && r.due && r.due <= date(7)) add('Follow-ups', job.company + ' · ' + r.due)
     }
   }
   const matches = ranked.filter((r) => !r.tracked && !r.until && r.score >= 5)
