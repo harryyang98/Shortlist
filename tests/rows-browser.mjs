@@ -1,3 +1,4 @@
+import { navigate } from './navigate.mjs'
 import { checkStages } from './stages-browser.mjs'
 import { checkWatchlist } from './watch-browser.mjs'
 import { checkResumes } from './resume-browser.mjs'
@@ -25,7 +26,7 @@ try {
   await checkStages(page, false)
   assert.deepEqual(reads, [origin + '/api/board', origin + '/api/board'])
   reads.length = 0
-  await page.locator('.discovery > summary').click()
+  await navigate(page, 'Discover')
   await page.getByText('Discover jobs · 1', { exact: true }).waitFor()
   const discovery = await (await fetch(origin + '/api/v1/discovery')).json()
   assert.equal(discovery.jobs.length, 1)
@@ -40,7 +41,7 @@ try {
   assert.equal(await page.locator('dialog select').first().inputValue(), 'Saved')
   await button('Cancel').click()
   await checkWatchlist(page, origin)
-  await page.locator('.discovery > summary').click()
+  await navigate(page, 'Applications')
   await button('+ Add job').click()
   assert.equal(await page.locator('#company').inputValue(), '')
   await page.locator('#company').fill('Example Labs')

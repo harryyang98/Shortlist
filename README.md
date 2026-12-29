@@ -8,7 +8,7 @@ Select **Interview** and **React** to find matching roles. The chart centre clea
 
 Open a job’s details to [compare resume evidence with a posting](docs/resume-matching.md). Use fictional text in the public demo. Version storage and document extraction require the private relational service.
 
-Open **Skill insights · What to learn next** to compare recent job requirements with your skills and an optional saved resume. Review the source excerpts and try the suggested exercises. [How skill priorities are calculated](docs/discovery.md#skill-insights).
+Use **Applications** for the board and charts, **Discover** for openings and preferences, and **Outcomes** for submission history. Open **Skills** to compare recent job requirements with your skills and an optional saved resume. Review the source excerpts and try the suggested exercises. Page links use URL fragments so bookmarks and browser history work on GitHub Pages. The legacy board offers Applications and Skills only. [How skill priorities are calculated](docs/discovery.md#skill-insights).
 
 [Discover jobs and configure reminders](docs/discovery.md) with a company watchlist for Greenhouse and Lever, Canadian remote listings, employer files and manual LinkedIn or Indeed imports. Select **Today’s picks** for up to ten local recommendations. Discovery is opt-in on the private server.
 

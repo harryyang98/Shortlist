@@ -4,6 +4,7 @@ import type { Job } from './rules.ts'
 import type { Listing } from './discovery.ts'
 
 type Props = {
+  open: boolean
   today: string
   jobs: Job[]
   openings?: Listing[]
@@ -13,6 +14,7 @@ type Props = {
   loadVersions?: () => void
 }
 export function SkillInsights({
+  open,
   today,
   jobs,
   openings,
@@ -21,7 +23,6 @@ export function SkillInsights({
   loadVersions,
   libraryMessage,
 }: Props) {
-  const [open, toggle] = useState(false)
   const [source, setSource] = useState<Source>(openings ? 'published' : 'board')
   const [days, range] = useState(30)
   const [title, role] = useState('')
@@ -48,8 +49,8 @@ export function SkillInsights({
   )
   const label = source === 'published' ? 'Published' : source === 'seen' ? 'First seen' : 'Board'
   return (
-    <details className="insights skill-insights" onToggle={(e) => toggle(e.currentTarget.open)}>
-      <summary>Skill insights · What to learn next</summary>
+    <article hidden={!open} className="insights skill-insights">
+      <h2>What to learn next</h2>
       {open && (
         <>
           <p>
@@ -269,6 +270,6 @@ export function SkillInsights({
           )}
         </>
       )}
-    </details>
+    </article>
   )
 }

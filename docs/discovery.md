@@ -44,7 +44,7 @@ BackgroundService with database leases avoids another scheduler or broker for tw
 
 ## Skill insights
 
-Open **Skill insights · What to learn next** above Discover jobs. Choose 7, 14 or 30 calendar days including today. Enter comma-separated title fragments or a region to narrow the sample. Filters here are independent of ranking preferences.
+Choose **Skills** in the main navigation. Choose 7, 14 or 30 calendar days including today. Enter comma-separated title fragments or a region to narrow the sample. Filters here are independent of ranking preferences.
 
 - **Recently published** uses the earliest known publication day among grouped listings. An import date never stands in for a publication date.
 - **Recently first seen** uses the first day the group was observed. This includes recent manual imports and feeds without reliable dates.
