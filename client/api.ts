@@ -1,5 +1,6 @@
 import { readSnapshot, type BoardRead } from './boardRead.ts'
 import {
+  type Plan,
   type Job,
   type Board,
   type ApplicationRow,
@@ -105,6 +106,8 @@ export async function exchange(path: string, options: RequestInit = {}) {
 
 async function request(options: RequestInit): Promise<BoardRead> {
   const { response, bytes } = await exchange('/api/board', options)
+  if (response.headers.get('X-Shortlist-Storage') === 'dashboard')
+    return { kind: 'ready', board: parseRows(bytes) }
   if (response.headers.get('X-Shortlist-Storage') === 'relational')
     return { kind: 'ready', board: await reloadRows() }
   return readSnapshot(bytes)
@@ -114,6 +117,9 @@ const collection = '/api/v1/applications'
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
 export async function reloadRows(): Promise<Board> {
   const { bytes } = await exchange(collection)
+  return parseRows(bytes)
+}
+function parseRows(bytes: ArrayBuffer): Board {
   const data = JSON.parse(new TextDecoder('utf8', { fatal: true }).decode(bytes))
   const items: ApplicationRow[] = data?.items
   if (
@@ -140,6 +146,61 @@ export async function reloadRows(): Promise<Board> {
   return { revision: data.revision, items, jobs: items.map((x) => x.job) }
 }
 
+export async function loadDetails(row: ApplicationRow) {
+  const { bytes } = await exchange(collection + '/' + row.id)
+  const full: ApplicationRow = JSON.parse(new TextDecoder().decode(bytes))
+  if (full.id !== row.id || full.version !== row.version)
+    throw Error('This application changed. Reload My board.')
+  return full
+}
+
+const dashboard = { 'X-Shortlist-View': 'dashboard' }
+async function reconcile(
+  board: Board,
+  id: string | undefined,
+  { response, bytes }: Awaited<ReturnType<typeof exchange>>,
+) {
+  const revision = response.headers.get('X-Shortlist-Revision')
+  // A different previous revision means another tab edited a different row.
+  if (
+    !revision ||
+    !uuid.test(revision) ||
+    response.headers.get('X-Shortlist-Previous') !== board.revision
+  ) {
+    const snapshot = await loadBoard()
+    if (snapshot.kind !== 'ready' || !snapshot.board.items) throw Error('Reload My board.')
+    return snapshot.board
+  }
+  const items = board.items!.slice()
+  const i = id ? items.findIndex((x) => x.id === id) : -1
+  if (id && i < 0) throw Error('Unknown application.')
+  if (response.status === 204) {
+    if (i < 0) throw Error('Unexpected save response.')
+    items.splice(i, 1)
+  } else {
+    const row: ApplicationRow = JSON.parse(new TextDecoder().decode(bytes))
+    if ((id && row.id !== id) || !uuid.test(row.id) || !Number.isSafeInteger(row.version))
+      throw Error('Unexpected save response.')
+    validate(row.job)
+    if (id) items[i] = row
+    else items.unshift(row)
+  }
+  return { revision, items, jobs: items.map((x) => x.job) }
+}
+
+export async function saveTracking(board: Board, row: ApplicationRow, plan: Plan) {
+  const result = await exchange(collection + '/' + row.id + '/tracking', {
+    method: 'PUT',
+    headers: {
+      ...dashboard,
+      'Content-Type': 'application/json',
+      'If-Match': '"' + row.version + '"',
+    },
+    body: JSON.stringify(plan),
+  })
+  return reconcile(board, row.id, result)
+}
+
 export async function saveRows(board: Board, next: Job[], index: number | null) {
   const items = board.items!
   const importing = index === null && next.length > items.length
@@ -147,7 +208,7 @@ export async function saveRows(board: Board, next: Job[], index: number | null) 
   const deleting = next.length < items.length
   const i = index ?? next.findIndex((j, i) => j !== board.jobs[i])
   const row = items[i]
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const headers: Record<string, string> = { ...dashboard, 'Content-Type': 'application/json' }
   if (!importing && !adding) {
     if (!row) throw Error('Missing application version.')
     headers['If-Match'] = '"' + row.version + '"'
@@ -158,8 +219,9 @@ export async function saveRows(board: Board, next: Job[], index: number | null) 
     : adding
       ? next[0]
       : next[i]
+  let result
   try {
-    await exchange(path, {
+    result = await exchange(path, {
       method: importing || adding ? 'POST' : deleting ? 'DELETE' : 'PUT',
       headers,
       body: deleting ? undefined : JSON.stringify(body),
@@ -171,12 +233,15 @@ export async function saveRows(board: Board, next: Job[], index: number | null) 
     throw error
   }
   try {
-    return await reloadRows()
+    if (!importing) return await reconcile(board, adding ? undefined : row.id, result)
+    const snapshot = await loadBoard()
+    if (snapshot.kind !== 'ready') throw Error()
+    return snapshot.board
   } catch {
     throw Error('Saved, but refresh failed. Reload My board before making more changes.')
   }
 }
-export const loadBoard = () => request({})
+export const loadBoard = () => request({ headers: dashboard })
 export async function storeBoard(revision: string, jobs: Job[]) {
   checkSize(jobs)
   jobs.forEach(validate)

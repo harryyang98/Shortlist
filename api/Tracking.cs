@@ -19,8 +19,16 @@ static class Tracking
         if (context.Request.Headers.IfMatch.Count == 0) return Results.StatusCode(428);
         await using var db = await workspace.Db.OpenConnectionAsync(ct);
         await using var tx = await db.BeginTransactionAsync(ct);
-        await using var lockState = new NpgsqlCommand("UPDATE shortlist.state SET revision=gen_random_uuid()", db);
-        await lockState.ExecuteNonQueryAsync(ct);
+        var previous = (Guid)(await new NpgsqlCommand("SELECT revision FROM shortlist.state FOR UPDATE", db).ExecuteScalarAsync(ct))!;
+        await using var lockState = new NpgsqlCommand("UPDATE shortlist.state SET revision=gen_random_uuid() RETURNING revision", db);
+        var revision = (Guid)(await lockState.ExecuteScalarAsync(ct))!;
+        if (plan.Until.HasValue)
+        {
+            var rows = await Applications.ValidationRows(db, ct);
+            if (rows.Any(r => r.Id == id && r.Job.Until == "") &&
+                BoardBytes.Total(rows.Select(r => r.Job).ToArray()) + rows.Sum(r => r.TextBytes) + 10 > Limits.Current.Bytes)
+                return Results.StatusCode(413);
+        }
         await using var save = new NpgsqlCommand("""
             UPDATE shortlist.applications SET version=version+1, updated_at=clock_timestamp(),
                 rejected_on=$1, role_only=$2, reapply_on=$3, resume_id=$6
@@ -46,7 +54,11 @@ static class Tracking
         replace.Parameters.AddWithValue(id);
         replace.Parameters.AddWithValue(NpgsqlDbType.Jsonb, JsonSerializer.Serialize(plan.Rounds));
         await replace.ExecuteNonQueryAsync(ct);
+        var dashboard = context.Request.Headers["X-Shortlist-View"] == "dashboard";
+        var result = dashboard ? (await Applications.Read(db, ct, id, new(Dashboard: true))).Single() : null;
         await tx.CommitAsync(ct);
+        Applications.Revisions(context.Response, previous, revision);
+        if (result != null) return Results.Ok(result);
         return Results.NoContent();
     }
 

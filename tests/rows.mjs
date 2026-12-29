@@ -7,6 +7,19 @@ const seed = valid.map((j, i) => ({ ...j, notes: 'Synthetic migration fixture ' 
 // Valid in the browser, over 16 MiB if every Chinese character is escaped.
 for (let i = 0; i < 30; i++)
   seed.push({ ...job, company: 'Unicode ' + i, url: '', jd: '中'.repeat(99990) + '🧪<>&\n' })
+// Exercise the exact quota using six-byte JSON control escapes.
+const quota = 16777216
+const wire = () => Buffer.byteLength(JSON.stringify({ revision: '0'.repeat(36), jobs: seed }))
+for (let i = 0; i < 13; i++)
+  seed.push({ ...job, company: 'Boundary ' + i, url: '', until: '', jd: '' })
+let remaining = quota - wire()
+for (const item of seed.slice(-13)) {
+  const count = Math.min(99990, Math.floor(remaining / 6))
+  item.jd = '\u0001'.repeat(count)
+  remaining -= 6 * count
+}
+seed.at(-1).jd += 'x'.repeat(remaining)
+assert.equal(wire(), quota)
 const url = origin + '/api/board'
 async function send(url, method, body, tag) {
   return fetch(url, {
@@ -44,18 +57,43 @@ if (process.argv[2] === 'projected') {
     seed,
   )
   assert.ok(items.every((x) => x.history.length === 1 && x.history[0].at === null))
+  const edge = items.at(-1)
+  assert.equal(
+    (await send(path + '/' + edge.id, 'PUT', { ...edge.job, notes: 'x' }, '"1"')).status,
+    413,
+  )
+  assert.equal(
+    (
+      await send(
+        path + '/' + edge.id + '/tracking',
+        'PUT',
+        { until: '2028-02-29', rounds: [], roleOnly: false },
+        '"1"',
+      )
+    ).status,
+    413,
+  )
+  assert.equal((await list('?search=UNICODE&offset=1&limit=1')).items[0].job.company, 'Unicode 1')
+  assert.equal((await list('?search=%25_')).items.length, 0)
   const [a, b] = items
   const put = (item, change, tag) =>
     send(path + '/' + item.id, 'PUT', { ...item.job, ...change }, tag)
   assert.equal((await put(a, {})).status, 428)
   const tag = '"1"'
   const race = await Promise.all([
-    put(a, { stage: 'Interview' }, tag),
+    put(a, { stage: 'Interview', notes: 'a' }, tag),
     put(b, { notes: 'Changed' }, tag),
   ])
   assert.deepEqual(
     race.map((r) => r.status),
     [200, 200],
+  )
+  const first = race.find((r) => r.headers.get('X-Shortlist-Previous') === board.revision)
+  assert.ok(first)
+  assert.ok(
+    race.some(
+      (r) => r.headers.get('X-Shortlist-Previous') === first.headers.get('X-Shortlist-Revision'),
+    ),
   )
   assert.equal((await race[0].json()).history.length, 2)
   assert.equal((await race[1].json()).history.length, 1)
@@ -69,7 +107,7 @@ if (process.argv[2] === 'projected') {
   const batch = { revision: latest.revision, jobs: [{ ...job, url: '', company: 'New' }, job] }
   assert.equal((await send(path + '/import', 'POST', batch)).status, 400)
   assert.deepEqual(await list(), latest)
-  const unicode = latest.items.at(-1)
+  const unicode = latest.items.find((x) => x.job.company === 'Unicode 29')
   const updated = await put(unicode, { notes: 'Edited 🧪' }, '"1"')
   assert.equal(updated.status, 200)
   unicode.version = (await updated.json()).version

@@ -7,19 +7,37 @@ record ImportRequest(Guid Revision, Job[] Jobs);
 
 static class Applications
 {
-    public static async Task<ApplicationRow[]> Read(NpgsqlConnection db, CancellationToken ct, Guid? id = null)
+    public static async Task<ApplicationRow[]> Read(NpgsqlConnection db, CancellationToken ct, Guid? id = null, Query? query = null)
     {
-        await using var command = new NpgsqlCommand("""
-            SELECT a.id,a.version,c.name,a.role,a.url,a.stage,coalesce(to_char(a.reapply_on,'YYYY-MM-DD'),''),
+        query ??= new();
+        // Cohort metrics need the first dated submission and last dated occurrence of each later stage.
+        var history = query.Dashboard ? """
+            (SELECT DISTINCT ON (stage) stage, occurred_at, version FROM shortlist.history
+             WHERE application_id=a.id ORDER BY stage, occurred_at IS NULL,
+             CASE WHEN stage='Applied' THEN version ELSE -version END)
+            """ : "(SELECT stage,occurred_at,version FROM shortlist.history WHERE application_id=a.id)";
+        var details = query.Dashboard ? "" : "'notes',i.notes,'outcome',i.outcome,";
+        await using var command = new NpgsqlCommand($"""
+            WITH page AS MATERIALIZED (
+                SELECT a.*, c.name FROM shortlist.applications a JOIN shortlist.companies c ON c.id=a.company_id
+                WHERE ($1::uuid IS NULL OR a.id=$1) AND ($2::text IS NULL OR a.stage=$2)
+                  AND ($3::text IS NULL OR strpos(lower(c.name || ' ' || a.role || ' ' || a.notes),lower($3))>0)
+                ORDER BY a.position DESC LIMIT $4 OFFSET $5
+            )
+            SELECT a.id,a.version,a.name,a.role,a.url,a.stage,coalesce(to_char(a.reapply_on,'YYYY-MM-DD'),''),
                    a.jd,a.notes,a.created_at,a.updated_at,
                    (SELECT jsonb_agg(jsonb_build_object('stage',h.stage,'at',h.occurred_at) ORDER BY h.version)
-                    FROM shortlist.history h WHERE h.application_id=a.id)::text,a.rejected_on,a.role_only,
+                    FROM {history} h)::text,a.rejected_on,a.role_only,
                    coalesce((SELECT jsonb_agg(jsonb_build_object('kind',i.kind,'date',i.scheduled_on,'status',i.status,
-                     'notes',i.notes,'outcome',i.outcome,'followUp',i.follow_up,'due',i.due_on) ORDER BY i.round)
+                     {details}'followUp',i.follow_up,'due',i.due_on) ORDER BY i.round)
                    FROM shortlist.interviews i WHERE i.application_id=a.id),'[]')::text,a.resume_id
-            FROM shortlist.applications a JOIN shortlist.companies c ON c.id=a.company_id
-            """ + (id.HasValue ? " WHERE a.id=$1" : "") + " ORDER BY a.position DESC", db);
-        if (id.HasValue) command.Parameters.AddWithValue(id.Value);
+            FROM page a ORDER BY a.position DESC
+            """, db);
+        command.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, (object?)id ?? DBNull.Value);
+        command.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Text, (object?)query.Stage ?? DBNull.Value);
+        command.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Text, (object?)query.Search ?? DBNull.Value);
+        command.Parameters.AddWithValue(query.Limit ?? Limits.Current.Jobs);
+        command.Parameters.AddWithValue(query.Offset ?? 0);
         await using var reader = await command.ExecuteReaderAsync(ct);
         var rows = new List<ApplicationRow>();
         while (await reader.ReadAsync(ct))
@@ -30,12 +48,14 @@ static class Applications
         return rows.ToArray();
     }
 
-    public static async Task<ApplicationList> List(NpgsqlDataSource source, CancellationToken ct)
+    public record Query(string? Stage = null, string? Search = null, int? Limit = null, int? Offset = null, bool Dashboard = false);
+
+    public static async Task<ApplicationList> List(NpgsqlDataSource source, CancellationToken ct, Query? query = null)
     {
         await using var db = await source.OpenConnectionAsync(ct);
         await using var tx = await db.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
         var revision = (Guid)(await new NpgsqlCommand("SELECT revision FROM shortlist.state", db).ExecuteScalarAsync(ct))!;
-        return new(revision, await Read(db, ct));
+        return new(revision, await Read(db, ct, query: query));
     }
 
     static string Tag(long version) => $"\"{version}\"";
@@ -45,10 +65,7 @@ static class Applications
         routes.MapGet("/", async (Workspace workspace, string? stage, string? search, int? offset, int? limit, CancellationToken ct) =>
         {
             if (offset < 0 || limit is < 1 or > 2000) return Results.BadRequest();
-            var list = await List(workspace.Db, ct);
-            var filtered = list.Items.Where(r => (stage == null || r.Job.Stage == stage) &&
-                (search == null || (r.Job.Company + " " + r.Job.Role + " " + r.Job.Notes).Contains(search, StringComparison.OrdinalIgnoreCase)));
-            return Results.Ok(list with { Items = filtered.Skip(offset ?? 0).Take(limit ?? Limits.Current.Jobs).ToArray() });
+            return Results.Ok(await List(workspace.Db, ct, new(stage, search, limit, offset)));
         });
         routes.MapGet("/{id:guid}", async (Guid id, HttpResponse response, Workspace workspace, CancellationToken ct) =>
         {
@@ -66,6 +83,33 @@ static class Applications
         routes.MapDelete("/{id:guid}", (Guid id, HttpContext ctx, Workspace workspace, CancellationToken ct) => Write(workspace.Db, ctx, id, [], null, ct));
     }
 
+    // Existing descriptions and notes are immutable on other rows. Only their escaped
+    // byte counts participate in validation. PostgreSQL to_json includes two quotes per string.
+    internal record ValidationRow(Guid Id, long Version, DateOnly? Rejected, Job Job, int TextBytes);
+
+    internal static async Task<List<ValidationRow>> ValidationRows(NpgsqlConnection db, CancellationToken ct, Guid? deleting = null)
+    {
+        await using var cmd = new NpgsqlCommand("""
+            SELECT a.id,a.version,a.rejected_on,c.name,a.role,a.url,a.stage,coalesce(to_char(a.reapply_on,'YYYY-MM-DD'),''),
+                octet_length(to_json(a.jd)::text)+octet_length(to_json(a.notes)::text)-4
+            FROM shortlist.applications a JOIN shortlist.companies c ON c.id=a.company_id
+            WHERE $1::uuid IS NULL OR a.id=$1
+            """, db);
+        cmd.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, (object?)deleting ?? DBNull.Value);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        var result = new List<ValidationRow>();
+        while (await reader.ReadAsync(ct))
+            result.Add(new(reader.GetGuid(0), reader.GetInt64(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateOnly>(2),
+                new(reader.GetString(3),reader.GetString(4),reader.GetString(5),reader.GetString(6),reader.GetString(7),"",""),reader.GetInt32(8)));
+        return result;
+    }
+
+    internal static void Revisions(HttpResponse response, Guid previous, Guid revision)
+    {
+        response.Headers["X-Shortlist-Previous"] = previous.ToString();
+        response.Headers["X-Shortlist-Revision"] = revision.ToString();
+    }
+
     // Serialize validation of the bounded local board, but compare versions only on the affected row.
     static async Task<IResult> Write(NpgsqlDataSource source, HttpContext ctx, Guid? id, Job[] incoming, Guid? importRevision, CancellationToken ct)
     {
@@ -73,7 +117,7 @@ static class Applications
         await using var tx = await db.BeginTransactionAsync(ct);
         var revision = (Guid)(await new NpgsqlCommand("SELECT revision FROM shortlist.state FOR UPDATE", db).ExecuteScalarAsync(ct))!;
         if (importRevision.HasValue && importRevision != revision) return Results.Conflict();
-        var rows = await Read(db, ct);
+        var rows = await ValidationRows(db, ct, incoming.Length == 0 ? id : null);
         var old = rows.SingleOrDefault(r => r.Id == id);
         if (id.HasValue)
         {
@@ -88,8 +132,8 @@ static class Applications
         var next = new Board(Guid.NewGuid(), incoming.Concat(rows.Where(r => r.Id != id).Select(r => r.Job)).ToArray());
         if (BoardValidation.Check(next) is { } error)
             return Results.ValidationProblem(new Dictionary<string, string[]> { { error.Field, [error.Message] } });
-        if (incoming.Length != 0 && BoardBytes.Total(next.Jobs) > Limits.Current.Bytes &&
-            (old == null || BoardBytes.Size(incoming[0]) >= BoardBytes.Size(old.Job)))
+        if (incoming.Length != 0 && BoardBytes.Total(next.Jobs) + rows.Where(r => r.Id != id).Sum(r => r.TextBytes) > Limits.Current.Bytes &&
+            (old == null || BoardBytes.Size(incoming[0]) >= BoardBytes.Size(old.Job) + old.TextBytes))
             return Results.StatusCode(413);
         Guid? created = null;
         if (incoming.Length == 0)
@@ -129,8 +173,11 @@ static class Applications
         await using var bump = new NpgsqlCommand("UPDATE shortlist.state SET revision=$1", db);
         bump.Parameters.AddWithValue(next.Revision);
         await bump.ExecuteNonQueryAsync(ct);
-        ApplicationRow? result = created.HasValue && !importRevision.HasValue ? (await Read(db, ct, created)).Single() : null;
+        var dashboard = ctx.Request.Headers["X-Shortlist-View"] == "dashboard";
+        ApplicationRow? result = created.HasValue && !importRevision.HasValue
+            ? (await Read(db, ct, created, new(Dashboard: dashboard))).Single() : null;
         await tx.CommitAsync(ct);
+        Revisions(ctx.Response, revision, next.Revision);
         if (result == null) return Results.NoContent();
         ctx.Response.Headers.ETag = Tag(result.Version);
         return old == null ? Results.Created("/api/v1/applications/" + result.Id, result) : Results.Ok(result);

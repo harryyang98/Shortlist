@@ -9,6 +9,11 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'
 try {
   const page = await browser.newPage()
   page.setDefaultTimeout(7000)
+  const reads = []
+  page.on('request', (r) => {
+    if (r.method() === 'GET' && /\/api\/(board|v1\/applications)$/.test(r.url()))
+      reads.push(r.url())
+  })
   await page.goto(origin)
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   await page.waitForFunction(
@@ -45,6 +50,7 @@ try {
   const {
     items: [row],
   } = await (await fetch(path)).json()
+  assert.deepEqual(reads, [origin + '/api/board'])
   assert.equal(row.version, 2)
   assert.deepEqual(
     row.history.map((h) => h.stage),
@@ -61,6 +67,12 @@ try {
   await page.getByLabel('Scope').selectOption('role')
   await button('Save details').click()
   await page.getByText(/Follow up ·/).waitFor()
+  const summary = await (
+    await fetch(origin + '/api/board', { headers: { 'X-Shortlist-View': 'dashboard' } })
+  ).json()
+  assert.equal(summary.items[0].rounds[0].notes, undefined)
+  assert.equal(summary.items[0].rounds[0].followUp, 'Send thanks')
+  assert.equal(reads.length, 1)
   await page.reload()
   await button('My board').click()
   await button('Details for Engineer at Example Labs').click()
@@ -76,11 +88,32 @@ try {
     await (await import('node:fs/promises')).readFile(await (await downloaded).path(), 'utf8'),
   )
   assert.equal(data.items[0].id, row.id)
+  assert.equal(data.items[0].rounds[0].notes, 'Prepare a portfolio walkthrough')
+  // A different tab adds another job while the current row remains writable.
+  const other = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...row.job, company: 'Other tab', url: '' }),
+  })
+  assert.equal(other.status, 201)
+  const before = reads.length
+  await stage.selectOption('Applied')
+  await button('Edit Engineer at Other tab').waitFor()
+  assert.equal(reads.length, before + 1)
+  assert.equal(
+    (
+      await fetch(origin + other.headers.get('location'), {
+        method: 'DELETE',
+        headers: { 'If-Match': '"1"' },
+      })
+    ).status,
+    204,
+  )
   await button('Edit Engineer at Example Labs').click()
   await page.locator('#notes').fill('Unsubmitted draft')
   const result = await fetch(path + '/' + row.id, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'If-Match': '"4"' },
+    headers: { 'Content-Type': 'application/json', 'If-Match': '"5"' },
     body: JSON.stringify({ ...row.job, role: 'Updated engineer' }),
   })
   assert.equal(result.status, 200)

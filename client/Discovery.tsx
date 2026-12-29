@@ -1,6 +1,6 @@
 import { Watchlist, changeDiscovery } from './Watchlist.tsx'
-import { groupOpenings, dayOf } from './openingGroups.ts'
-import { dailyMatches } from './discovery.ts'
+import { groupOpenings } from './openingGroups.ts'
+import { DiscoveryResults } from './DiscoveryResults.tsx'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { exchange, privateAccount } from './api.ts'
 import {
@@ -106,10 +106,8 @@ export function Discovery({
       active = false
     }
   }, [demo, requested, libraryRevision, stamp])
-  const [daily, toggle] = useState(false)
   const [saveMessage, notify] = useState('')
   const restored = useRef(false)
-  const [limit, more] = useState(10)
   useEffect(() => {
     if (demo) return
     let active = true
@@ -175,8 +173,6 @@ export function Discovery({
       .map((row) => recommend(row, p, history, dates))
       .sort((a, b) => Number(a.tracked) - Number(b.tracked) || b.score - a.score)
   }, [data, items, p, dates, resume, versions])
-  const picks = dailyMatches(ranked, today)
-  const visible = daily ? picks : ranked
   const notices = reminders(items, ranked, p, today)
   return (
     <details className="insights discovery">
@@ -336,84 +332,7 @@ export function Discovery({
           ))}
         </details>
       )}
-      <div className="daily">
-        <button aria-pressed={!daily} onClick={() => toggle(false)}>
-          All openings
-        </button>
-        <button aria-pressed={daily} onClick={() => toggle(true)}>
-          Today's picks · {picks.length}
-        </button>
-      </div>
-      {daily && (
-        <p>
-          {today} · Up to ten matches first seen in seven days, with today’s openings first. Already
-          tracked roles and active cooldowns are excluded.{' '}
-          {!picks.length && 'Adjust preferences or check back for new roles.'}
-        </p>
-      )}
-      {visible.slice(0, limit).map(({ listing, job, tracked, reasons }) => {
-        const j = listing.opening
-        return (
-          <section key={listing.source + ':' + j.id}>
-            <header>
-              <div>
-                <b>{j.role}</b>
-                <p>
-                  {j.company} · {j.location} · {j.mode}
-                </p>
-              </div>
-              <button disabled={tracked || busy} onClick={() => review(job)}>
-                {tracked ? 'On board' : 'Review for Saved'}
-              </button>
-            </header>
-            {j.min !== null && (
-              <p>
-                {j.currency} {j.min.toLocaleString()} – {j.max?.toLocaleString()} · {j.period}
-              </p>
-            )}
-            <p>
-              {demo ? (
-                'Example'
-              ) : !j.url ? (
-                listing.source
-              ) : (
-                <a href={j.url} target="_blank" rel="noopener noreferrer">
-                  {listing.source} ↗
-                </a>
-              )}{' '}
-              ·{' '}
-              {j.dateUnknown
-                ? 'First seen ' + dayOf(listing.first)
-                : 'Posted ' + j.published.slice(0, 10)}{' '}
-              · Last seen {dayOf(listing.seen)}
-              {listing.others?.map((other) => (
-                <span key={other.source + other.opening.id}>
-                  {' '}
-                  ·{' '}
-                  {other.opening.url ? (
-                    <a href={other.opening.url} target="_blank" rel="noopener noreferrer">
-                      {other.source} ↗
-                    </a>
-                  ) : (
-                    other.source
-                  )}
-                </span>
-              ))}
-              {j.expires && ' · Expires ' + j.expires.slice(0, 10)}
-            </p>
-            <div className="tags">
-              {reasons.map((r) => (
-                <span key={r}>{r}</span>
-              ))}
-            </div>
-            <details>
-              <summary>Posting excerpt</summary>
-              <p>{j.description}</p>
-            </details>
-          </section>
-        )
-      })}
-      {limit < visible.length && <button onClick={() => more(limit + 10)}>Show more jobs</button>}
+      <DiscoveryResults ranked={ranked} today={today} demo={demo} review={review} busy={busy} />
     </details>
   )
 }
