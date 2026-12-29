@@ -1,0 +1,106 @@
+import { createHash } from 'node:crypto'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+
+const a = 'a'.repeat(64),
+  b = 'b'.repeat(64)
+const hash = (key) => createHash('sha256').update(key).digest('hex')
+if (process.argv[2] === 'config') {
+  console.log(JSON.stringify({ alpha: hash(a), beta: hash(b) }))
+  process.exit(0)
+}
+const origin = process.env.TEST_ORIGIN
+assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/)
+const call = (key, path, method = 'GET', body, headers = {}) =>
+  fetch(origin + '/api/' + path, {
+    method,
+    redirect: 'error',
+    headers: {
+      ...(key ? { Authorization: 'Bearer ' + key } : {}),
+      'Content-Type': 'application/json',
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  })
+const jobs = 'v1/applications',
+  library = 'v1/resumes'
+for (const path of ['board', jobs, library, 'v1/discovery']) {
+  assert.equal((await call('', path)).status, 401)
+  assert.equal((await call('z'.repeat(64), path)).status, 401)
+}
+for (const key of [a, b]) {
+  const response = await call(key, 'board')
+  assert.equal(response.headers.get('X-Shortlist-Disposable'), '1')
+  assert.deepEqual((await response.json()).jobs, [])
+}
+const draft = {
+  company: 'Isolated',
+  role: 'Developer',
+  stage: 'Saved',
+  jd: '',
+  notes: '',
+  url: '',
+  until: '',
+}
+const created = await call(a, jobs, 'POST', draft)
+assert.equal(created.status, 201)
+const { id } = await created.json()
+const version = await (
+  await call(a, library, 'POST', { name: 'First', body: 'Private example text' })
+).json()
+assert.ok(version.id)
+assert.equal((await (await call(a, library)).json()).versions[0].body, 'Private example text')
+assert.deepEqual((await (await call(b, library)).json()).versions, [])
+assert.deepEqual((await (await call(b, jobs)).json()).items, [])
+assert.deepEqual((await (await call(b, 'board')).json()).jobs, [])
+for (const method of ['GET', 'PUT', 'DELETE']) {
+  assert.equal(
+    (
+      await call(b, jobs + '/' + id, method, method === 'PUT' ? draft : undefined, {
+        'If-Match': '"1"',
+      })
+    ).status,
+    404,
+  )
+}
+assert.equal((await call(b, library + '/' + version.id, 'DELETE')).status, 404)
+assert.equal((await call(a, 'account', 'DELETE')).status, 400)
+const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] })
+try {
+  const page = await browser.newPage()
+  page.setDefaultTimeout(7000)
+  await page.goto(origin)
+  const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
+  await click('My board')
+  await page.getByLabel('Private access key').fill(a)
+  await click('Unlock board')
+  await page.getByText('Private account', { exact: true }).click()
+  const download = page.waitForEvent('download')
+  await click('Export account data')
+  const data = JSON.parse(
+    await (await import('node:fs/promises')).readFile(await (await download).path(), 'utf8'),
+  )
+  assert.equal(data.versions[0].body, 'Private example text')
+  assert.equal(data.board.items[0].id, id)
+  await Promise.all([page.waitForEvent('load'), click('Sign out')])
+  await click('My board')
+  await page.getByLabel('Private access key').waitFor()
+} finally {
+  await browser.close()
+}
+assert.equal(
+  (await call(a, 'account', 'DELETE', undefined, { 'X-Confirm-Delete': 'DELETE' })).status,
+  204,
+)
+assert.equal((await call(a, 'board')).status, 401)
+assert.equal((await call(b, jobs, 'POST', draft)).status, 201)
+assert.equal(
+  (
+    await call(b, library, 'POST', {
+      name: 'Test encryption',
+      body: 'Only the synthetic account can read this',
+    })
+  ).status,
+  200,
+)
+console.log('Authenticated access, export, cross-account isolation and deletion passed.')

@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
-import { exchange } from './api.ts'
+import { exchange, privateAccount } from './api.ts'
 import {
   defaults,
   historyIndex,
@@ -62,7 +62,7 @@ export function Discovery({
   const [error, warn] = useState('')
   const [p, set] = useState<Preferences>(() => {
     try {
-      return demo
+      return demo || privateAccount()
         ? defaults
         : { ...defaults, ...JSON.parse(localStorage.getItem('discovery.v1') || '{}') }
     } catch {
@@ -99,7 +99,7 @@ export function Discovery({
   function change(part: Partial<Preferences>) {
     const next = { ...p, ...part }
     set(next)
-    if (!demo)
+    if (!demo && !privateAccount())
       try {
         localStorage.setItem('discovery.v1', JSON.stringify(next))
       } catch {
@@ -140,7 +140,7 @@ export function Discovery({
       <details>
         <summary>Ranking preferences & reminders</summary>
         <p>
-          {demo
+          {demo || privateAccount()
             ? 'Temporary preferences.'
             : 'Saved in this browser. Resume selection lasts for this session.'}{' '}
           Preferences affect order. Missing information requires review.

@@ -25,7 +25,7 @@ static class Matching
             configuration["OPENAI_MODEL"] == MatchBudget.Model ? "openai" : "local";
     }
 
-    public static async Task<IResult> Analyze(AnalysisRequest input, NpgsqlDataSource db, IConfiguration configuration, IWebHostEnvironment environment, CancellationToken ct)
+    public static async Task<IResult> Analyze(AnalysisRequest input, Workspace workspace, NpgsqlDataSource db, IConfiguration configuration, IWebHostEnvironment environment, CancellationToken ct)
     {
         if (!input.Consent) return Results.BadRequest();
         if (!Resumes.Valid(input.Posting, 20000) || !Resumes.Valid(input.Resume, 20000)) return Results.StatusCode(413);
@@ -33,7 +33,7 @@ static class Matching
         if (provider == "local") return Results.NotFound();
         if (input.Provider != provider) return Results.BadRequest();
         var key = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
-            new { provider, MatchBudget.Model, prompt = "v2", input.Posting, input.Resume })));
+            new { workspace.Id, provider, MatchBudget.Model, prompt = "v2", input.Posting, input.Resume })));
         async Task<IResult> Reply(Assessment value, bool cached) =>
             Results.Ok(new { value.Findings, cached, budget = await MatchBudget.Read(db, provider, ct) });
         if (Cache.TryGetValue(key, out Assessment? hit) && hit != null) return await Reply(hit, true);
