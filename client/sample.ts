@@ -18,9 +18,10 @@ export const sample = [
 export function sampleBoard() {
   const now = new Date()
   const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-  return sample.map((j) => {
+  return sample.map((j, index) => {
     const row = exampleRow(j, undefined, true)
     if (j.stage !== 'Saved') {
+      row.resumeId = index % 3 === 0 ? null : index % 2 ? 'backend' : 'fullstack'
       const at = (days: number) => new Date(now.getTime() - days * 86400000).toISOString()
       row.history = [{ stage: 'Applied', at: at(14) }]
       if (j.stage === 'Offer') row.history.push({ stage: 'Interview', at: at(7) })

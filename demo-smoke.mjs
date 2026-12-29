@@ -97,6 +97,7 @@ try {
 
   await navigate(page, 'Outcomes')
   await page.getByText(/9 submissions in range/).waitFor()
+  await page.getByText('Backend · v1', { exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Submission outcomes' }).waitFor()
   assert.equal(await rows.count(), 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)

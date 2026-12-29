@@ -445,6 +445,7 @@ function App({ expired = false }: { expired?: boolean }) {
               }}
             />
             <Insights
+              demo={demo}
               key={demo ? 'outcomes-' + demoRevision : 'outcomes-personal'}
               active={page === 'outcomes'}
               items={items}

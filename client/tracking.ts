@@ -57,6 +57,7 @@ export function exampleRow(
     cooldownMonths: months,
     roleOnly: plan?.roleOnly ?? previous?.roleOnly ?? false,
     submitted: plan?.setSubmitted ? plan.submitted : previous?.submitted,
+    resumeId: plan ? plan.resumeId : previous?.resumeId,
     tasks: plan?.tasks ?? previous?.tasks ?? [],
     rounds: plan?.rounds ?? previous?.rounds ?? [],
     history:

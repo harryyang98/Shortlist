@@ -1,9 +1,18 @@
+import { ResumeOutcomes } from './Breakdown.tsx'
 import { useStageName } from './StageOptions.tsx'
 import { useState } from 'react'
 import { cohort } from './tracking.ts'
 import type { ApplicationRow } from './rules.ts'
 
-export function Insights({ active, items }: { active: boolean; items: ApplicationRow[] }) {
+export function Insights({
+  demo,
+  active,
+  items,
+}: {
+  demo: boolean
+  active: boolean
+  items: ApplicationRow[]
+}) {
   const name = useStageName()
   const [from, start] = useState(''),
     [to, end] = useState('')
@@ -45,6 +54,7 @@ export function Insights({ active, items }: { active: boolean; items: Applicatio
               </span>
             </div>
           ))}
+          {active && submitted > 0 && <ResumeOutcomes {...{ items, from, to, demo }} />}
         </>
       )}
     </article>

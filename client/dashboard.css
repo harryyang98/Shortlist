@@ -305,3 +305,5 @@ html{scroll-padding-bottom:120px}
 .documents fieldset{border:none;margin:0;padding:0;min-width:0}
 
 article form fieldset{border:none;min-width:0;padding:0}article form fieldset>button{margin:14px 8px 0 0}
+
+.breakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}.breakdown>div{background:#f5f8fa;padding:16px;border-radius:12px;overflow-wrap:anywhere}
