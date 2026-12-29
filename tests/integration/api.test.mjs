@@ -1,10 +1,11 @@
-import { invalidUrls, samePosting, distinctPostings } from './posting-urls.mjs'
+import { invalidUrls, samePosting, distinctPostings } from '../posting-urls.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { invalid, valid, duplicates, job } from './cases.mjs'
+import { invalid, valid, duplicates, job } from '../cases.mjs'
 
 const base = process.env.TEST_ORIGIN
-test('board contract on a disposable server', { skip: !base }, async () => {
+assert.ok(base, 'Use an empty disposable test server')
+test('board contract on a disposable server', async () => {
   const endpoint = base + '/api/board'
   const read = async () => {
     const response = await fetch(endpoint)
@@ -41,7 +42,7 @@ test('board contract on a disposable server', { skip: !base }, async () => {
   assert.deepEqual((await read()).jobs, [])
 })
 
-test('refuses cross-site reads without exposing the board', { skip: !base }, async () => {
+test('refuses cross-site reads without exposing the board', async () => {
   for (const headers of [{ Origin: 'https://example.org' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
     const response = await fetch(base + '/api/board', { headers })
     assert.equal(response.status, 403)
@@ -51,7 +52,7 @@ test('refuses cross-site reads without exposing the board', { skip: !base }, asy
   }
 })
 
-test('malformed JSON cannot replace a board', { skip: !base }, async () => {
+test('malformed JSON cannot replace a board', async () => {
   const url = base + '/api/board'
   const before = await (await fetch(url)).json()
   const response = await fetch(url, {
@@ -65,7 +66,6 @@ test('malformed JSON cannot replace a board', { skip: !base }, async () => {
 
 test(
   'posting URL contract preserves original spellings and refuses duplicate writes',
-  { skip: !base },
   async () => {
     const url = base + '/api/board'
     const read = async () => (await fetch(url)).json()

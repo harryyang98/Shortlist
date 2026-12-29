@@ -80,6 +80,8 @@ See [shared URL fixtures](tests/posting-urls.mjs) for examples exercised against
 
 ## Verification
 
-After `npm ci`, run `npm test` for client rules. The API suite skips unless `TEST_ORIGIN` is set. Run `npm run demo` and `node demo-smoke.mjs` for the static demo.
+After `npm ci`, run `npm test` for client tests. This command runs only the client suite even if `TEST_ORIGIN` is set. Run `npm run demo` and `node demo-smoke.mjs` for the static demo.
 
-For full verification use an **empty disposable database** and Google Chrome. Set `TEST_ORIGIN` to that instance's loopback URL, then run `npm test` and `npm run browser`. These tests write and delete applications. CI runs the same checks with Compose, including a concurrent write race, mobile layout, persistence and draft retention after a conflict.
+For full verification use an **empty disposable database** and Google Chrome. Set `TEST_ORIGIN` to that instance’s loopback URL, then run `npm run test:integration` and `npm run browser`. These tests write and delete applications. Never target your personal board. CI runs the same commands with Compose.
+
+Both Node suites discover `*.test.mjs` files recursively under `tests/`. Put server tests under `tests/integration/`. All other matching files run in the client suite. Integration files run serially against the shared test board. Empty suites, skipped tests and pending tests fail verification. Browser scenarios use the separate smoke scripts.

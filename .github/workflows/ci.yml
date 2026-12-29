@@ -11,7 +11,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: node --test tests/rules.test.mjs tests/limits.test.mjs tests/recovery.test.mjs tests/import.test.mjs
+      - run: npm test
       - run: npm run demo
       - run: node demo-smoke.mjs
   integration:
@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       - run: docker compose up -d --build
       - run: curl --retry 15 --retry-all-errors --retry-delay 2 -fsS "$TEST_ORIGIN/health"
-      - run: node --test tests/api.test.mjs
+      - run: npm run test:integration
       - run: npm run browser
       - if: failure()
         run: docker compose logs
