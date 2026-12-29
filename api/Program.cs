@@ -12,12 +12,13 @@ if (testing && new NpgsqlConnectionStringBuilder(connectionString).Database != "
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<BoardStore>();
 
-var app = builder.Build();
 var rows = builder.Configuration["SHORTLIST_STORAGE"] == "relational";
+if (rows) builder.Services.AddHostedService<Discovery>();
+var app = builder.Build();
 await app.Services.GetRequiredService<BoardStore>().Initialize(app.Lifetime.ApplicationStopping);
 
 await RowSchema.Initialize(app.Services.GetRequiredService<NpgsqlDataSource>(), rows, app.Lifetime.ApplicationStopping);
-if (rows) { app.MapApplications(); app.MapResumes(); }
+if (rows) { app.MapApplications(); app.MapResumes(); app.MapGet("/api/v1/discovery", Discovery.List); }
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>

@@ -1,0 +1,77 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { defaults, alertTypes, historyIndex, recommend, reminders } from '../client/discovery.ts'
+const today = '2026-12-29'
+const listing = {
+  source: 'Employer',
+  first: today,
+  opening: {
+    company: 'Example',
+    role: 'Backend Engineer',
+    location: 'Canada',
+    mode: 'Hybrid',
+    description: 'PostgreSQL and React',
+    url: 'https://example.com/job',
+    max: 112000,
+    period: 'yearly',
+    currency: 'CAD',
+    expires: '2027-01-02',
+  },
+}
+const rank = (p = defaults, jobs = [], dates = new Map()) =>
+  recommend(listing, p, historyIndex(jobs, 'React'), dates)
+test('ranking separates leads from tracked applications and checks distinct currencies', () => {
+  const result = rank({ ...defaults, cad: '100000' })
+  assert.equal(result.job.stage, 'Saved')
+  assert.equal(result.tracked, false)
+  assert.ok(result.reasons.includes('Resume · React'))
+  assert.ok(result.reasons.includes('Range reaches target'))
+  assert.equal(
+    rank(defaults, [{ ...result.job, url: result.job.url + '?utm_source=test' }]).tracked,
+    true,
+  )
+  assert.equal(rank(defaults, [{ ...result.job, url: '' }]).tracked, true)
+  assert.equal(
+    recommend(
+      { ...listing, opening: { ...listing.opening, currency: 'USD' } },
+      { ...defaults, cad: '100000' },
+      historyIndex([], ''),
+      new Map(),
+    ).score,
+    7,
+  )
+})
+test('cooldowns, tracked roles and opt-out suppress match notifications', () => {
+  const p = { ...defaults, alerts: ['New matches'] }
+  assert.deepEqual(reminders([], [rank()], defaults, today), [])
+  assert.equal(reminders([], [rank()], p, today).length, 1)
+  assert.deepEqual(
+    reminders(
+      [],
+      [rank(defaults, [], new Map([['example', '2027-01-01']])), rank(defaults, [rank().job])],
+      p,
+      today,
+    ),
+    [],
+  )
+})
+test('in-app digest and deadlines span year boundaries and skip cancelled interviews', () => {
+  const items = [
+    {
+      job: { company: 'Example', until: today },
+      rounds: [
+        { date: '2027-01-01', status: 'Scheduled', due: today },
+        { date: today, status: 'Cancelled', due: today },
+      ],
+    },
+  ]
+  const notes = reminders(
+    items,
+    [rank()],
+    { ...defaults, alerts: alertTypes, digest: 'Weekly' },
+    today,
+  )
+  assert.equal(notes.length, 6)
+  assert.match(notes[0], /Weekly summary · 1/)
+  for (const kind of alertTypes) assert.ok(notes.some((n) => n.startsWith(kind)))
+})

@@ -1,0 +1,148 @@
+import { blank, link, eligible, hits, norm, type Job, type ApplicationRow } from './rules.ts'
+export type Listing = {
+  source: string
+  first: string
+  seen: string
+  opening: {
+    id: string
+    company: string
+    role: string
+    url: string
+    location: string
+    mode: string
+    description: string
+    published: string
+    expires: string | null
+    min: number | null
+    max: number | null
+    currency: string | null
+    period: string | null
+  }
+}
+export type Feed = {
+  sources: string[]
+  feeds: { source: string; state: string; last: string | null; next: string }[]
+  jobs: Listing[]
+}
+export const defaults = {
+  roles:
+    'Software Engineer II, Software Developer II, Intermediate Software Engineer, Senior Software Engineer, Backend, Full Stack, Data Platform, SaaS',
+  location: 'Canada',
+  mode: '',
+  skills: '',
+  cad: '',
+  authorization: '',
+  level: '',
+  alerts: [] as string[],
+  digest: '',
+}
+export type Preferences = typeof defaults
+const clean = (s: string) => norm(s.replace(/-/g, ' '))
+function urlKey(url: string) {
+  try {
+    return link(url)
+  } catch {
+    return url
+  }
+}
+export function historyIndex(jobs: Job[], resume: string) {
+  const companies = new Set<string>(),
+    urls = new Set<string>(),
+    titles = new Set<string>()
+  for (const j of jobs) {
+    companies.add(norm(j.company))
+    if (j.url) urls.add(urlKey(j.url))
+    else titles.add(norm(j.company) + '\n' + norm(j.role))
+  }
+  return { companies, urls, titles, skills: new Set(hits(resume)) }
+}
+export function recommend(
+  listing: Listing,
+  p: Preferences,
+  history: ReturnType<typeof historyIndex>,
+  dates: ReadonlyMap<string, string>,
+) {
+  const j = listing.opening
+  const job = {
+    ...blank,
+    role: j.role,
+    company: j.company,
+    jd: j.description,
+    url: j.url,
+    notes: 'Discovered via ' + listing.source + ' · ' + j.id,
+  }
+  const tracked =
+    history.urls.has(urlKey(job.url)) || history.titles.has(norm(j.company) + '\n' + norm(j.role))
+  const until = eligible(dates, job)
+  const reasons: string[] = []
+  let score = 0
+  const add = (points: number, reason: string) => {
+    score += points
+    reasons.push(reason)
+  }
+  const role = clean(j.role),
+    text = clean(j.role + ' ' + j.description)
+  if (p.roles.split(',').some((s) => clean(s) && role.includes(clean(s)))) add(5, 'Target role')
+  if (p.level && role.includes(norm(p.level))) add(2, 'Level')
+  if (
+    p.location.trim() &&
+    (clean(j.location).includes(clean(p.location)) || clean(j.location) === 'anywhere')
+  )
+    add(2, 'Location')
+  if (p.mode && p.mode === j.mode) add(2, p.mode)
+  const shared = hits(text).filter((s) => history.skills.has(s))
+  if (shared.length) add(Math.min(5, shared.length), 'Resume · ' + shared.join(', '))
+  const matched = p.skills
+    .split(',')
+    .map(norm)
+    .filter((s) => s && text.includes(s))
+  if (matched.length) add(2, 'Skills · ' + matched.join(', '))
+  if (p.cad && j.currency === 'CAD' && j.period === 'yearly' && j.max !== null)
+    j.max >= Number(p.cad) ? add(2, 'Range reaches target') : add(-3, 'Below salary target')
+  if (p.authorization.trim())
+    text.includes(clean(p.authorization))
+      ? add(1, 'Authorization phrase found · verify')
+      : reasons.push('Check work eligibility')
+  if (history.companies.has(norm(j.company))) add(-1, 'Company on board')
+  if (until) add(-12, 'Cooldown until ' + until)
+  return { listing, job, tracked, until, score, reasons }
+}
+export const alertTypes = ['New matches', 'Interviews', 'Follow-ups', 'Cooldowns', 'Deadlines']
+export function reminders(
+  items: ApplicationRow[],
+  ranked: ReturnType<typeof recommend>[],
+  p: Preferences,
+  today: string,
+) {
+  const notes: string[] = []
+  const date = (n: number) => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10)
+  const soon = (day: string) => day >= today && day <= date(7)
+  const add = (kind: string, line: string) => {
+    if (p.alerts.includes(kind)) notes.push(kind + ' · ' + line)
+  }
+  for (const { job, rounds } of items) {
+    if (job.until && job.until <= today && job.until >= date(-6))
+      add('Cooldowns', job.company + ' · eligible since ' + job.until)
+    for (const r of rounds) {
+      if (r.status === 'Cancelled') continue
+      if (soon(r.date) && r.status === 'Scheduled') add('Interviews', job.company + ' · ' + r.date)
+      if (r.due && r.due <= date(7)) add('Follow-ups', job.company + ' · ' + r.due)
+    }
+  }
+  const matches = ranked.filter((r) => !r.tracked && !r.until && r.score >= 5)
+  for (const { listing, job } of ranked) {
+    if (listing.opening.expires && soon(listing.opening.expires.slice(0, 10)))
+      add('Deadlines', job.company + ' · listing expires ' + listing.opening.expires.slice(0, 10))
+  }
+  for (const { listing, job } of matches)
+    if (listing.first.slice(0, 10) === today) add('New matches', job.role + ' · ' + job.company)
+  if (p.digest)
+    notes.unshift(
+      p.digest +
+        ' summary · ' +
+        matches.filter((r) => r.listing.first.slice(0, 10) >= date(p.digest === 'Daily' ? 0 : -6))
+          .length +
+        ' new matches',
+    )
+  return notes
+}

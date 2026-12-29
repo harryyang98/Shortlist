@@ -1,0 +1,61 @@
+{
+  "success": true,
+  "jobs": [
+    {
+      "id": 42,
+      "jobTitle": "Backend Engineer",
+      "companyName": "Testing Labs",
+      "url": "https://jobicy.com/jobs/42-example",
+      "jobGeo": " Canada ",
+      "jobDescription": "<b>Build React</b> &amp; SQL",
+      "salaryMin": 90000,
+      "salaryMax": 130000,
+      "salaryPeriod": "yearly",
+      "salaryCurrency": "cad",
+      "pubDate": "2026-02-14T10:00:00Z",
+      "expiryDate": "2099-01-01T00:00:00Z"
+    },
+    {
+      "id": 42,
+      "jobTitle": "Backend Engineer",
+      "companyName": "Testing Labs",
+      "url": "https://jobicy.com/jobs/42-example",
+      "jobGeo": " Canada ",
+      "jobDescription": "<b>Build React</b> &amp; SQL",
+      "salaryMin": 90000,
+      "salaryMax": 130000,
+      "salaryPeriod": "yearly",
+      "salaryCurrency": "cad",
+      "pubDate": "2026-02-14T10:00:00Z",
+      "expiryDate": "2099-01-01T00:00:00Z"
+    },
+    {
+      "id": 43,
+      "jobTitle": "Backend Engineer",
+      "companyName": "Testing Labs",
+      "url": "javascript:void(0)",
+      "jobGeo": " Canada ",
+      "jobDescription": "<b>Build React</b> &amp; SQL",
+      "salaryMin": 90000,
+      "salaryMax": 130000,
+      "salaryPeriod": "yearly",
+      "salaryCurrency": "cad",
+      "pubDate": "2026-02-14T10:00:00Z",
+      "expiryDate": "2099-01-01T00:00:00Z"
+    },
+    {
+      "id": 44,
+      "jobTitle": "Backend Engineer",
+      "companyName": "Testing Labs",
+      "url": "https://jobicy.com/jobs/42-example",
+      "jobGeo": " Canada ",
+      "jobDescription": "<b>Build React</b> &amp; SQL",
+      "salaryMin": 90000,
+      "salaryMax": 130000,
+      "salaryPeriod": "yearly",
+      "salaryCurrency": "cad",
+      "pubDate": "2026-02-14T10:00:00Z",
+      "expiryDate": "2020-01-01T00:00:00Z"
+    }
+  ]
+}
