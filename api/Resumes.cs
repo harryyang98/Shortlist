@@ -17,6 +17,15 @@ static class Resumes
     public static void MapResumes(this WebApplication app)
     {
         var group = app.MapGroup("/api/v1/resumes");
+        group.MapGet("/labels", async (Workspace workspace, CancellationToken ct) =>
+        {
+            var labels = new Dictionary<Guid,string>();
+            await using var cmd = workspace.Db.CreateCommand("SELECT id,name,version FROM shortlist.resumes");
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                labels.Add(reader.GetGuid(0), $"{reader.GetString(1)} · v{reader.GetInt32(2)}");
+            return Results.Ok(labels);
+        });
         group.MapGet("/", async (NpgsqlDataSource hub, Workspace workspace, CancellationToken ct) =>
         {
             var versions = new List<ResumeVersion>();
