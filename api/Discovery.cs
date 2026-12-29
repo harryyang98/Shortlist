@@ -41,7 +41,7 @@ class Discovery(Accounts accounts, NpgsqlDataSource db, IConfiguration config, I
                 try
                 {
                     var fixture = env.IsEnvironment("Testing") ? Path.Combine(config["BOARD_FIXTURES"] ?? "fixtures",
-                        source.StartsWith("Greenhouse:") ? "greenhouse.json" : "lever.json") : null;
+                        source.StartsWith("Ashby:") ? "ashby.json" : source.StartsWith("Greenhouse:") ? "greenhouse.json" : "lever.json") : null;
                     await Sync(source, fixture, ct);
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested) { log.LogWarning("Company sync failed: {Kind}", ex.GetType().Name); }

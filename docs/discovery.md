@@ -53,3 +53,7 @@ Choose **Skills** in the main navigation. Choose 7, 14 or 30 calendar days inclu
 Counts reflect the available sample, including tracked roles, not the whole market. The denominator includes each nonempty description even if no supported keyword was found. Each skill counts once per opening. Explicit requirements take precedence over preferred wording, then other mentions. Expand a skill to inspect up to three posting excerpts. Feeds can shorten descriptions or flatten headings. English keyword and heading matches are approximate.
 
 Enter **Skills I have** or load a saved resume on a relational board. Selections in this panel do not change ranking preferences. Manual input stays in memory. If your resume misses a self-reported skill, consider adding a truthful project example. The three practice suggestions prioritize skills without evidence by required count, posting count and preferred count. With no recognized profile, they show general sample priorities. No external AI or paid API is used.
+
+## Ashby and hiring trends
+
+Use a permitted employer board name in the Ashby watchlist option. The [Ashby Job Postings API](https://developers.ashbyhq.com/docs/public-job-posting-api) adapter accepts listed roles only. A malformed listed role stops replacement of the previous snapshot. Hiring trends compare matching publication windows in the available feed, including dismissed listings, without estimating the whole labor market.

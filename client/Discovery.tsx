@@ -1,3 +1,4 @@
+import { Market } from './Market.tsx'
 import { useCareer } from './Career.tsx'
 import { personalize } from './feedback.ts'
 import { Calendar } from './Calendar.tsx'
@@ -223,6 +224,7 @@ export function Discovery({
           {demo ? 'Fictional examples. ' : ''}Review a role before adding it to {stageName('Saved')}
           . No automatic applications.
         </p>
+        <Market groups={openings} today={today} />
         {error && <p role="alert">{error}</p>}
         {!data && !error && <p>Checking sources…</p>}
         {data && !data.sources.length && (

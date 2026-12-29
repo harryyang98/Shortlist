@@ -81,6 +81,7 @@ export function Watchlist({ data, refresh }: { data: Feed; refresh: () => void }
                   <option>Greenhouse</option>
                   <option>Lever</option>
                   <option>Lever EU</option>
+                  <option>Ashby</option>
                 </select>
               </label>
               <label>
