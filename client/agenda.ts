@@ -58,3 +58,12 @@ export function upcoming(events: EventItem[], today: string) {
         (e.kind === 'Reapply' && e.day >= shiftDay(today, -6))),
   )
 }
+
+export function monthDays(day: string, offset = 0) {
+  const first = new Date(day.slice(0, 7) + '-01T00:00:00Z')
+  first.setUTCMonth(first.getUTCMonth() + offset)
+  const start = first.toISOString().slice(0, 10)
+  const leading = (first.getUTCDay() + 6) % 7
+  first.setUTCMonth(first.getUTCMonth() + 1, 0)
+  return { leading, days: Array.from({ length: first.getUTCDate() }, (_, i) => shiftDay(start, i)) }
+}

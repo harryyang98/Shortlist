@@ -4,6 +4,7 @@ const pages = [
   { id: 'today', label: 'Today', title: 'Today' },
   { id: 'applications', label: 'Applications', title: 'Application dashboard' },
   { id: 'discover', label: 'Discover', title: 'Discover jobs' },
+  { id: 'calendar', label: 'Calendar', title: 'Job calendar' },
   { id: 'skills', label: 'Skills', title: 'Skill insights' },
   { id: 'outcomes', label: 'Outcomes', title: 'Submission outcomes' },
 ] as const
@@ -48,7 +49,16 @@ export function usePages(fullBoard: boolean) {
               aria-current={current === p ? 'page' : undefined}
             >
               <span className="nav-icon" aria-hidden="true">
-                {{ today: '◷', applications: '▤', discover: '◎', skills: '◇', outcomes: '▥' }[p.id]}
+                {
+                  {
+                    today: '◷',
+                    calendar: '▦',
+                    applications: '▤',
+                    discover: '◎',
+                    skills: '◇',
+                    outcomes: '▥',
+                  }[p.id]
+                }
               </span>
               <span>{p.label}</span>
             </a>
