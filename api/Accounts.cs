@@ -84,6 +84,7 @@ sealed class Accounts : IAsyncDisposable
         {
             if (context.Request.Headers["X-Confirm-Delete"] != "DELETE") { context.Response.StatusCode = 400; return; }
             await using var remove = new NpgsqlCommand("""
+                DELETE FROM public.stage_settings;
                 DELETE FROM shortlist.watches;
                 DELETE FROM shortlist.leads;
                 DELETE FROM shortlist.ranking;

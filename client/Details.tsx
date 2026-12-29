@@ -1,3 +1,5 @@
+import { kindOf } from './stages.ts'
+import { useStageName } from './StageOptions.tsx'
 import { ResumePanel } from './ResumePanel.tsx'
 import { useState, useLayoutEffect, useRef, useEffect } from 'react'
 import type { ApplicationRow, Plan, Round } from './rules.ts'
@@ -42,6 +44,8 @@ export function Details({
   save: (plan: Plan, confirmed: boolean) => Promise<void>
 }) {
   const { job } = row
+  const name = useStageName()
+  const kind = kindOf(job.stage)
   const ref = useRef<HTMLDialogElement>(null)
   const initial = {
     cooldownMonths: row.cooldownMonths ?? null,
@@ -54,7 +58,7 @@ export function Details({
   const [plan, set] = useState<Plan>(initial)
   const today = useLocalDay()
   const nextStage = plannedStage(row, plan)
-  const conflict = !!row.rejected && job.stage !== 'Rejected' && job.stage !== 'Closed'
+  const conflict = !!row.rejected && kind !== 'Rejected' && kind !== 'Closed'
   const [resolution, resolve] = useState<'reject' | 'clear' | null>(null)
   const resolved = resolution !== null
   const [confirm, ask] = useState(false)
@@ -96,11 +100,11 @@ export function Details({
       >
         <header>
           <div>
-            <small>{job.stage}</small>
+            <small>{name(job.stage)}</small>
             <h2>{job.role}</h2>
             <p>{job.company}</p>
           </div>
-          {(job.stage === 'Rejected' || job.stage === 'Closed') && (
+          {(kind === 'Rejected' || kind === 'Closed') && (
             <button type="button" disabled={busy || dirty} onClick={reapply}>
               New application here
             </button>
@@ -112,9 +116,9 @@ export function Details({
         <section className="timeline">
           {row.history.map((h, i) => (
             <div key={i}>
-              <b>{h.stage}</b>
+              <b>{name(h.stage)}</b>
               <p>
-                {h.stage === 'Rejected' && h.rejectionDate
+                {kindOf(h.stage) === 'Rejected' && h.rejectionDate
                   ? h.rejectionDate
                   : h.at
                     ? new Date(h.at).toLocaleDateString()
@@ -256,11 +260,11 @@ export function Details({
             {conflict && !resolved && (
               <div role="alert">
                 <p>
-                  This older record has a rejection date but is still {job.stage}. Choose how to
-                  resolve it before saving.
+                  This older record has a rejection date but is still {name(job.stage)}. Choose how
+                  to resolve it before saving.
                 </p>
                 <button type="button" onClick={() => resolve('reject')}>
-                  Use Rejected
+                  Use {name('Rejected')}
                 </button>
                 <button
                   type="button"
@@ -274,19 +278,19 @@ export function Details({
                     })
                   }}
                 >
-                  Keep {job.stage} and clear date
+                  Keep {name(job.stage)} and clear date
                 </button>
               </div>
             )}
             {nextStage !== job.stage && (!conflict || resolved) && (
               <p role="status" className="alert">
-                Saving will change the stage from {job.stage} to Rejected.
+                Saving will change the stage from {name(job.stage)} to {name('Rejected')}.
               </p>
             )}
-            {job.stage === 'Rejected' && !row.rejected && (
+            {kind === 'Rejected' && !row.rejected && (
               <p>Original rejection date unknown. Enter it if available.</p>
             )}
-            {job.stage === 'Rejected' && (
+            {kind === 'Rejected' && (
               <p>To reopen this application, change its stage on the board.</p>
             )}
             <p>

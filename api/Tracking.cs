@@ -29,11 +29,12 @@ static class Tracking
         var old = (await Applications.ValidationRows(db, ct, id)).SingleOrDefault();
         if (old == null || context.Request.Headers.IfMatch.ToString() != $"\"{old.Version}\"") return Results.StatusCode(412);
         var stage = old.Job.Stage;
+        var kind = StageKey.Kind(stage);
         if (plan.Rejected.HasValue)
         {
-            if (stage != "Closed" || !old.Rejected.HasValue) stage = "Rejected";
+            if (kind != "Rejected" && (kind != "Closed" || !old.Rejected.HasValue)) stage = "Rejected";
         }
-        else if (old.Rejected.HasValue && (stage is "Rejected" or "Closed" || !Lifecycle.Confirmed(context.Request)))
+        else if (old.Rejected.HasValue && (kind is "Rejected" or "Closed" || !Lifecycle.Confirmed(context.Request)))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["rejected"] = ["Reopen the application to remove its rejection date."] });
         var next = old.Job with { Stage = stage, Until = plan.Until?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "" };
         if (BoardBytes.Size(next) > BoardBytes.Size(old.Job))
@@ -62,7 +63,7 @@ static class Tracking
         {
             await using var correction = new NpgsqlCommand("""
                 UPDATE shortlist.history SET rejection_date=$2 WHERE application_id=$1 AND version=(
-                    SELECT max(version) FROM shortlist.history WHERE application_id=$1 AND stage='Rejected')
+                    SELECT max(version) FROM shortlist.history WHERE application_id=$1 AND split_part(stage,':',1)='Rejected')
                 """, db);
             correction.Parameters.AddWithValue(id);
             correction.Parameters.AddWithValue(plan.Rejected.Value);

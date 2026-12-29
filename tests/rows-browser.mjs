@@ -1,3 +1,4 @@
+import { checkStages } from './stages-browser.mjs'
 import { checkWatchlist } from './watch-browser.mjs'
 import { checkResumes } from './resume-browser.mjs'
 import { chromium } from 'playwright-core'
@@ -21,6 +22,9 @@ try {
   )
   await button('My board').click()
   await button('Export with history').waitFor()
+  await checkStages(page, false)
+  assert.deepEqual(reads, [origin + '/api/board', origin + '/api/board'])
+  reads.length = 0
   await page.locator('.discovery > summary').click()
   await page.getByText('Discover jobs · 1', { exact: true }).waitFor()
   const discovery = await (await fetch(origin + '/api/v1/discovery')).json()
@@ -30,7 +34,7 @@ try {
   assert.equal(opening.currency, 'CAD')
   assert.equal(opening.location, 'Canada')
   assert.equal(opening.id, '42')
-  await button('Review for Saved').click()
+  await button('Review for Wishlist').click()
   assert.equal(await page.locator('#company').inputValue(), 'Testing Labs')
   assert.equal(await page.locator('#role').inputValue(), 'Backend Engineer')
   assert.equal(await page.locator('dialog select').first().inputValue(), 'Saved')
@@ -50,7 +54,7 @@ try {
   const {
     items: [row],
   } = await (await fetch(path)).json()
-  assert.deepEqual(reads, [origin + '/api/board'])
+  assert.deepEqual(reads, [])
   assert.equal(row.version, 2)
   assert.deepEqual(
     row.history.map((h) => h.stage),
@@ -75,7 +79,7 @@ try {
   assert.equal(summary.items[0].cooldownMonths, 6)
   assert.equal(summary.items[0].rounds[0].notes, undefined)
   assert.equal(summary.items[0].rounds[0].followUp, 'Send thanks')
-  assert.equal(reads.length, 1)
+  assert.equal(reads.length, 0)
   await page.reload()
   await button('My board').click()
   await button('Details for Engineer at Example Labs').click()

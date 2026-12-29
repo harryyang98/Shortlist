@@ -1,6 +1,7 @@
+import { StageChoices } from './StageOptions.tsx'
 import { useState } from 'react'
 import { boardIssues, type Recovery } from './boardRead.ts'
-import { stages, type Job } from './rules.ts'
+import { type Job } from './rules.ts'
 
 const labels: Record<keyof Job, string> = {
   company: 'Company',
@@ -91,9 +92,7 @@ export function BoardRecovery({
                           <option disabled value={original[index].stage}>
                             {original[index].stage || 'Unknown stage'}
                           </option>
-                          {stages.map((stage) => (
-                            <option key={stage}>{stage}</option>
-                          ))}
+                          <StageChoices />
                         </select>
                       ) : (
                         <textarea rows={field === 'notes' || field === 'jd' ? 4 : 2} {...props} />

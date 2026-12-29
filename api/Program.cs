@@ -59,6 +59,7 @@ if (rows)
     app.MapResumes();
     app.MapGet("/api/v1/discovery", Discovery.List);
 }
+StageSettings.Map(app, rows);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>

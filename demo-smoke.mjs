@@ -1,3 +1,4 @@
+import { checkStages } from './tests/stages-browser.mjs'
 import { checkFavicon } from './tests/favicon.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -128,6 +129,7 @@ try {
   assert.equal(await rows.count(), 13)
   assert.equal(await cedar.last().inputValue(), 'Closed')
   await reset.click()
+  await checkStages(page, true)
   assert.deepEqual(errors, [])
   assert.ok(requests.every((path) => path.startsWith('/Shortlist/') && !path.includes('/api/')))
 } finally {

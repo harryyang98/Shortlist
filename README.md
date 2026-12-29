@@ -32,6 +32,12 @@ Use Node.js 24, the .NET 10 SDK and a running PostgreSQL database. Set `Connecti
 
 Build the client before running or publishing the API. It writes static files to `api/wwwroot`. The old dashboard address redirects to the root. The separate no-build client and compile-time file store have been retired.
 
+### Customize application stages
+
+Choose **Customize** on the Application stages chart to rename stages, change their colors or add up to 18 more. Pick the lifecycle type when creating a stage. For example, Technical screen and Onsite can have separate colors and counts while both contribute to Interview outcomes. Types are fixed on save. The six built-ins remain available. Reset defaults restores their names and colors and keeps added stages.
+
+The demo resets when reloaded. My board stores settings in PostgreSQL, isolated per workspace. Remove an added stage only when no application or recorded history uses it. A portable jobs array retains stage keys, so import custom stages back into their original board. Other boards flag unknown keys for review. History and account exports include the stage definitions.
+
 ### Edit an application
 
 Type in **Company** or **Role** to see up to five matches from the current board. Use the arrow keys and Enter to select, or click a suggestion. Escape dismisses the suggestions first. Tab keeps your own wording. Suggestions run locally and do not verify employers or titles.

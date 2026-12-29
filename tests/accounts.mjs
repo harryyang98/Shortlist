@@ -1,3 +1,4 @@
+import { standardStages } from '../client/stages.ts'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
@@ -36,7 +37,8 @@ if (process.argv[2] === 'restored') {
   console.log('Restored member data, decryption and deletion marker passed.')
   process.exit(0)
 }
-for (const path of ['board', jobs, library, 'v1/discovery']) {
+const settings = 'v1/stages'
+for (const path of [settings, 'board', jobs, library, 'v1/discovery']) {
   assert.equal((await call('', path)).status, 401)
   assert.equal((await call('z'.repeat(64), path)).status, 401)
 }
@@ -45,6 +47,19 @@ for (const key of [a, b]) {
   assert.equal(response.headers.get('X-Shortlist-Disposable'), '1')
   assert.deepEqual((await response.json()).jobs, [])
 }
+const original = await (await call(a, settings)).json()
+const changed = {
+  ...original,
+  stages: standardStages.map((s, i) => (i ? s : { ...s, name: 'Alpha list' })),
+}
+assert.equal(
+  (await call(a, settings, 'PUT', { ...changed, stages: [...changed.stages, changed.stages[0]] }))
+    .status,
+  400,
+)
+assert.equal((await call(a, settings, 'PUT', changed)).status, 200)
+assert.equal((await call(a, settings, 'PUT', changed)).status, 409)
+assert.deepEqual((await (await call(b, settings)).json()).stages, [])
 const feeds = 'v1/discovery'
 const watched = await (
   await call(a, feeds + '/watches', 'POST', {

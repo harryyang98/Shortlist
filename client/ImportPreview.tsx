@@ -1,3 +1,4 @@
+import { useStageName } from './StageOptions.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { type ImportPlan, skippedReport } from './importPlan.ts'
 import { type Job } from './rules.ts'
@@ -16,6 +17,7 @@ const fields = {
 
 // Mount large notes and descriptions only for comparisons the user opens.
 function Comparison({ row }: { row: Extract<ImportPlan['rows'][number], { match: unknown }> }) {
+  const name = useStageName()
   const [open, toggle] = useState(false)
   return (
     <details onToggle={(event) => toggle(event.currentTarget.open)}>
@@ -33,8 +35,8 @@ function Comparison({ row }: { row: Extract<ImportPlan['rows'][number], { match:
             {row.changes.map((k) => (
               <tr key={k}>
                 <th scope="row">{fields[k]}</th>
-                <td>{row.match.job[k] || '—'}</td>
-                <td>{row.job[k] || '—'}</td>
+                <td>{k === 'stage' ? name(row.match.job[k]) : row.match.job[k] || '—'}</td>
+                <td>{k === 'stage' ? name(row.job[k]) : row.job[k] || '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -59,6 +61,7 @@ export function ImportPreview({
   close: () => void
   confirm: (jobs: Job[]) => void
 }) {
+  const name = useStageName()
   const ref = useRef<HTMLDialogElement>(null)
   const [accepted, accept] = useState(false)
   const { counts, rows, jobs, blocked } = plan
@@ -118,7 +121,7 @@ export function ImportPreview({
               )}
               {row.kind === 'new' && (
                 <p>
-                  {row.job.stage} {row.job.url}
+                  {name(row.job.stage)} {row.job.url}
                 </p>
               )}
               {row.kind === 'invalid' && <p className="alert">{row.reason}</p>}

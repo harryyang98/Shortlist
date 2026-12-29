@@ -1,3 +1,4 @@
+import { useStageName } from './StageOptions.tsx'
 import { useState } from 'react'
 import { dailyMatches, type recommend } from './discovery.ts'
 import { dayOf } from './openingGroups.ts'
@@ -15,6 +16,7 @@ export function DiscoveryResults({
   review: (job: Job) => void
   busy: boolean
 }) {
+  const stageName = useStageName()
   const [daily, toggle] = useState(false)
   const [limit, more] = useState(10)
   const picks = dailyMatches(ranked, today)
@@ -49,7 +51,7 @@ export function DiscoveryResults({
                 </p>
               </div>
               <button disabled={tracked || busy} onClick={() => review(job)}>
-                {tracked ? 'On board' : 'Review for Saved'}
+                {tracked ? 'On board' : 'Review for ' + stageName('Saved')}
               </button>
             </header>
             {j.min !== null && (

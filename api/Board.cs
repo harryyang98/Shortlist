@@ -20,6 +20,20 @@ record Limits(string[] Stages, int Company, int Role, int Url, int Jd, int Notes
 
 record Issue(string Field, string Message);
 
+// Custom keys embed a permanent lifecycle kind and a board-local opaque identifier.
+static class StageKey
+{
+    public static string Kind(string id) => id.Split(':', 2)[0];
+
+    public static bool Valid(string? id)
+    {
+        if (id is not { Length: <= 42 }) return false;
+        var kind = Kind(id);
+        return Limits.Current.Stages.Contains(kind) && (id == kind ||
+            Regex.IsMatch(id[kind.Length..], @"\A:[0-9a-f]{32}\z"));
+    }
+}
+
 static class BoardValidation
 {
     static readonly Limits Max = Limits.Current;
@@ -38,7 +52,7 @@ static class BoardValidation
             if (job is null) return new(path, "Missing application.");
             if (!ValidName(job.Company, Max.Company)) return new(path + ".company", "Invalid company name.");
             if (!ValidName(job.Role, Max.Role)) return new(path + ".role", "Invalid job title.");
-            if (!Max.Stages.Contains(job.Stage)) return new(path + ".stage", "Unknown stage.");
+            if (!StageKey.Valid(job.Stage)) return new(path + ".stage", "Unknown stage.");
             if (!Text(job.Jd, Max.Jd)) return new(path + ".jd", "Invalid or oversized job description.");
             if (!Text(job.Notes, Max.Notes)) return new(path + ".notes", "Invalid or oversized notes.");
             if (job.Until != "" && !DateOnly.TryParseExact(job.Until, "yyyy-MM-dd",

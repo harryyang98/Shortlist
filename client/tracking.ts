@@ -1,15 +1,21 @@
+import { kindOf } from './stages.ts'
 import type { ApplicationRow, Job, Plan } from './rules.ts'
 
 export function reopening(row: ApplicationRow, stage: string) {
   return (
     row.job.stage !== stage &&
-    stage !== 'Rejected' &&
-    stage !== 'Closed' &&
-    (row.job.stage === 'Rejected' || !!row.rejected)
+    kindOf(stage) !== 'Rejected' &&
+    kindOf(stage) !== 'Closed' &&
+    (kindOf(row.job.stage) === 'Rejected' || !!row.rejected)
   )
 }
 export function plannedStage(row: ApplicationRow, plan: Plan) {
-  if (!plan.rejected || (row.job.stage === 'Closed' && row.rejected)) return row.job.stage
+  if (
+    !plan.rejected ||
+    kindOf(row.job.stage) === 'Rejected' ||
+    (kindOf(row.job.stage) === 'Closed' && row.rejected)
+  )
+    return row.job.stage
   return 'Rejected'
 }
 export function exampleRow(
@@ -27,7 +33,8 @@ export function exampleRow(
     months = null
   }
   let rejected = reopen ? null : (previous?.rejected ?? null)
-  if (!seed && job.stage === 'Rejected' && previous?.job.stage !== 'Rejected') rejected ??= today
+  if (!seed && kindOf(job.stage) === 'Rejected' && previous?.job.stage !== job.stage)
+    rejected ??= today
   if (plan) {
     job = { ...job, stage: plannedStage(previous!, plan), until: plan.until ?? '' }
     rejected = plan.rejected
@@ -37,7 +44,7 @@ export function exampleRow(
     throw Error('Eligibility cannot precede rejection. Edit the reapply date first.')
   const history = [...(previous?.history ?? [])]
   if (plan?.rejected && previous?.job.stage === job.stage) {
-    const index = history.findLastIndex((h) => h.stage === 'Rejected')
+    const index = history.findLastIndex((h) => kindOf(h.stage) === 'Rejected')
     if (index >= 0) history[index] = { ...history[index], rejectionDate: rejected }
   }
   return {
@@ -62,7 +69,7 @@ export function cohort(rows: Pick<ApplicationRow, 'history'>[], from: string, to
   let submitted = 0,
     unknown = 0
   for (const { history } of rows) {
-    const i = history.findIndex((e) => e.stage === 'Applied' && e.at)
+    const i = history.findIndex((e) => kindOf(e.stage) === 'Applied' && e.at)
     const at = history[i]?.at
     if (!at) {
       unknown++
@@ -75,7 +82,7 @@ export function cohort(rows: Pick<ApplicationRow, 'history'>[], from: string, to
       history
         .slice(i + 1)
         .filter((e) => e.at)
-        .map((e) => e.stage),
+        .map((e) => kindOf(e.stage)),
     )
     for (const stage of Object.keys(metrics) as (keyof typeof metrics)[])
       if (later.has(stage)) metrics[stage]++

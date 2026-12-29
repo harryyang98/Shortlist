@@ -1,3 +1,6 @@
+import { StageContext, StageChoices } from './StageOptions.tsx'
+import { StageEditor } from './StageEditor.tsx'
+import { standardStages, type Catalog } from './stages.ts'
 import { Account } from './Account.tsx'
 import { AccessRequired, privateAccount, sessionEnded, setAccessKey as setAccess } from './api.ts'
 import { Discovery } from './Discovery.tsx'
@@ -11,7 +14,6 @@ import {
   type Job,
   checkSize,
   blank,
-  stages,
   norm,
   hits,
   limits,
@@ -27,7 +29,15 @@ import { useLocalDay } from './useLocalDay.ts'
 import { Editor } from './Editor.tsx'
 import { ApplicationList } from './ApplicationList.tsx'
 import { Overview } from './Overview.tsx'
-import { loadBoard, storeBoard, saveRows, loadDetails, saveTracking, reloadRows } from './api.ts'
+import {
+  stageSettings,
+  loadBoard,
+  storeBoard,
+  saveRows,
+  loadDetails,
+  saveTracking,
+  reloadRows,
+} from './api.ts'
 declare const SHORTLIST_DEMO: boolean
 const publicDemo = SHORTLIST_DEMO
 
@@ -42,6 +52,10 @@ function App({ expired = false }: { expired?: boolean }) {
   const board = snapshot && snapshot.kind !== 'readonly' ? snapshot.board : null
   const [busy, lock] = useState(false)
   const [notice, say] = useState('')
+  const [sampleStages, setSampleStages] = useState(standardStages)
+  const [catalog, setCatalog] = useState<Catalog>({ revision: '', stages: standardStages })
+  const [customizing, customize] = useState(false)
+  const options = demo ? sampleStages : catalog.stages
   const [stage, byStage] = useState('')
   const [skill, bySkill] = useState('')
   const [query, search] = useState('')
@@ -78,7 +92,10 @@ function App({ expired = false }: { expired?: boolean }) {
     if (!isDemo) {
       lock(true)
       try {
-        setSnapshot(await loadBoard())
+        const snapshot = await loadBoard()
+        const settings = await stageSettings()
+        setCatalog(settings)
+        setSnapshot(snapshot)
         promptLogin(false)
       } catch (error) {
         if (demo && (error instanceof AccessRequired || privateAccount())) {
@@ -177,9 +194,12 @@ function App({ expired = false }: { expired?: boolean }) {
     try {
       const { revision, items } = await reloadRows()
       downloadJson(
-        new Blob([JSON.stringify({ format: 'shortlist-archive-v1', revision, items })], {
-          type: 'application/json',
-        }),
+        new Blob(
+          [JSON.stringify({ format: 'shortlist-archive-v1', revision, items, stages: options })],
+          {
+            type: 'application/json',
+          },
+        ),
         'shortlist-history.json',
       )
     } catch (e) {
@@ -202,7 +222,14 @@ function App({ expired = false }: { expired?: boolean }) {
       if (item.size > limits.bytes)
         throw Error('File exceeds the ' + limits.bytes / 1048576 + ' MiB backup limit.')
       const text = new TextDecoder('utf-8', { fatal: true }).decode(await item.arrayBuffer())
-      setPreview({ filename: item.name, plan: planImport(jobs, JSON.parse(text)) })
+      setPreview({
+        filename: item.name,
+        plan: planImport(
+          jobs,
+          JSON.parse(text),
+          options.map((o) => o.id),
+        ),
+      })
     } catch (error) {
       say(
         error instanceof SyntaxError || error instanceof TypeError
@@ -238,17 +265,19 @@ function App({ expired = false }: { expired?: boolean }) {
     )
   if (!publicDemo && !demo && snapshot && snapshot.kind !== 'ready') {
     return (
-      <BoardRecovery
-        snapshot={snapshot}
-        busy={busy}
-        notice={notice}
-        reload={() => open(false)}
-        save={(jobs) => save(jobs, 'Repairs saved')}
-      />
+      <StageContext.Provider value={options}>
+        <BoardRecovery
+          snapshot={snapshot}
+          busy={busy}
+          notice={notice}
+          reload={() => open(false)}
+          save={(jobs) => save(jobs, 'Repairs saved')}
+        />
+      </StageContext.Provider>
     )
   }
   return (
-    <>
+    <StageContext.Provider value={options}>
       <nav>
         <div>
           <strong>
@@ -258,6 +287,7 @@ function App({ expired = false }: { expired?: boolean }) {
             <div className="controls">
               <button
                 onClick={() => {
+                  setSampleStages(standardStages)
                   update(sample.map((j) => exampleRow(j, undefined, true)))
                   reset()
                   say('Sample data restored.')
@@ -342,7 +372,31 @@ function App({ expired = false }: { expired?: boolean }) {
           </form>
         )}
         {!publicDemo && !demo && privateAccount() && <Account busy={busy} />}
-        <Overview skills={skills} jobs={jobs} stage={stage} skill={skill} filter={filter} />
+        {customizing && (
+          <StageEditor
+            used={
+              new Set([
+                ...jobs.map((j) => j.stage),
+                ...(items ?? []).flatMap((row) => row.history.map((h) => h.stage)),
+              ])
+            }
+            close={() => customize(false)}
+            save={async (stages) => {
+              if (demo) setSampleStages(stages)
+              else setCatalog(await stageSettings({ revision: catalog.revision, stages }))
+              if (!stages.some((s) => s.id === stage)) byStage('')
+            }}
+          />
+        )}
+        <Overview
+          busy={busy}
+          customize={() => customize(true)}
+          skills={skills}
+          jobs={jobs}
+          stage={stage}
+          skill={skill}
+          filter={filter}
+        />
         {items && (
           <Discovery
             libraryRevision={libraryRevision}
@@ -390,9 +444,7 @@ function App({ expired = false }: { expired?: boolean }) {
                 onChange={(e) => byStage(e.target.value)}
               >
                 <option value="">All stages</option>
-                {stages.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
+                <StageChoices />
               </select>
             </div>
           </header>
@@ -522,7 +574,7 @@ function App({ expired = false }: { expired?: boolean }) {
           }
         />
       )}
-    </>
+    </StageContext.Provider>
   )
 }
 
