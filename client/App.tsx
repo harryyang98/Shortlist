@@ -26,7 +26,7 @@ import { ImportPreview } from './ImportPreview.tsx'
 import { planImport, type ImportPlan } from './importPlan.ts'
 import { downloadJson } from './download.ts'
 import { BoardRecovery } from './Recovery.tsx'
-import { sample } from './sample.ts'
+import { sampleBoard } from './sample.ts'
 import { useLocalDay } from './useLocalDay.ts'
 import { Editor } from './Editor.tsx'
 import { ApplicationList } from './ApplicationList.tsx'
@@ -46,7 +46,7 @@ const publicDemo = SHORTLIST_DEMO
 function App({ expired = false }: { expired?: boolean }) {
   const [login, promptLogin] = useState(expired)
   const [demo, mode] = useState(true)
-  const [examples, update] = useState(() => sample.map((j) => exampleRow(j, undefined, true)))
+  const [examples, update] = useState(() => sampleBoard())
   const [libraryRevision, invalidateLibrary] = useState(0)
   const [detail, showDetail] = useState<ApplicationRow | null>(null)
   const [company, byCompany] = useState('')
@@ -300,7 +300,7 @@ function App({ expired = false }: { expired?: boolean }) {
                 onClick={() => {
                   resetInsights((n) => n + 1)
                   setSampleStages(standardStages)
-                  update(sample.map((j) => exampleRow(j, undefined, true)))
+                  update(sampleBoard())
                   reset()
                   say('Sample data restored.')
                 }}
@@ -415,6 +415,7 @@ function App({ expired = false }: { expired?: boolean }) {
         {!items && <SkillInsights open={page === 'skills'} today={today} jobs={jobs} />}
         {items && (
           <Discovery
+            details={openDetails}
             page={page}
             libraryRevision={libraryRevision}
             key={demo ? demoRevision : 'personal'}

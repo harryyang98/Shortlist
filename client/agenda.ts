@@ -1,0 +1,57 @@
+import { cooldowns, eligible, type ApplicationRow } from './rules.ts'
+import { kindOf } from './stages.ts'
+import type { recommend } from './discovery.ts'
+export type Match = ReturnType<typeof recommend>
+export const shiftDay = (day: string, n: number) =>
+  new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)
+export type EventItem = {
+  day: string
+  title: string
+  kind: 'Interview' | 'Follow-up' | 'Reapply' | 'Deadline'
+  index: number
+  round?: number
+  match?: Match
+}
+export function agenda(items: ApplicationRow[], ranked: Match[]) {
+  const events: EventItem[] = []
+  const holds = cooldowns(
+    items.map((x) => x.job),
+    '',
+    items,
+  )
+  items.forEach(({ job, rounds }, index) => {
+    const closed = ['Closed', 'Rejected'].includes(kindOf(job.stage))
+    if (closed && job.until && eligible(holds, job) === job.until)
+      events.push({ day: job.until, title: 'Eligible to reapply', kind: 'Reapply', index })
+    if (closed) return
+    rounds.forEach((r, round) => {
+      if (r.status === 'Cancelled') return
+      if (r.status === 'Scheduled')
+        events.push({ day: r.date, title: r.kind, kind: 'Interview', index, round })
+      if (r.due)
+        events.push({
+          day: r.due,
+          title: r.followUp || 'Follow up',
+          kind: 'Follow-up',
+          index,
+          round,
+        })
+    })
+  })
+  for (const match of ranked) {
+    const day = match.listing.opening.expires?.slice(0, 10)
+    if (day && !match.tracked && !match.until)
+      events.push({ day, title: 'Listing expires', kind: 'Deadline', match, index: -1 })
+  }
+  return events.sort((a, b) => a.day.localeCompare(b.day))
+}
+export function upcoming(events: EventItem[], today: string) {
+  const end = shiftDay(today, 6)
+  return events.filter(
+    (e) =>
+      e.day <= end &&
+      (e.day >= today ||
+        e.kind === 'Follow-up' ||
+        (e.kind === 'Reapply' && e.day >= shiftDay(today, -6))),
+  )
+}

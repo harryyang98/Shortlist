@@ -13,7 +13,7 @@ export async function checkCooldowns(browser, origin) {
       const time = Date.parse(start)
       await page.clock.install({ time: time - 60000 })
       await page.clock.pauseAt(time)
-      await page.goto(origin)
+      await page.goto(origin + '/#applications')
       const button = (name) => page.getByRole('button', { name, exact: true })
       await button('Edit Backend Engineer at Cedar Labs').click()
       await page.getByLabel('Reapply from').fill(eligible)

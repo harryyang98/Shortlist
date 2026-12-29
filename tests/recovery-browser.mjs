@@ -41,7 +41,7 @@ export async function checkRecovery(browser, origin) {
     return readFile(await file.path(), 'utf8')
   }
   try {
-    await page.goto(origin)
+    await page.goto(origin + '/#applications')
     await button('My board').click()
     await page.getByRole('heading', { name: 'Board recovery' }).waitFor()
     assert.equal(await page.locator('a').count(), 0)

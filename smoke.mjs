@@ -17,7 +17,7 @@ try {
   page.setDefaultTimeout(8000)
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(origin)
+  await page.goto(origin + '/#applications')
   await checkFavicon(page)
   const rows = page.locator('.row')
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()

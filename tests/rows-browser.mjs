@@ -16,7 +16,7 @@ try {
     if (r.method() === 'GET' && /\/api\/(board|v1\/applications)$/.test(r.url()))
       reads.push(r.url())
   })
-  await page.goto(origin)
+  await page.goto(origin + '/#applications')
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   await page.waitForFunction(
     async () => (await (await fetch('/api/v1/discovery')).json()).jobs.length > 0,
