@@ -5,11 +5,29 @@ record CareerUpdate(Guid Revision, Dictionary<string,string> Values);
 
 static class Career
 {
+    record Contact(string Name, string Channel, string Referral);
+    record Company(string CompanyName, string Notes, Contact[] Contacts);
+    static bool Text(string? s, int max) => s != null && s.Length <= max && !s.Contains('\0');
+    static bool Required(string? s, int max) => Text(s, max) && !string.IsNullOrWhiteSpace(s);
+    static bool Records<T>(Dictionary<string,string> fields, Func<T,bool> check)
+    {
+        if (fields.Count > 50) return false;
+        try
+        {
+            return fields.All(p => Guid.TryParseExact(p.Key, "D", out _) && p.Value.Length <= 12000 &&
+                JsonSerializer.Deserialize<T>(p.Value, JsonSerializerOptions.Web) is T value && check(value));
+        }
+        catch (JsonException) { return false; }
+    }
+
     static bool Valid(string section, Dictionary<string,string> fields)
     {
         if (fields == null || fields.Any(p => p.Value == null || p.Value.Contains('\0'))) return false;
         return section switch
         {
+            "companies" => Records<Company>(fields, c => Required(c.CompanyName, 120) && Text(c.Notes, 1000) &&
+                c.Contacts is { Length: <= 10 } && c.Contacts.All(x => x != null && Required(x.Name, 100) &&
+                Text(x.Channel, 200) && x.Referral is "None" or "Requested" or "Referred" or "Declined")),
             "feedback" => fields.Count <= 500 && fields.All(p => p.Key.Length is > 0 and <= 4096 && p.Value is "hidden" or "favorite"),
             "learning" => fields.Count <= 80 && fields.All(p => p.Key.Length is > 0 and <= 80 && p.Value is "Planned" or "Practicing" or "Completed"),
             "profile" => fields.All(p => p.Key switch {
