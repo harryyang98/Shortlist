@@ -97,6 +97,8 @@ try {
 
   await navigate(page, 'Outcomes')
   await page.getByText(/9 submissions in range/).waitFor()
+  await page.getByLabel('Compare by').selectOption('Posting site')
+  await page.getByText('Unknown site', { exact: true }).waitFor()
   await page.getByText('Backend · v1', { exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Submission outcomes' }).waitFor()
   assert.equal(await rows.count(), 0)

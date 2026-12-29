@@ -150,3 +150,5 @@ In Discover, favorite a role for a five-point boost or choose Not interested to 
 Outcomes compares currently linked resume versions for the chosen submission window. Missing links form their own group. Only version labels are requested.
 
 In Skills, track planned, practicing and completed skills. Trends compare adjacent equal periods using the available feed only. A missing period produces no trend.
+
+Outcomes includes interview-to-offer conversion, unresolved applications and comparisons by submission month, company, title or posting host. All use the same date window. Missing history can understate conversion.
