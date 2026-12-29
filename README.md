@@ -62,6 +62,8 @@ If the response is malformed or contains unsupported fields, only download and r
 
 ## Architecture and limits
 
+The [proposed application identity and migration plan](docs/adr-001-application-identity.md) includes a synthetic PostgreSQL rehearsal. It leaves the active JSONB store unchanged.
+
 - React and strict TypeScript handle filtering, the editor, sample data and backup parsing. The static Pages build omits personal board controls. Only the private build uses the local API.
 - `contract.json` supplies both runtimes with stages and limits. The server validates every write. Names need a Unicode letter and reject markup delimiters, links and controls. Posting URLs require HTTP(S) without credentials. Duplicate checks ignore fragments and UTM tags. When either URL is missing, normalized company and role determine a match.
 - `GET /api/board` returns jobs and a revision. `PUT /api/board` accepts the same shape. A conditional PostgreSQL update atomically replaces the board. Invalid requests return 400, oversized bodies 413 and stale revisions 409. On conflict, copy any draft, cancel the editor and select **My board** to reload. `GET /health` checks database availability.
@@ -84,10 +86,11 @@ After `npm ci`, run `npm test` for client tests. This command runs only the clie
 
 ### Disposable integration and browser tests
 
-Use Google Chrome and a separate test stack. These suites write and delete records. Set `POSTGRES_PASSWORD` as above and set `TEST_ORIGIN` to `http://127.0.0.1:5188` in your shell. Run the following from the repository root.
+Use Google Chrome and a separate test stack. These suites write and delete records. Set `POSTGRES_PASSWORD` as above and set `TEST_ORIGIN` to `http://127.0.0.1:5188` in your shell. Run the following from the repository root in a POSIX shell.
 
     docker compose -p shortlist-tests -f compose.test.yaml up -d --build --force-recreate
     curl --retry 15 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:5188/health
+    docker compose -p shortlist-tests -f compose.test.yaml exec -T db psql -X -v ON_ERROR_STOP=1 -U shortlist -d shortlist_test < tests/relational-rehearsal.sql
     npm run test:integration
     npm run browser
     docker compose -p shortlist-tests -f compose.test.yaml down

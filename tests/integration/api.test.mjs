@@ -38,7 +38,17 @@ test('board contract on a disposable server', async () => {
   assert.deepEqual(race.map((r) => r.status).sort(), [200, 409])
   const current = await read()
   assert.deepEqual(current.jobs, valid)
-  assert.equal((await put({ ...current, jobs: [] })).status, 200)
+  // Baseline for the proposed per-application API. The legacy board has one shared revision.
+  const edits = [0, 1].map((index) => {
+    const copy = structuredClone(current)
+    copy.jobs[index].notes = 'Independent edit ' + index
+    return copy
+  })
+  const results = await Promise.all(edits.map((putBoard) => put(putBoard)))
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409])
+  const latest = await read()
+  assert.deepEqual(latest.jobs, edits[results.findIndex((r) => r.ok)].jobs)
+  assert.equal((await put({ ...latest, jobs: [] })).status, 200)
   assert.deepEqual((await read()).jobs, [])
 })
 

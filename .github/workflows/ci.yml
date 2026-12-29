@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - run: docker compose up -d --build
       - run: curl --retry 15 --retry-all-errors --retry-delay 2 -fsS "$TEST_ORIGIN/health"
+      - name: Rehearse relational conversion on synthetic snapshots
+        run: docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U shortlist -d shortlist_test < tests/relational-rehearsal.sql
       - run: npm run test:integration
       - run: npm run browser
       - if: failure()
