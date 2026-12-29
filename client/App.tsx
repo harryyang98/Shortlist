@@ -10,7 +10,7 @@ import { sample } from './sample.ts'
 import { useLocalDay } from './useLocalDay.ts'
 import { Editor } from './Editor.tsx'
 import { Overview, colors } from './Overview.tsx'
-import { loadBoard, storeBoard } from './api.ts'
+import { loadBoard, storeBoard, saveRows } from './api.ts'
 declare const SHORTLIST_DEMO: boolean
 const publicDemo = SHORTLIST_DEMO
 
@@ -75,7 +75,12 @@ function App() {
         update(next)
       } else {
         if (!board) throw Error('Reload the board.')
-        setSnapshot({ kind: 'ready', board: await storeBoard(board.revision, next) })
+        setSnapshot({
+          kind: 'ready',
+          board: board.items
+            ? await saveRows(board, next, editing)
+            : await storeBoard(board.revision, next),
+        })
       }
       if (editing !== null) {
         if (next.length < jobs.length) trigger.current = addButton.current
@@ -302,6 +307,27 @@ function App() {
           })}
           {!publicDemo && (
             <footer>
+              {!demo && board?.items && (
+                <button
+                  onClick={() =>
+                    downloadJson(
+                      new Blob(
+                        [
+                          JSON.stringify({
+                            format: 'shortlist-archive-v1',
+                            revision: board.revision,
+                            items: board.items,
+                          }),
+                        ],
+                        { type: 'application/json' },
+                      ),
+                      'shortlist-history.json',
+                    )
+                  }
+                >
+                  Export with history
+                </button>
+              )}
               <button onClick={backup}>Export JSON</button>
               <button ref={importButton} disabled={busy} onClick={() => file.current?.click()}>
                 Import JSON

@@ -12,7 +12,15 @@ export const blank = {
   notes: '',
 }
 export type Job = typeof blank
-export type Board = { revision: string; jobs: Job[] }
+export type ApplicationRow = {
+  id: string
+  version: number
+  job: Job
+  createdAt: string
+  updatedAt: string
+  history: Array<{ stage: string; at: string | null }>
+}
+export type Board = { revision: string; jobs: Job[]; items?: ApplicationRow[] }
 
 const skills: Record<string, string> = {
   'C#': 'c#|c sharp',
