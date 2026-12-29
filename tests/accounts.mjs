@@ -1,3 +1,4 @@
+import { navigate } from './navigate.mjs'
 import { standardStages } from '../client/stages.ts'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -172,7 +173,7 @@ try {
   assert.equal(await page.getByLabel('Private access key').count(), 0)
   await page.getByRole('button', { name: 'Edit Developer at Isolated' }).waitFor()
   await click('My board')
-  await page.locator('.discovery > summary').click()
+  await navigate(page, 'Discover')
   await page.getByText('Company watchlist · 1').waitFor()
   await page.route('**/api/v1/discovery', (route) => route.fulfill({ status: 401 }), { times: 1 })
   await click('Refresh results')
@@ -181,7 +182,7 @@ try {
   await page.getByLabel('Private access key').fill(b)
   await click('Unlock board')
   await page.getByText('Private account', { exact: true }).waitFor()
-  await page.locator('.discovery > summary').click()
+  await navigate(page, 'Discover')
   await page.getByText('Company watchlist · 0').waitFor()
   await page.getByText('Ranking preferences & reminders', { exact: true }).click()
   assert.notEqual(await page.getByLabel('Titles, comma separated').inputValue(), 'Developer')

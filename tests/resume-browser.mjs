@@ -1,3 +1,4 @@
+import { navigate } from './navigate.mjs'
 import assert from 'node:assert/strict'
 
 // Minimal OOXML document with one synthetic paragraph.
@@ -58,12 +59,12 @@ export async function checkResumes(page, origin) {
   assert.equal(items[0].resumeId, versions[0].id)
   assert.equal((await fetch(base + '/' + versions[0].id, { method: 'DELETE' })).status, 409)
 
-  await page.locator('.discovery > summary').click()
+  await navigate(page, 'Discover')
   await page.getByText('Ranking preferences & reminders', { exact: true }).click()
   const ranking = page.getByLabel('Rank using saved skills')
   await ranking.selectOption(versions[1].id)
   const insights = page.locator('.skill-insights')
-  await insights.locator('summary').first().click()
+  await navigate(page, 'Skills')
   await insights.getByLabel('Job sample').selectOption('seen')
   const comparison = insights.getByLabel('Compare with resume')
   await comparison.selectOption(versions[1].id)
@@ -71,6 +72,7 @@ export async function checkResumes(page, origin) {
     .getByText(/On resume/)
     .first()
     .waitFor()
+  await navigate(page, 'Applications')
   await click('Details for Engineer at Example Labs')
   await page.locator('.resume summary').click()
   await page.getByLabel('Resume version').selectOption(versions[1].id)
@@ -78,11 +80,11 @@ export async function checkResumes(page, origin) {
   await click('Confirm delete')
   await ranking.locator('option[value="' + versions[1].id + '"]').waitFor({ state: 'detached' })
   assert.equal(await ranking.inputValue(), '')
-  assert.equal(await comparison.inputValue(), '')
-  assert.equal(await insights.getByText(/On resume/).count(), 0)
   assert.equal(await ranking.locator('option').count(), 2)
   await page.locator('dialog.detail').getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: /Discard/ }).click()
-  await insights.locator('summary').first().click()
-  await page.locator('.discovery > summary').click()
+  await navigate(page, 'Skills')
+  assert.equal(await comparison.inputValue(), '')
+  assert.equal(await insights.getByText(/On resume/).count(), 0)
+  await navigate(page, 'Applications')
 }

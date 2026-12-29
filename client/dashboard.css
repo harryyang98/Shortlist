@@ -235,3 +235,18 @@ article,dialog{padding:16px}
 .practice p:nth-child(3){color:#192a40}
 .practice p:last-child{font-size:12px}
 @media(max-width:720px){.skill-grid{grid-template-columns:1fr;gap:20px}.skill-grid .learning{order:-1}.skill-controls{gap:0}.skill-controls button{margin-top:10px}}
+
+.pages>div{justify-content:flex-start;gap:24px;padding:0}
+.pages a{color:#526377;text-decoration:none;font-size:14px;font-weight:600;padding:12px 4px;border-bottom:3px solid transparent}
+.pages a:hover,.pages a[aria-current]{color:#175f54;background:#f4faf8}
+.pages a[aria-current]{border-color:#197469}
+main>header{margin-bottom:22px}
+main>header h1:focus{outline:none}
+main>[role=status]:not(:empty){padding:0 0 16px}
+@media(max-width:600px){
+.pages>div{gap:0;justify-content:space-between}
+.pages a{font-size:13px;padding:12px 2px}
+nav .controls{width:auto}
+nav .controls a{font-size:13px}
+nav .controls button{font-size:13px;padding:7px}
+}

@@ -3,14 +3,14 @@ import { useState } from 'react'
 import { cohort } from './tracking.ts'
 import type { ApplicationRow } from './rules.ts'
 
-export function Insights({ items }: { items: ApplicationRow[] }) {
+export function Insights({ active, items }: { active: boolean; items: ApplicationRow[] }) {
   const name = useStageName()
   const [from, start] = useState(''),
     [to, end] = useState('')
   const { submitted, unknown, metrics } = cohort(items, from, to)
   return (
-    <details className="insights">
-      <summary>Submission outcomes</summary>
+    <article hidden={!active} className="insights outcomes">
+      <h2>Submission history</h2>
       <p>
         First recorded {name('Applied')} date · UTC · inclusive dates. Each application counts once
         per later stage through today. Custom stages count under their type.
@@ -44,6 +44,6 @@ export function Insights({ items }: { items: ApplicationRow[] }) {
           ))}
         </>
       )}
-    </details>
+    </article>
   )
 }

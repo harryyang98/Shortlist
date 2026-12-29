@@ -1,3 +1,4 @@
+import { usePages } from './Pages.tsx'
 import { SkillInsights } from './SkillInsights.tsx'
 import { StageContext, StageChoices } from './StageOptions.tsx'
 import { StageEditor } from './StageEditor.tsx'
@@ -75,6 +76,7 @@ function App({ expired = false }: { expired?: boolean }) {
   const importButton = useRef<HTMLButtonElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const items = demo ? examples : board?.items
+  const { page, title, navigation } = usePages(!!items)
   const sampleJobs = useMemo(() => examples.map((x) => x.job), [examples])
   const jobs = demo ? sampleJobs : snapshot?.kind === 'ready' ? snapshot.board.jobs : []
   const filter = (s = '', k = '') => {
@@ -168,7 +170,14 @@ function App({ expired = false }: { expired?: boolean }) {
         edit(null)
       }
       setPreview(null)
-      say(message || (demo ? '' : 'Saved'))
+      say(
+        message ||
+          (editing === -1 && page !== 'applications'
+            ? 'Saved to Applications.'
+            : demo
+              ? ''
+              : 'Saved'),
+      )
     } catch (e) {
       const error = e instanceof Error ? e : Error('Unexpected save failure.')
       if (editing !== null) return error
@@ -280,7 +289,7 @@ function App({ expired = false }: { expired?: boolean }) {
   }
   return (
     <StageContext.Provider value={options}>
-      <nav>
+      <nav aria-label="Board controls">
         <div>
           <strong>
             <span>✓</span> Shortlist
@@ -322,10 +331,11 @@ function App({ expired = false }: { expired?: boolean }) {
           )}
         </div>
       </nav>
+      {navigation}
       <main aria-busy={busy}>
         <header>
           <div>
-            <h1>Application dashboard</h1>
+            <h1 tabIndex={-1}>{title}</h1>
             <p>
               {publicDemo
                 ? 'Interactive demo · Use fictional data only. Changes disappear on refresh.'
@@ -391,18 +401,21 @@ function App({ expired = false }: { expired?: boolean }) {
             }}
           />
         )}
-        <Overview
-          busy={busy}
-          customize={() => customize(true)}
-          skills={skills}
-          jobs={jobs}
-          stage={stage}
-          skill={skill}
-          filter={filter}
-        />
-        {!items && <SkillInsights today={today} jobs={jobs} />}
+        {page === 'applications' && (
+          <Overview
+            busy={busy}
+            customize={() => customize(true)}
+            skills={skills}
+            jobs={jobs}
+            stage={stage}
+            skill={skill}
+            filter={filter}
+          />
+        )}
+        {!items && <SkillInsights open={page === 'skills'} today={today} jobs={jobs} />}
         {items && (
           <Discovery
+            page={page}
             libraryRevision={libraryRevision}
             key={demo ? demoRevision : 'personal'}
             demo={demo}
@@ -416,93 +429,101 @@ function App({ expired = false }: { expired?: boolean }) {
             }}
           />
         )}
-        {items && <Insights items={items} />}
-        <article className="list">
-          <header>
-            <h2>
-              Applications <small>{visible.length}</small>
-            </h2>
-            <div className="controls filters">
-              <select
-                aria-label="Filter company"
-                value={company}
-                onChange={(e) => byCompany(e.target.value)}
-              >
-                <option value="">All companies</option>
-                {companies.map(([key, group]) => (
-                  <option value={key} key={key}>
-                    {group.name} ({group.count})
-                  </option>
-                ))}
-              </select>
-              <input
-                type="search"
-                placeholder="Search company, role or notes"
-                aria-label="Search"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-              <select
-                value={stage}
-                aria-label="Filter stage"
-                onChange={(e) => byStage(e.target.value)}
-              >
-                <option value="">All stages</option>
-                <StageChoices />
-              </select>
-            </div>
-          </header>
-          {(company || skill || stage || query) && (
-            <button className="clear" onClick={reset}>
-              Clear filters {skill} ×
-            </button>
-          )}
-          {!visible.length && (
-            <p>
-              {jobs.length
-                ? 'No results for these filters.'
-                : publicDemo
-                  ? 'Add a job or reset the demo.'
-                  : 'Add your first job or import a Shortlist JSON backup.'}
-            </p>
-          )}
-          <ApplicationList
-            visible={visible}
-            jobs={jobs}
+        {items && (
+          <Insights
+            key={demo ? 'outcomes-' + demoRevision : 'outcomes-personal'}
+            active={page === 'outcomes'}
             items={items}
-            skills={skills}
-            dates={dates}
-            today={today}
-            busy={busy}
-            save={save}
-            openDetails={openDetails}
-            edit={(i, button) => {
-              trigger.current = button
-              say('')
-              edit(i)
-            }}
           />
-          {!publicDemo && (
-            <footer>
-              {!demo && board?.items && (
-                <button disabled={busy} onClick={exportHistory}>
-                  Export with history
-                </button>
-              )}
-              <button onClick={backup}>Export JSON</button>
-              <button ref={importButton} disabled={busy} onClick={() => file.current?.click()}>
-                Import JSON
+        )}
+        {page === 'applications' && (
+          <article className="list">
+            <header>
+              <h2>
+                Applications <small>{visible.length}</small>
+              </h2>
+              <div className="controls filters">
+                <select
+                  aria-label="Filter company"
+                  value={company}
+                  onChange={(e) => byCompany(e.target.value)}
+                >
+                  <option value="">All companies</option>
+                  {companies.map(([key, group]) => (
+                    <option value={key} key={key}>
+                      {group.name} ({group.count})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="search"
+                  placeholder="Search company, role or notes"
+                  aria-label="Search"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                <select
+                  value={stage}
+                  aria-label="Filter stage"
+                  onChange={(e) => byStage(e.target.value)}
+                >
+                  <option value="">All stages</option>
+                  <StageChoices />
+                </select>
+              </div>
+            </header>
+            {(company || skill || stage || query) && (
+              <button className="clear" onClick={reset}>
+                Clear filters {skill} ×
               </button>
-              <input
-                hidden
-                ref={file}
-                type="file"
-                accept=".json"
-                onChange={(e) => restore(e.target)}
-              />
-            </footer>
-          )}
-        </article>
+            )}
+            {!visible.length && (
+              <p>
+                {jobs.length
+                  ? 'No results for these filters.'
+                  : publicDemo
+                    ? 'Add a job or reset the demo.'
+                    : 'Add your first job or import a Shortlist JSON backup.'}
+              </p>
+            )}
+            <ApplicationList
+              visible={visible}
+              jobs={jobs}
+              items={items}
+              skills={skills}
+              dates={dates}
+              today={today}
+              busy={busy}
+              save={save}
+              openDetails={openDetails}
+              edit={(i, button) => {
+                trigger.current = button
+                say('')
+                edit(i)
+              }}
+            />
+            {!publicDemo && (
+              <footer>
+                {!demo && board?.items && (
+                  <button disabled={busy} onClick={exportHistory}>
+                    Export with history
+                  </button>
+                )}
+                <button onClick={backup}>Export JSON</button>
+                <button ref={importButton} disabled={busy} onClick={() => file.current?.click()}>
+                  Import JSON
+                </button>
+                <input
+                  hidden
+                  ref={file}
+                  type="file"
+                  accept=".json"
+                  onChange={(e) => restore(e.target)}
+                />
+              </footer>
+            )}
+          </article>
+        )}
       </main>
       {!publicDemo && preview && (
         <ImportPreview

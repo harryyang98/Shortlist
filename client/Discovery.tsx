@@ -1,3 +1,4 @@
+import type { Page } from './Pages.tsx'
 import { SkillInsights } from './SkillInsights.tsx'
 import { useStageName } from './StageOptions.tsx'
 import { Watchlist, changeDiscovery } from './Watchlist.tsx'
@@ -49,6 +50,7 @@ async function get<T>(url: string): Promise<T> {
   return JSON.parse(new TextDecoder().decode(bytes))
 }
 export function Discovery({
+  page,
   libraryRevision,
   demo,
   items,
@@ -57,6 +59,7 @@ export function Discovery({
   review,
   busy,
 }: {
+  page: Page
   libraryRevision: number
   demo: boolean
   items: ApplicationRow[]
@@ -187,6 +190,7 @@ export function Discovery({
   return (
     <>
       <SkillInsights
+        open={page === 'skills'}
         today={today}
         jobs={jobs}
         openings={openings}
@@ -195,11 +199,11 @@ export function Discovery({
         loadVersions={demo ? undefined : loadResumes}
         libraryMessage={libraryMessage}
       />
-      <details className="insights discovery">
-        <summary>
+      <article hidden={page !== 'discover'} className="insights discovery">
+        <h2>
           Discover jobs · {ranked.length}
           {notices.length > 0 && ' · ' + notices.length + ' reminders'}
-        </summary>
+        </h2>
         <p>
           {demo ? 'Fictional examples. ' : ''}Review a role before adding it to {stageName('Saved')}
           . No automatic applications.
@@ -347,7 +351,7 @@ export function Discovery({
           </details>
         )}
         <DiscoveryResults ranked={ranked} today={today} demo={demo} review={review} busy={busy} />
-      </details>
+      </article>
     </>
   )
 }
