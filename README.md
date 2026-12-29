@@ -60,6 +60,10 @@ Review the original applications, correct the highlighted fields and select **Sa
 
 If the response is malformed or contains unsupported fields, only download and reload are available. Check that the client and server versions match. Do not replace the board with an empty array. If the server cannot return data at all, check the connection and the database backup.
 
+## Optional relational storage
+
+See the [cutover and rollback guide](docs/relational.md) before enabling per-application edits and history. The default personal board stays on JSONB until explicitly converted.
+
 ## Architecture and limits
 
 The [proposed application identity and migration plan](docs/adr-001-application-identity.md) includes a synthetic PostgreSQL rehearsal. The [restart rehearsal](tests/migration/README.md) checks durable IDs and transactional rollback in a disposable database. Both leave the active JSONB store unchanged.

@@ -1,5 +1,13 @@
 import { readSnapshot, type BoardRead } from './boardRead.ts'
-import { type Job, blank, checkSize, validate } from './rules.ts'
+import {
+  type Job,
+  type Board,
+  type ApplicationRow,
+  stages,
+  blank,
+  checkSize,
+  validate,
+} from './rules.ts'
 
 export class BoardFieldError extends Error {
   readonly index: number
@@ -13,11 +21,11 @@ export class BoardFieldError extends Error {
   }
 }
 
-async function request(options: RequestInit): Promise<BoardRead> {
+export async function exchange(path: string, options: RequestInit = {}) {
   let response: Response
   let bytes: ArrayBuffer
   try {
-    response = await fetch('/api/board', {
+    response = await fetch(path, {
       ...options,
       cache: 'no-store',
       signal: AbortSignal.timeout(20000),
@@ -26,6 +34,8 @@ async function request(options: RequestInit): Promise<BoardRead> {
   } catch {
     throw Error('Server unreachable. Reload My board to check the latest version before retrying.')
   }
+  if (response.status === 412)
+    throw Error('This application changed. Copy your edits and reload My board.')
   if (response.status === 409)
     throw Error('Another tab saved first. Copy your edits, then reload My board.')
   if (response.status === 413) throw Error('Board too large. Shorten descriptions or notes.')
@@ -40,7 +50,81 @@ async function request(options: RequestInit): Promise<BoardRead> {
     }
     throw Error('Board request failed (' + response.status + '). Try again.')
   }
+  return { response, bytes }
+}
+
+async function request(options: RequestInit): Promise<BoardRead> {
+  const { response, bytes } = await exchange('/api/board', options)
+  if (response.headers.get('X-Shortlist-Storage') === 'relational')
+    return { kind: 'ready', board: await reloadRows() }
   return readSnapshot(bytes)
+}
+
+const collection = '/api/v1/applications'
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
+export async function reloadRows(): Promise<Board> {
+  const { bytes } = await exchange(collection)
+  const data = JSON.parse(new TextDecoder('utf8', { fatal: true }).decode(bytes))
+  const items: ApplicationRow[] = data?.items
+  if (
+    !uuid.test(data?.revision) ||
+    !Array.isArray(items) ||
+    items.length > 2000 ||
+    new Set(items.map((x) => x?.id)).size !== items.length
+  )
+    throw Error('Unexpected application list.')
+  for (const item of items) {
+    if (
+      !uuid.test(item?.id) ||
+      !Number.isSafeInteger(item.version) ||
+      item.version < 1 ||
+      !Array.isArray(item.history) ||
+      !item.history.length ||
+      item.history.some(
+        (h) => !stages.includes(h.stage) || (h.at !== null && !Number.isFinite(Date.parse(h.at))),
+      )
+    )
+      throw Error('Unexpected application metadata.')
+    validate(item.job)
+  }
+  return { revision: data.revision, items, jobs: items.map((x) => x.job) }
+}
+
+export async function saveRows(board: Board, next: Job[], index: number | null) {
+  const items = board.items!
+  const importing = index === null && next.length > items.length
+  const adding = index === -1
+  const deleting = next.length < items.length
+  const i = index ?? next.findIndex((j, i) => j !== board.jobs[i])
+  const row = items[i]
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (!importing && !adding) {
+    if (!row) throw Error('Missing application version.')
+    headers['If-Match'] = '"' + row.version + '"'
+  }
+  const path = collection + (importing ? '/import' : adding ? '' : '/' + row.id)
+  const body = importing
+    ? { revision: board.revision, jobs: next.slice(items.length) }
+    : adding
+      ? next[0]
+      : next[i]
+  try {
+    await exchange(path, {
+      method: importing || adding ? 'POST' : deleting ? 'DELETE' : 'PUT',
+      headers,
+      body: deleting ? undefined : JSON.stringify(body),
+    })
+  } catch (error) {
+    if (error instanceof BoardFieldError && error.index === 0 && !importing && !deleting)
+      throw new BoardFieldError(Math.max(i, 0), error.field, error.detail)
+    if (error instanceof BoardFieldError) throw Error(error.message)
+    throw error
+  }
+  try {
+    return await reloadRows()
+  } catch {
+    throw Error('Saved, but refresh failed. Reload My board before making more changes.')
+  }
 }
 export const loadBoard = () => request({})
 export async function storeBoard(revision: string, jobs: Job[]) {

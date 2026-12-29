@@ -13,7 +13,15 @@ async function send(url, method, body, tag) {
     body: JSON.stringify(body),
   })
 }
-if (process.argv[2] === 'seed') {
+if (process.argv[2] === 'projected') {
+  const result = await fetch(url)
+  assert.equal(result.headers.get('X-Shortlist-Storage'), null)
+  const { jobs } = await result.json()
+  assert.equal(jobs.length, 1)
+  assert.equal(jobs[0].role, 'Updated engineer')
+  assert.equal(jobs[0].stage, 'Interview')
+  assert.equal(jobs[0].notes, 'Migration test 🧪')
+} else if (process.argv[2] === 'seed') {
   await disposableOrigin()
   const { revision } = await (await fetch(url)).json()
   assert.equal((await send(url, 'PUT', { revision, jobs: seed })).status, 200)

@@ -3,6 +3,7 @@ services:
     build: .
     ports: ["127.0.0.1:5187:8080"]
     environment:
+      SHORTLIST_STORAGE: "${SHORTLIST_STORAGE:-legacy}"
       DATABASE_URL: "Host=db;Database=shortlist;Username=shortlist;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
     depends_on:
       db:
