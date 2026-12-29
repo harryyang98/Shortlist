@@ -364,3 +364,58 @@ html{scroll-padding-bottom:75px}
 }
 
 fieldset input[type=checkbox]{width:auto;margin-right:8px}.records article,.records section,.learning{overflow-wrap:anywhere}
+
+/* Keep actions adjacent to the fields they affect. */
+.skill-heading,.list>header,.prep-tools {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.skill-heading {justify-content:space-between}
+.skill-insights>details,.evidence,.prep details {border-block-start:1px solid #e0e8ec;padding-block:14px;margin-block:8px}
+.skill-insights>details.learning{border:1px solid #d6e6df;border-radius:12px;padding:14px 16px;margin:16px 0}
+.learning>progress {width:100%;height:10px;accent-color:#187968;margin-block:12px 4px}
+.plan-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,210px) auto;gap:16px;align-items:end}
+.learning .plan-row label,.plan-row p {margin:0}
+.learning .plan-row p {font-size:14px;line-height:1.5;margin-top:6px}
+.plan-row select {display:block;width:100%;margin-top:6px}
+.plan-row button {justify-self:start;min-height:40px}
+.practice button {margin-top:10px}
+.skill-grid .practice {border:1px solid #daeae3}
+.skill-grid .practice p:nth-of-type(3){font-size:13px}
+.skill-controls,.file-import {background:#f6f9fb;padding:16px;border-radius:12px;margin:16px 0}
+.skill-readout {overflow-wrap:anywhere}
+.file-import {display:grid;gap:10px}
+.file-import small {background:transparent;padding:0;font-weight:400}
+.file-import input {background:white;max-width:100%;min-width:0}
+.agenda-day h3 {margin:18px 0 0;font-size:15px;color:#185d52;padding:8px 12px;background:#edf6f3;border-radius:8px}
+.prep {background:white;border:1px solid #d7e3e8;padding:16px}
+.prep h4 {margin:10px 0;font-size:15px}
+.prep .prompt {display:grid;gap:10px;min-width:0;padding:14px 0}
+.prompt select {width:100%;max-width:100%;text-overflow:ellipsis}
+.prompt label,.prompt p {margin:0;min-width:0}
+.prompt>button {justify-self:start}
+.prompt blockquote {border-left:3px solid #99cdbb;margin:0;padding:6px 12px;color:#455e72}
+.prep-tools button,.plan-row button {margin-top:0}
+.prep strong {font-size:15px;line-height:1.5}
+.detail .prep textarea {min-height:120px}
+.round textarea {min-height:108px}
+@media(max-width:900px){
+.plan-row {grid-template-columns:1fr;gap:14px}
+.skill-controls{gap:12px}
+.skill-heading h2{font-size:20px}
+}
+
+main>header{margin-bottom:20px}
+main>.charts{margin-top:0}
+.reset-filters:disabled {cursor:default}
+.skill-controls label {margin-top:0}
+.insights>details>summary,.documents summary,.editor summary,.detail summary{cursor:pointer;line-height:1.6}
+.editor details,.detail details:not(.prep,.resume){margin-block:12px}
+.editor details[open],.detail details[open]:not(.prep,.resume){border-left:3px solid #c4ded6;padding-left:12px}
+.editor details button,.detail details button{margin-block-start:10px}
+.detail .prep .prep-tools button{margin:0}
+.insights>.reset-filters{margin-top:12px}
+main>div[role=status]:not(:empty){padding:10px 14px;margin-bottom:16px;border-radius:10px;background:#fff6e8}
+@media(max-width:600px){
+main>header{margin-bottom:14px}
+.skill-insights.insights{padding:16px}
+.skill-controls{padding:12px}
+.skill-heading button{padding:8px 10px}
+}

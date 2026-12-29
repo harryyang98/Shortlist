@@ -1,3 +1,4 @@
+import { kindOf } from './stages.ts'
 import { postingDraft, changeLines } from './posting.ts'
 import { StageChoices } from './StageOptions.tsx'
 import { SuggestionInput } from './SuggestionInput.tsx'
@@ -43,6 +44,8 @@ export function Editor({
   const ref = useRef<HTMLDialogElement>(null)
   const feedback = useRef<HTMLParagraphElement>(null)
   const [job, set] = useState(initial)
+  const [report, feedbackText] = useState('')
+  const closed = ['Rejected', 'Closed'].includes(kindOf(job.stage))
   const [touched, touch] = useState<Partial<Record<Field, boolean>>>({})
   const [failure, warn] = useState<Error | null>(null)
   const [prompt, ask] = useState<'discard' | 'delete' | null>(null)
@@ -85,6 +88,7 @@ export function Editor({
   }
 
   function update(key: keyof Job, value: string) {
+    feedbackText('')
     set({ ...job, [key]: value })
     if (!field || field === key) warn(null)
   }
@@ -161,8 +165,15 @@ export function Editor({
       ref.current?.querySelector<HTMLInputElement>('#' + invalid)?.focus()
       return
     }
-    if (!event.currentTarget.querySelector<HTMLInputElement>('#until')?.reportValidity()) return
-    const next = { ...job, company: job.company.trim(), role: job.role.trim(), url: job.url.trim() }
+    if (closed && !event.currentTarget.querySelector<HTMLInputElement>('#until')?.reportValidity())
+      return
+    const next = {
+      ...job,
+      until: closed ? job.until : initial.until,
+      company: job.company.trim(),
+      role: job.role.trim(),
+      url: job.url.trim(),
+    }
     try {
       validate(next)
       if (jobs.some((other, i) => i !== index && duplicate(other, next)))
@@ -231,13 +242,15 @@ export function Editor({
                 </select>
                 {serverError('stage')}
               </label>
-              <label>
-                Reapply from
-                <input type="date" {...props('until')} />
-                {serverError('until')}
-              </label>
+              {closed && (
+                <label>
+                  Reapply from
+                  <input type="date" {...props('until')} />
+                  {serverError('until')}
+                </label>
+              )}
             </div>
-            {job.until && (
+            {closed && job.until && (
               <button
                 type="button"
                 disabled={busy}
@@ -257,13 +270,28 @@ export function Editor({
             <details>
               <summary>Fill from pasted posting</summary>
               <p>
-                Paste the original description above. Use Company, Title, URL, Location, Salary or
-                Job ID followed by a colon on separate lines. Existing fields are kept. Review
-                before saving.
+                Paste a posting above. Try “Frontend Developer at Acme” or separate company and
+                title lines. Review the results before saving. Existing fields are kept.
               </p>
-              <button type="button" disabled={!job.jd} onClick={() => set(postingDraft(job))}>
+              <button
+                type="button"
+                disabled={!job.jd}
+                onClick={() => {
+                  const next = postingDraft(job)
+                  const filled = (['company', 'role', 'url', 'notes'] as const).filter(
+                    (k) => next[k] !== job[k],
+                  )
+                  feedbackText(
+                    filled.length
+                      ? 'Updated ' + filled.join(', ') + '. Review above before saving.'
+                      : 'No new fields found. Try Company: Acme and Title: Developer on separate lines.',
+                  )
+                  set(next)
+                }}
+              >
                 Fill missing fields
               </button>
+              {report && <p role="status">{report}</p>}
             </details>
             {related.map((r, i) => {
               const diff = changeLines(r.jd, job.jd)

@@ -60,7 +60,8 @@ export async function checkResumes(page, origin) {
   assert.equal((await fetch(base + '/' + versions[0].id, { method: 'DELETE' })).status, 409)
 
   await navigate(page, 'Documents')
-  await page.getByLabel('Saved versions').selectOption(versions[1].id)
+  await page.locator('.doc-row[href$="' + versions[1].id + '"]').click()
+  await page.locator('.documents').getByText('Edit', { exact: true }).click()
   assert.equal(await page.getByLabel('Document text').inputValue(), versions[1].body)
   await navigate(page, 'Discover')
   await page.getByText('Ranking preferences & reminders', { exact: true }).click()
@@ -90,7 +91,8 @@ export async function checkResumes(page, origin) {
   assert.equal(await comparison.inputValue(), '')
   assert.equal(await insights.getByText(/On resume/).count(), 0)
   await navigate(page, 'Documents')
-  await page.getByText('This version is no longer available.').waitFor()
-  assert.equal(await page.getByLabel('Document text').inputValue(), '')
+  await page.locator('.doc-row').first().waitFor()
+  assert.equal(await page.locator('.doc-row[href$="' + versions[1].id + '"]').count(), 0)
+  assert.equal(await page.locator('.documents textarea').count(), 0)
   await navigate(page, 'Applications')
 }

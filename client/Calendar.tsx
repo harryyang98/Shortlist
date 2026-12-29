@@ -57,6 +57,7 @@ export function Calendar(props: ScheduleProps & { active: boolean }) {
             )}
           </select>
         </label>
+        {filter && <button onClick={() => setFilter('')}>Reset filters</button>}
         <div className="month-grid">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((x) => (
             <span key={x}>{x}</span>

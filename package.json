@@ -10,6 +10,11 @@
     "demo": "tsc && node build.mjs --demo"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "diff": "^10.0.1",
+    "fflate": "^0.8.4",
+    "lucide-react": "^1.96.0",
+    "pdfjs-dist": "^6.5.438",
     "punycode": "2.3.1",
     "react": "19.2.4",
     "react-dom": "19.2.4"

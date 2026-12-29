@@ -2,6 +2,7 @@ import { sourceNotes } from './posting.ts'
 import { agenda, upcoming } from './agenda.ts'
 import { dayOf, postingKey } from './openingGroups.ts'
 import {
+  skillNames,
   blank,
   recentEligibility,
   cooldowns,
@@ -110,10 +111,13 @@ export function recommend(
   if (p.mode && p.mode === j.mode) add(2, p.mode)
   const shared = hits(text).filter((s) => history.skills.has(s))
   if (shared.length) add(Math.min(5, shared.length), 'Resume · ' + shared.join(', '))
-  const matched = p.skills
-    .split(',')
+  const found = new Set(hits(text))
+  const matched = skillNames(p.skills)
     .map(norm)
-    .filter((s) => s && text.includes(s))
+    .filter((s) => {
+      const [canonical] = hits(s)
+      return canonical && norm(canonical) === s ? found.has(canonical) : text.includes(s)
+    })
   if (matched.length) add(2, 'Skills · ' + matched.join(', '))
   if (p.cad && j.currency === 'CAD' && j.period === 'yearly' && j.max !== null)
     j.max >= Number(p.cad) ? add(2, 'Range reaches target') : add(-3, 'Below salary target')

@@ -1,3 +1,4 @@
+import { Bookmark, EyeOff, ArrowUpRight } from 'lucide-react'
 import { useCareer } from './Career.tsx'
 import { identity } from './feedback.ts'
 import { useStageName } from './StageOptions.tsx'
@@ -33,11 +34,21 @@ export function DiscoveryResults({
   const [daily, toggle] = useState(false)
   const [limit, more] = useState(10)
   const picks = dailyMatches(ranked, today)
-  const visible = favorites
+  const [query, search] = useState('')
+  const [arrangement, chooseMode] = useState('')
+  const group = favorites
     ? ranked.filter((m) => flags[identity(m)] === 'favorite')
     : daily
       ? picks
       : ranked
+  const visible = group.filter(
+    ({ listing: { opening: o } }) =>
+      (!arrangement || arrangement === o.mode) &&
+      [o.company, o.role, o.location, o.description]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  )
   return (
     <>
       {' '}
@@ -70,6 +81,46 @@ export function DiscoveryResults({
           Favorites
         </button>
       </div>
+      <div className="opening-filters">
+        <input
+          type="search"
+          aria-label="Find openings"
+          placeholder="Filter by role, company, skill or location"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value)
+            more(10)
+          }}
+        />
+        <select
+          aria-label="Filter openings by work arrangement"
+          value={arrangement}
+          onChange={(e) => {
+            chooseMode(e.target.value)
+            more(10)
+          }}
+        >
+          <option value="">All work arrangements</option>
+          {['Remote', 'Hybrid', 'On-site'].map((mode) => (
+            <option key={mode}>{mode}</option>
+          ))}
+        </select>
+        <button
+          disabled={!arrangement && !query}
+          onClick={() => {
+            search('')
+            chooseMode('')
+            more(10)
+          }}
+        >
+          Reset filters
+        </button>
+      </div>
+      {(arrangement || query) && (
+        <p role="status">
+          {visible.length} of {group.length} openings match your filters
+        </p>
+      )}
       {Object.keys(flags).length > 0 && (
         <details>
           <summary>Hidden openings · {hidden.length}</summary>
@@ -92,7 +143,7 @@ export function DiscoveryResults({
           </button>
         </details>
       )}
-      {favorites && !visible.length && <p>No favorites available.</p>}
+      {favorites && !group.length && <p>No favorites available.</p>}
       {daily && (
         <p>
           {today} · Up to ten matches first seen in seven days, with today’s openings first. Already
@@ -106,8 +157,9 @@ export function DiscoveryResults({
         const favorite = flags[key] === 'favorite'
         const j = listing.opening
         return (
-          <section key={listing.source + ':' + j.id}>
+          <section className="opening" key={listing.source + ':' + j.id}>
             <header>
+              <span className="monogram">{j.company.slice(0, 2).toUpperCase()}</span>
               <div>
                 <b>{j.role}</b>
                 <p>
@@ -118,6 +170,7 @@ export function DiscoveryResults({
                 disabled={tracked || busy}
                 onClick={() => review(job, listing.opening.expires?.slice(0, 10))}
               >
+                <ArrowUpRight />
                 {tracked ? 'On board' : 'Review for ' + stageName('Saved')}
               </button>
             </header>
@@ -127,9 +180,11 @@ export function DiscoveryResults({
                 aria-pressed={favorite}
                 onClick={() => flag(key, favorite ? '' : 'favorite')}
               >
+                <Bookmark />
                 {favorite ? 'Remove favorite' : 'Favorite'}
               </button>
               <button disabled={career.busy} onClick={() => flag(key, 'hidden')}>
+                <EyeOff />
                 Not interested
               </button>
             </div>

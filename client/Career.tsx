@@ -1,3 +1,7 @@
+import { AISettings } from './AISettings.tsx'
+import { SavedAnswers } from './SavedAnswers.tsx'
+import { skillNames, type ApplicationRow } from './rules.ts'
+import { useRoute } from './Pages.tsx'
 import { Stories } from './Stories.tsx'
 import { useDraftGuard } from './useDraftGuard.ts'
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
@@ -6,20 +10,29 @@ export type Fields = Record<string, string>
 type Data = Record<string, { revision: string; values: Fields }>
 const path = '/api/v1/career'
 const Context = createContext<{
+  demo: boolean
   data: Data
   busy: boolean
   save: (key: string, values: Fields) => Promise<boolean>
-}>({ data: {}, busy: true, save: async () => false })
+}>({ demo: false, data: {}, busy: true, save: async () => false })
 export const useCareer = () => useContext(Context)
 export function Career({
   demo,
   profile,
+  items,
+  details,
   children,
 }: {
   demo: boolean
+  items: ApplicationRow[]
+  details: (i: number) => void
   profile: boolean
   children: ReactNode
 }) {
+  const route = useRoute()
+  const answers = route.startsWith('profile/answers')
+  const ai = route === 'profile/ai'
+  const questions = route.startsWith('profile/questions')
   const [data, set] = useState<Data>({})
   const [busy, lock] = useState(!demo)
   const [error, warn] = useState('')
@@ -69,17 +82,35 @@ export function Career({
     }
   }
   return (
-    <Context.Provider value={{ data, busy, save }}>
+    <Context.Provider value={{ data, busy, save, demo }}>
       {error && <p role="alert">{error}</p>}
-      <Profile active={profile} />
-      <Stories active={profile} />
+      <div className="profile-layout" hidden={!profile}>
+        <div className="section-links">
+          <a href="#profile" aria-current={!answers && !questions && !ai ? 'page' : undefined}>
+            Career profile
+          </a>
+          <a href="#profile/answers" aria-current={answers ? 'page' : undefined}>
+            Saved answers
+          </a>
+          <a href="#profile/questions" aria-current={questions ? 'page' : undefined}>
+            Interview questions
+          </a>
+          <a href="#profile/ai" aria-current={ai ? 'page' : undefined}>
+            AI settings
+          </a>
+        </div>
+        {profile && ai && <AISettings />}
+        <Profile active={profile && !questions && !ai && !answers} />
+        <SavedAnswers active={profile && answers} items={items} details={details} />
+        <Stories active={profile && questions} />
+      </div>
       {children}
     </Context.Provider>
   )
 }
 function Profile({ active }: { active: boolean }) {
-  const { data, busy, save } = useCareer()
   const [draft, edit] = useState<Fields | null>(null)
+  const { data, busy, save } = useCareer()
   const [message, say] = useState('')
   useDraftGuard(!!draft)
   if (!active) return null
@@ -88,12 +119,8 @@ function Profile({ active }: { active: boolean }) {
     <article>
       <h2>Career profile</h2>
       <p>
-        Skills uses your saved proficiency list. <a href="#discover">Open Discover</a> to copy these
-        targets under Ranking preferences & reminders. You can adjust them before saving.
-      </p>
-      <p>
-        Only include experience you can verify. Enter one skill per line with your level, for
-        example React · Advanced.
+        <a href="#discover">Copy your targets into Discover</a> under Ranking preferences. Separate
+        skills with commas or new lines. Levels are optional.
       </p>
       <form
         onSubmit={async (e) => {
@@ -130,6 +157,11 @@ function Profile({ active }: { active: boolean }) {
               </label>
             )
           })}
+          {values.skills && (
+            <p>
+              Skills for Discover · {skillNames(values.skills).join(' · ') || 'Check skill names'}
+            </p>
+          )}
           <button className="primary" disabled={!draft}>
             Save profile
           </button>

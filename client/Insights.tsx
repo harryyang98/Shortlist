@@ -26,6 +26,20 @@ export function Insights({
   const { submitted, unknown, metrics } = cohort(items, from, to)
   return (
     <article hidden={!active} className="insights outcomes">
+      <h2>Last seven days</h2>
+      <div className="week-metrics">
+        {[
+          [w.recent, 'Submitted'],
+          [w.received, 'Human replies'],
+          [w.rounds, 'Rounds attended'],
+          [w.offersThisWeek, 'New offers'],
+        ].map(([count, label]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <b>{count}</b>
+          </div>
+        ))}
+      </div>
       <details>
         <summary>
           Weekly review · {w.first} to {today}
@@ -59,6 +73,17 @@ export function Insights({
           <input type="date" value={to} onChange={(e) => end(e.target.value)} />
         </label>
       </div>
+      {(from || to) && (
+        <button
+          className="reset-filters"
+          onClick={() => {
+            start('')
+            end('')
+          }}
+        >
+          Reset filters
+        </button>
+      )}
       {from && to && from > to ? (
         <p role="alert">Choose an end date on or after the start date.</p>
       ) : (

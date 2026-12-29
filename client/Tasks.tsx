@@ -77,7 +77,7 @@ export function Tasks({
                   min="0001-01-01"
                   max="9999-12-31"
                   value={task.due}
-                  onChange={(e) => update({ due: e.target.value })}
+                  onChange={(e) => update({ due: e.target.value, done: false })}
                 />
               </label>
             </div>

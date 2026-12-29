@@ -16,18 +16,45 @@ export function sourceNotes(l: Listing) {
     .filter(Boolean)
     .join(' | ')
 }
-// Only extract explicitly labelled fields. Keep the original text for human review.
 export function postingDraft(job: Job) {
-  const lines = job.jd.split(/\r?\n/).map((s) => s.trim())
-  const value = (pattern: RegExp) =>
-    lines
-      .find((l) => pattern.test(l))
-      ?.replace(pattern, '')
-      .trim() ?? ''
-  const company = value(/^(company|employer)\s*:\s*/i)
-  const role = value(/^(role|job title|title|position)\s*:\s*/i)
+  const lines = job.jd
+    .split(/\r?\n/)
+    .map((s) =>
+      s
+        .trim()
+        .replace(/^[-*•#\s]+/, '')
+        .replaceAll('**', ''),
+    )
+    .filter(Boolean)
+  function value(label: string) {
+    const key = new RegExp('^(?:' + label + ')(?:\\s*[:：–—=]\\s*|\\s+-\\s+|$)', 'i')
+    const i = lines.findIndex((s) => key.test(s))
+    return i < 0 ? '' : lines[i].replace(key, '').trim() || lines[i + 1] || ''
+  }
+  let company = value('company(?: name)?|employer|organization|hiring company')
+  let role = value('role|job title|title|position|position title')
+  const heading = lines[0]?.match(/^(.{2,120}?)\s+(?:at|@|\||–|—|-)\s+(.{2,120})$/i)
+  const jobTitle =
+    /\b(engineer|developer|analyst|manager|designer|specialist|intern|scientist|consultant|coordinator|architect|administrator|director|technician|associate|accountant|lead)\b/i
+  const pair = heading ? heading.slice(1) : lines.slice(0, 2)
+  if (
+    pair.length === 2 &&
+    pair.every((s) => s.length <= 120 && !/[:：!?]|[.]$/.test(s)) &&
+    jobTitle.test(pair[0]) !== jobTitle.test(pair[1])
+  ) {
+    const i = jobTitle.test(pair[0]) ? 0 : 1
+    role ||= pair[i]
+    if (
+      !/^(?:remote|hybrid|full.time|part.time|about|requirements|location|apply|job description)\b/i.test(
+        pair[1 - i],
+      )
+    )
+      company ||= pair[1 - i]
+  }
   const url =
-    value(/^(url|posting url|link)\s*:\s*/i) || lines.find((l) => /^https?:\/\/\S+$/i.test(l)) || ''
+    (value('url|posting url|link|apply here|job link') || job.jd)
+      .match(/https?:\/\/[^\s<>"']+/i)?.[0]
+      .replace(/[.,;)\]]+$/, '') ?? ''
   const context = lines.filter(
     (l) =>
       /^(salary|location|work mode|source|job id|requisition|deadline)\s*:/i.test(l) &&
@@ -36,9 +63,9 @@ export function postingDraft(job: Job) {
   const notes = [job.notes, ...context].filter(Boolean).join('\n')
   return {
     ...job,
-    company: job.company || company,
-    role: job.role || role,
-    url: job.url || url,
+    company: job.company.trim() ? job.company : company,
+    role: job.role.trim() ? job.role : role,
+    url: job.url.trim() ? job.url : url,
     notes: notes.length <= limits.notes ? notes : job.notes,
   }
 }

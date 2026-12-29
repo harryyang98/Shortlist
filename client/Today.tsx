@@ -1,4 +1,20 @@
-import { agenda, upcoming, type Match, type EventItem } from './agenda.ts'
+import {
+  CalendarDays,
+  CalendarCheck2,
+  ListChecks,
+  BriefcaseBusiness,
+  Handshake,
+  Sparkles,
+  ArrowRight,
+  Clock3,
+  Mail,
+  Video,
+  Check,
+  BookOpen,
+  ChevronRight,
+} from 'lucide-react'
+import { kindOf } from './stages.ts'
+import { shiftDay, agenda, upcoming, type Match, type EventItem } from './agenda.ts'
 import { dailyMatches } from './discovery.ts'
 import type { ApplicationRow, Job } from './rules.ts'
 export type ScheduleProps = {
@@ -41,11 +57,30 @@ export function EventList({
             : null
         const job = e.match?.job ?? items[e.index].job
         return (
-          <div className="agenda-line" key={i}>
-            <div>
-              <small className={e.day < today && e.kind === 'Follow-up' ? 'alert' : ''}>
+          <div className="agenda-line" data-kind={e.kind} key={i}>
+            <span className="event-glyph">
+              {e.kind === 'Interview' ? (
+                <Video />
+              ) : e.kind === 'Follow-up' ? (
+                <Mail />
+              ) : e.kind === 'Task' ? (
+                <ListChecks />
+              ) : (
+                <Clock3 />
+              )}
+            </span>
+            <div className="event-content">
+              <small
+                data-kind={e.kind}
+                className={e.day < today && e.kind === 'Follow-up' ? 'alert' : ''}
+              >
                 {e.day < today && e.kind !== 'Reapply' ? 'Overdue · ' : ''}
-                {e.day === today ? 'Today' : e.day} · {e.kind}
+                {e.day === today
+                  ? 'Today'
+                  : e.day === shiftDay(today, 1)
+                    ? 'Tomorrow · ' + e.day
+                    : e.day}{' '}
+                · {e.kind}
               </small>
               <strong>{e.title}</strong>
               <p>
@@ -60,9 +95,11 @@ export function EventList({
               {['Task', 'Follow-up'].includes(e.kind) && (
                 <div className="task-actions">
                   <button disabled={busy} onClick={() => quick(e, false)}>
+                    <Check />
                     Complete
                   </button>
                   <button disabled={busy || e.day === '9999-12-31'} onClick={() => quick(e, true)}>
+                    <Clock3 />
                     Postpone
                   </button>
                 </div>
@@ -91,6 +128,7 @@ export function EventList({
               }
             >
               {e.match ? 'Review' : 'Details'}
+              <ChevronRight />
             </button>
           </div>
         )
@@ -101,12 +139,130 @@ export function EventList({
 export function Today(props: ScheduleProps & { feed: string }) {
   const { items, ranked, today, review, busy, feed } = props
   const events = upcoming(agenda(items, ranked, props.extra), today)
+  const active = items.filter((r) =>
+    ['Applied', 'Interview', 'Offer'].includes(kindOf(r.job.stage)),
+  ).length
+  const stats = [
+    {
+      label: 'Active applications',
+      value: active,
+      icon: BriefcaseBusiness,
+      href: '#applications',
+      hint: 'Applied through offer',
+    },
+    {
+      label: 'Interviews',
+      value: events.filter((e) => e.kind === 'Interview').length,
+      icon: CalendarCheck2,
+      href: '#calendar',
+      hint: 'Next seven days',
+    },
+    {
+      label: 'Open tasks',
+      value: events.filter((e) => ['Task', 'Follow-up'].includes(e.kind)).length,
+      icon: ListChecks,
+      href: '#calendar',
+      hint: '7 days, including overdue',
+    },
+    {
+      label: 'Offer stage',
+      value: items.filter((r) => kindOf(r.job.stage) === 'Offer').length,
+      icon: Handshake,
+      href: '#offers',
+      hint: 'On your board',
+    },
+  ]
   const picks = dailyMatches(ranked, today).slice(0, 3)
   return (
     <>
-      <article className="start">
+      <div className="stats">
+        {stats.map(({ label, icon: Icon, value, href, hint }) => (
+          <a key={label} href={href}>
+            <span className="tile">
+              <Icon />
+            </span>
+            <span>{label}</span>
+            <b>{value}</b>
+            <small>{hint}</small>
+          </a>
+        ))}
+      </div>
+      <section className="today day-view">
+        <article className="agenda">
+          <header>
+            <h2>
+              <CalendarDays />
+              Next seven days <small>{events.length}</small>
+            </h2>
+            <a href="#calendar">
+              View calendar <ArrowRight />
+            </a>
+          </header>
+          {!events.length && (
+            <p>No scheduled actions. Add a task, interview or follow-up in application details.</p>
+          )}
+          <div aria-live="polite">
+            {Array.from(new Set(events.map((e) => (e.day < today ? 'overdue' : e.day)))).map(
+              (day) => {
+                const group = events.filter((e) =>
+                  day === 'overdue' ? e.day < today : e.day === day,
+                )
+                return (
+                  <section key={day} className="agenda-day">
+                    <h3>
+                      {day === 'overdue'
+                        ? 'Earlier'
+                        : day === today
+                          ? 'Today'
+                          : day === shiftDay(today, 1)
+                            ? 'Tomorrow'
+                            : day}{' '}
+                      <small>{group.length}</small>
+                    </h3>
+                    <EventList {...props} events={group} />
+                  </section>
+                )
+              },
+            )}
+          </div>
+        </article>
+        <article className="matches">
+          <h2>
+            <Sparkles />
+            Top matches <small>{picks.length}</small>
+          </h2>
+          <p>{feed || 'Recent openings based on your preferences'}</p>
+          {!feed && !picks.length && <p>No new matches. Check your preferences in Discover.</p>}
+          {picks.map(({ job, listing, warnings }, i) => (
+            <div key={i} className="match-entry">
+              <span className="monogram">{job.company.slice(0, 2).toUpperCase()}</span>
+              <div>
+                <strong>{job.role}</strong>
+                <p>{job.company}</p>
+                <small>
+                  {[listing.opening.mode, listing.opening.location].filter(Boolean).join(' · ')}
+                </small>
+                {!!warnings.length && <p className="alert">{warnings.join(' · ')}</p>}
+              </div>
+              <button
+                disabled={busy}
+                onClick={() => review(job, listing.opening.expires?.slice(0, 10))}
+              >
+                Review
+              </button>
+            </div>
+          ))}
+          <a href="#discover">
+            Browse openings <ArrowRight />
+          </a>
+        </article>
+      </section>
+      <article className={items.length ? 'start' : 'start first-job'}>
         <details open={!items.length}>
-          <summary>Getting started · Track your first application</summary>
+          <summary>
+            <BookOpen />
+            Getting started · Track your first application
+          </summary>
           <ol>
             <li>
               <a href="#profile">Choose a target role</a> and add skills. Copy them into Discover
@@ -123,44 +279,6 @@ export function Today(props: ScheduleProps & { feed: string }) {
           </ol>
         </details>
       </article>
-      <section className="today">
-        <article>
-          <h2>
-            Next seven days <small>{events.length}</small>
-          </h2>
-          <p>
-            Starting {today} · Includes expired saved postings, overdue tasks and follow-ups and
-            recent reapply dates.
-          </p>
-          {!events.length && (
-            <p>No scheduled actions. Add a task, interview or follow-up in application details.</p>
-          )}
-          <EventList {...props} events={events} />
-        </article>
-        <article>
-          <h2>
-            Top matches <small>{picks.length}</small>
-          </h2>
-          <p>{feed || 'New in the last seven days · Up to three picks'}</p>
-          {!feed && !picks.length && <p>No new matches. Check your preferences in Discover.</p>}
-          {picks.map(({ job, listing, warnings }, i) => (
-            <div key={i} className="agenda-line">
-              <div>
-                <strong>{job.role}</strong>
-                <p>{job.company}</p>
-                <small>{warnings.join(' · ')}</small>
-              </div>
-              <button
-                disabled={busy}
-                onClick={() => review(job, listing.opening.expires?.slice(0, 10))}
-              >
-                Review
-              </button>
-            </div>
-          ))}
-          <a href="#discover">Browse openings →</a>
-        </article>
-      </section>
     </>
   )
 }

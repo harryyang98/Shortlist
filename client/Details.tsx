@@ -82,6 +82,7 @@ export function Details({
   const [plan, set] = useState<Plan>(initial)
   const today = useLocalDay()
   const nextStage = plannedStage(row, plan)
+  const canReapply = ['Rejected', 'Closed'].includes(kindOf(nextStage))
   const conflict = !!row.rejected && kind !== 'Rejected' && kind !== 'Closed'
   const [resolution, resolve] = useState<'reject' | 'clear' | null>(null)
   const resolved = resolution !== null
@@ -155,6 +156,8 @@ export function Details({
                     '#reapply-heading',
                   ][i],
                 )
+                if (i === 0 && el?.parentElement instanceof HTMLDetailsElement)
+                  el.parentElement.open = true
                 el?.scrollIntoView({ block: 'center' })
                 el?.focus({ preventScroll: true })
               }}
@@ -236,33 +239,42 @@ export function Details({
           }}
         >
           <fieldset disabled={busy}>
-            <label>
-              Actual submission date
-              <input
-                type="date"
-                min="0001-01-02"
-                name="submitted"
-                max={plan.rejected && plan.rejected < today ? plan.rejected : today}
-                value={plan.submitted ?? ''}
-                onChange={(e) => set({ ...plan, submitted: e.target.value || null })}
-              />
-            </label>
+            <h3>Submission</h3>
+            <div className="pair submission-dates">
+              <label>
+                Actual submission date
+                <input
+                  type="date"
+                  min="0001-01-02"
+                  name="submitted"
+                  max={plan.rejected && plan.rejected < today ? plan.rejected : today}
+                  value={plan.submitted ?? ''}
+                  onChange={(e) => set({ ...plan, submitted: e.target.value || null })}
+                />
+              </label>
+
+              <label>
+                Application deadline
+                <input
+                  type="date"
+                  max="9999-12-31"
+                  value={plan.deadline ?? ''}
+                  onChange={(e) => set({ ...plan, deadline: e.target.value || null })}
+                />
+              </label>
+            </div>
             <p>
-              {submission(row).day && 'Effective date · ' + submission(row).day + '. '} For
-              withdrawals choose Closed. To correct a mistaken submission return to Saved. Optional
-              correction for Outcomes. Leave blank to use the first recorded application date.
-              Saving a new date moves a Saved role to Applied.
+              {submission(row).day && 'Effective date · ' + submission(row).day + '. '}Entering a
+              submission date moves a saved role to Applied. Deadline reminders stop after
+              submission.
             </p>
-            <label>
-              Application deadline
-              <input
-                type="date"
-                max="9999-12-31"
-                value={plan.deadline ?? ''}
-                onChange={(e) => set({ ...plan, deadline: e.target.value || null })}
-              />
-            </label>
-            <p>Reminders stop after submission. Dates follow the listing calendar day.</p>
+            <details className="date-help">
+              <summary>Correct a submission or record a withdrawal</summary>
+              <p>
+                Leave the date blank to use your first Applied date. Return the stage to Saved to
+                undo a submission, or choose Closed to record a withdrawal.
+              </p>
+            </details>
             <Submission row={row} plan={plan} set={set} personal={personal} />
             <CommunicationLog job={job} plan={plan} set={set} today={today} />
             <Tasks tasks={plan.tasks} today={today} change={(tasks) => set({ ...plan, tasks })} />
@@ -432,7 +444,9 @@ export function Details({
             <p>
               {plan.cooldownMonths
                 ? 'Calculated from rejection. Reopening clears this cooldown.'
-                : 'Eligibility can be set independently. Manual dates survive reopening.'}
+                : canReapply
+                  ? 'Manual eligibility dates survive reopening.'
+                  : 'Record a rejection here or close the job on the board to set a reapplication date.'}
             </p>
             <div className="pair">
               <label>
@@ -457,56 +471,66 @@ export function Details({
                   }}
                 />
               </label>
-              <label>
-                Eligible from
-                <input
-                  type="date"
-                  min={plan.rejected ?? undefined}
-                  value={plan.until ?? ''}
-                  onChange={(e) =>
-                    set({ ...plan, until: e.target.value || null, cooldownMonths: null })
-                  }
-                />
-              </label>
-            </div>
-            {plan.until && (
-              <button
-                type="button"
-                onClick={() => set({ ...plan, until: null, cooldownMonths: null })}
-              >
-                Clear reapply date
-              </button>
-            )}
-            <div className="pair">
-              <label>
-                Scope
-                <select
-                  value={plan.roleOnly ? 'role' : 'company'}
-                  onChange={(e) => set({ ...plan, roleOnly: e.target.value === 'role' })}
-                >
-                  <option value="company">Company</option>
-                  <option value="role">Same role here</option>
-                </select>
-              </label>
-              {plan.rejected && (
+              {canReapply && (
                 <label>
-                  Months after rejection
+                  Eligible from
                   <input
-                    type="number"
-                    min={1}
-                    max={120}
-                    placeholder="Optional"
-                    value={plan.cooldownMonths ?? ''}
-                    onChange={(e) => {
-                      const n = e.target.valueAsNumber
-                      if (!e.target.value) set({ ...plan, cooldownMonths: null, until: null })
-                      else if (plan.rejected && Number.isInteger(n) && n > 0 && n <= 120)
-                        set({ ...plan, cooldownMonths: n, until: afterMonths(plan.rejected, n) })
-                    }}
+                    type="date"
+                    min={plan.rejected ?? undefined}
+                    value={plan.until ?? ''}
+                    onChange={(e) =>
+                      set({ ...plan, until: e.target.value || null, cooldownMonths: null })
+                    }
                   />
                 </label>
               )}
             </div>
+            {canReapply && (
+              <>
+                {plan.until && (
+                  <button
+                    type="button"
+                    onClick={() => set({ ...plan, until: null, cooldownMonths: null })}
+                  >
+                    Clear reapply date
+                  </button>
+                )}
+                <div className="pair">
+                  <label>
+                    Scope
+                    <select
+                      value={plan.roleOnly ? 'role' : 'company'}
+                      onChange={(e) => set({ ...plan, roleOnly: e.target.value === 'role' })}
+                    >
+                      <option value="company">Company</option>
+                      <option value="role">Same role here</option>
+                    </select>
+                  </label>
+                  {plan.rejected && (
+                    <label>
+                      Months after rejection
+                      <input
+                        type="number"
+                        min={1}
+                        max={120}
+                        placeholder="Optional"
+                        value={plan.cooldownMonths ?? ''}
+                        onChange={(e) => {
+                          const n = e.target.valueAsNumber
+                          if (!e.target.value) set({ ...plan, cooldownMonths: null, until: null })
+                          else if (plan.rejected && Number.isInteger(n) && n > 0 && n <= 120)
+                            set({
+                              ...plan,
+                              cooldownMonths: n,
+                              until: afterMonths(plan.rejected, n),
+                            })
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+              </>
+            )}
           </fieldset>
           {error && (
             <p role="alert" className="alert">

@@ -1,7 +1,8 @@
+import { Pencil } from 'lucide-react'
 import { actions, waitingSince } from './actions.ts'
 import { kindOf } from './stages.ts'
 import { eligible, recentEligibility, type ApplicationRow, type Job } from './rules.ts'
-import { colors } from './stages.ts'
+
 import { useContext } from 'react'
 import { StageContext, StageChoices } from './StageOptions.tsx'
 export function ApplicationList({
@@ -32,7 +33,7 @@ export function ApplicationList({
     <>
       {' '}
       {visible.map(({ j, i }) => {
-        const until = eligible(dates, j)
+        const until = ['Closed', 'Rejected'].includes(kindOf(j.stage)) && eligible(dates, j)
         const row = items?.[i]
         const last = row?.communications?.slice().sort((a, b) => b.day.localeCompare(a.day))[0]
         const next = row && actions(row).find((a) => a.due > today)
@@ -44,7 +45,7 @@ export function ApplicationList({
         return (
           <div className="row" key={row?.id ?? i}>
             <div className="company">
-              <b style={{ color: colors[i % 4] }}>{j.company.slice(0, 2).toUpperCase()}</b>
+              <b className="monogram">{j.company.slice(0, 2).toUpperCase()}</b>
               <div>
                 {row ? (
                   <button
@@ -144,7 +145,7 @@ export function ApplicationList({
                 edit(i, event.currentTarget)
               }}
             >
-              Edit
+              <Pencil /> Edit
             </button>
           </div>
         )

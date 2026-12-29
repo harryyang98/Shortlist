@@ -91,10 +91,10 @@ export type Board = { revision: string; jobs: Job[]; items?: ApplicationRow[] }
 const skills: Record<string, string> = {
   'C#': 'c#|c sharp',
   '.NET': '(?:asp)?[.]net',
-  React: 'react(?:js)?',
-  TypeScript: 'typescript',
-  JavaScript: 'javascript',
-  'Node.js': 'node[.]?js',
+  React: 'react(?:[. ]?js)?',
+  TypeScript: 'typescript|(?<![.])ts',
+  JavaScript: 'javascript|(?<![.]|node |react |vue |angular )js',
+  'Node.js': 'node[. ]?js',
   PostgreSQL: 'postgres(?:ql)?',
   SQL: 'sql',
   AWS: 'aws|amazon web services',
@@ -135,10 +135,42 @@ const patterns = Object.entries(skills).map(([name, pattern]) => ({
   name,
   re: new RegExp('(?:^|[^a-z0-9])(?:' + pattern + ')(?=$|[^a-z])', 'i'),
 }))
+export function supportedPosting(posting: string, evidence: string) {
+  const known = hits(evidence)
+  for (const { name, re } of patterns) {
+    if (!known.includes(name)) posting = posting.replace(new RegExp(re.source, 'gi'), ' ')
+  }
+  return posting.trim()
+}
 function hits(s: string) {
   return patterns.filter((p) => p.re.test(s)).map((p) => p.name)
 }
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+
+// Keep unfamiliar skills usable when copying a free-form profile into ranking.
+export function skillNames(raw: string) {
+  const names = new Map<string, string>()
+  for (const part of raw.split(/[\n,;，；•|]+/)) {
+    const rawName = part.replace(/^\s*[-*]\s*/, '').trim()
+    const name = /^visual basic$/i.test(rawName)
+      ? rawName
+      : rawName
+          .replace(
+            /\s*(?:[·:–—-]|\()?\s*\b(?:beginner|basic|novice|intermediate|advanced|expert|proficient|junior|senior|\d+\+?\s*(?:yrs?|years?)(?: of experience)?)\)?\s*$/i,
+            '',
+          )
+          .trim()
+    if (!name) continue
+    const known = hits(name)
+    const canonical = /^(js|javascript|ts|typescript|react[.]?js|nodejs|postgres|k8s|gcp)$/i.test(
+      name,
+    )
+      ? (known[0] ?? name)
+      : name
+    if (!names.has(norm(canonical))) names.set(norm(canonical), canonical)
+  }
+  return [...names.values()]
+}
 
 function nameError(value: string, field: 'company' | 'role') {
   const company = field === 'company'
