@@ -1,3 +1,4 @@
+import { Calendar } from './Calendar.tsx'
 import { Today } from './Today.tsx'
 import type { Page } from './Pages.tsx'
 import { SkillInsights } from './SkillInsights.tsx'
@@ -198,6 +199,7 @@ export function Discovery({
           feed={error || (!data ? 'Checking sources…' : '')}
         />
       )}
+      <Calendar active={page === 'calendar'} {...{ items, ranked, today, busy, details, review }} />
       <SkillInsights
         open={page === 'skills'}
         today={today}

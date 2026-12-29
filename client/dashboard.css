@@ -282,3 +282,16 @@ html{scroll-padding-bottom:96px}
 }
 
 .task-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+
+.month-controls{display:flex;gap:5px}
+.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;margin:18px 0;color:#53677d;font-size:12px}
+.month-grid button{padding:6px 0;font-weight:500;color:#192a40}
+.month-grid button[aria-current=date]{border:2px solid #197469}
+.month-grid button[aria-pressed=true]{background:#175f54;color:white}
+.month-grid b{display:block;height:16px;font-size:11px;color:#187363}
+.month-grid button[aria-pressed=true] b{color:#bdfae7}
+@media(max-width:540px){
+.pages a{flex:1 0 30%}
+main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:120px}
+}

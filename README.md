@@ -50,6 +50,10 @@ A failed save keeps the draft open. Correct the highlighted field or follow the 
 
 The list and editor show the latest saved **Reapply from** date for each company. The reminder clears at the start of that date in your browser’s local time, including when you return to a suspended tab. It never blocks an application. Changes to a date take effect when you save.
 
+### Calendar
+
+Choose a date or filter by event type to review interviews, tasks, follow-ups, reapply dates and listing deadlines. Moving to another month selects its first matching date. Today returns to the current local date.
+
 ### Tasks
 
 Open application details to add a dated task, complete or reopen it, or postpone it a day. Follow-ups have the same controls. Save details to commit changes. Today includes overdue work. Use Export with history to include tasks.
