@@ -67,3 +67,29 @@ static class BoardValidation
 
     static string Normalize(string text) => Regex.Replace(text.Trim(), @"\s+", " ").ToLowerInvariant();
 }
+
+// Count the compact JSON.stringify wire shape. The default .NET output encoder
+// escapes non-ASCII text and is intentionally independent of this quota.
+static class BoardBytes
+{
+    static readonly int Envelope = JsonSerializer.SerializeToUtf8Bytes(new Board(Guid.Empty, []), JsonSerializerOptions.Web).Length;
+    static readonly int EmptyJob = JsonSerializer.SerializeToUtf8Bytes(new Job("", "", "", "", "", "", ""), JsonSerializerOptions.Web).Length;
+
+    static int Text(string value)
+    {
+        var bytes = Encoding.UTF8.GetByteCount(value);
+        foreach (var c in value)
+            bytes += c switch
+            {
+                '"' or '\\' or '\b' or '\f' or '\n' or '\r' or '\t' => 1,
+                < ' ' => 5,
+                _ => 0
+            };
+        return bytes;
+    }
+
+    public static int Size(Job j) => EmptyJob + Text(j.Company) + Text(j.Role) + Text(j.Url)
+        + Text(j.Stage) + Text(j.Until) + Text(j.Jd) + Text(j.Notes);
+
+    public static int Total(Job[] jobs) => Envelope + Math.Max(0, jobs.Length - 1) + jobs.Sum(Size);
+}

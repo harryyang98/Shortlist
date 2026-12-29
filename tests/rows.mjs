@@ -4,6 +4,9 @@ import { valid, job } from './cases.mjs'
 
 const origin = process.env.TEST_ORIGIN
 const seed = valid.map((j, i) => ({ ...j, notes: 'Synthetic migration fixture ' + i + ' 🧪' }))
+// Valid in the browser, over 16 MiB if every Chinese character is escaped.
+for (let i = 0; i < 30; i++)
+  seed.push({ ...job, company: 'Unicode ' + i, url: '', jd: '中'.repeat(99990) + '🧪<>&\n' })
 const url = origin + '/api/board'
 async function send(url, method, body, tag) {
   return fetch(url, {
@@ -66,6 +69,10 @@ if (process.argv[2] === 'projected') {
   const batch = { revision: latest.revision, jobs: [{ ...job, url: '', company: 'New' }, job] }
   assert.equal((await send(path + '/import', 'POST', batch)).status, 400)
   assert.deepEqual(await list(), latest)
+  const unicode = latest.items.at(-1)
+  const updated = await put(unicode, { notes: 'Edited 🧪' }, '"1"')
+  assert.equal(updated.status, 200)
+  unicode.version = (await updated.json()).version
   for (const x of latest.items)
     assert.equal(
       (await send(path + '/' + x.id, 'DELETE', undefined, '"' + x.version + '"')).status,

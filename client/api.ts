@@ -22,8 +22,12 @@ export class BoardFieldError extends Error {
 }
 
 export class AccessRequired extends Error {}
+let session = new AbortController()
 let access = ''
+export const sessionEnded = 'shortlist:session-ended'
 export function setAccessKey(value: string) {
+  session.abort()
+  session = new AbortController()
   access = value
 }
 export function privateAccount() {
@@ -31,6 +35,7 @@ export function privateAccount() {
 }
 
 export async function exchange(path: string, options: RequestInit = {}) {
+  const current = session
   let response: Response
   let bytes: ArrayBuffer
   try {
@@ -43,11 +48,16 @@ export async function exchange(path: string, options: RequestInit = {}) {
       ...options,
       ...(access ? { headers, redirect: 'error' as const, mode: 'same-origin' as const } : {}),
       cache: 'no-store',
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.any([current.signal, AbortSignal.timeout(20000)]),
     })
     bytes = await response.arrayBuffer()
+    current.signal.throwIfAborted()
   } catch {
     throw Error('Server unreachable. Reload My board to check the latest version before retrying.')
+  }
+  if (response.status === 401 && access) {
+    setAccessKey('')
+    window.dispatchEvent(new Event(sessionEnded))
   }
   if (response.status === 401)
     throw new AccessRequired('Enter your private access key to open this board.')

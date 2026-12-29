@@ -105,6 +105,7 @@ app.MapPut("/api/board", async (Board board, BoardStore store, CancellationToken
     if (BoardValidation.Check(board) is { } error)
         return Results.ValidationProblem(new Dictionary<string, string[]> { [error.Field] = [error.Message] });
 
+    if (BoardBytes.Total(board.Jobs) > Limits.Current.Bytes) return Results.StatusCode(413);
     var next = board with { Revision = Guid.NewGuid() };
     return await store.Replace(board.Revision, next, ct)
         ? Results.Ok(next)
