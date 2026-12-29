@@ -15,6 +15,8 @@ export type EventItem = {
   route?: 'companies' | 'offers'
   index: number
   time?: number
+  ends?: number
+  conflict?: boolean
   task?: number
   round?: number
   match?: Match
@@ -42,6 +44,7 @@ export function agenda(items: ApplicationRow[], ranked: Match[], extra: EventIte
         const t = r.meeting ? instant(r.date, r.meeting) : null
         events.push({
           time: t?.getTime(),
+          ends: t && r.meeting ? t.getTime() + r.meeting.minutes * 60000 : undefined,
           day: t ? t.toLocaleDateString('sv-SE') : r.date,
           title:
             (t ? t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' : '') +
@@ -65,6 +68,16 @@ export function agenda(items: ApplicationRow[], ranked: Match[], extra: EventIte
     const day = match.listing.opening.expires?.slice(0, 10)
     if (day && !match.tracked && !match.until)
       events.push({ day, title: 'Listing expires', kind: 'Deadline', match, index: -1 })
+  }
+  let latest: EventItem | undefined
+  for (const e of events
+    .filter((e) => e.time !== undefined && e.ends !== undefined)
+    .sort((a, b) => a.time! - b.time!)) {
+    if (latest && latest.ends! > e.time!) {
+      latest.conflict = true
+      e.conflict = true
+    }
+    if (!latest || e.ends! > latest.ends!) latest = e
   }
   return events.sort(
     (a, b) => a.day.localeCompare(b.day) || (a.time ?? Infinity) - (b.time ?? Infinity),

@@ -1,3 +1,4 @@
+import type { Story } from './Stories.tsx'
 import { Learning } from './Learning.tsx'
 import { shiftDay } from './agenda.ts'
 import { trends } from './skillDemand.ts'
@@ -32,6 +33,7 @@ export function SkillInsights({
   const [title, role] = useState('')
   const [region, location] = useState('')
   const { data } = useCareer()
+  const stories = Object.values(data.stories?.values ?? {}).map((v) => JSON.parse(v) as Story)
   const [manual, declareSkills] = useState('')
   const [selected, select] = useState('')
   const [all, expand] = useState(false)
@@ -246,13 +248,40 @@ export function SkillInsights({
                   )}
                 </div>
                 <div className="learning">
+                  <h3>Evidence and interview practice</h3>
+                  <p>
+                    Mentions alone do not establish proficiency. Match skills to a project example
+                    with an action and outcome in Profile.
+                  </p>
+                  {rows.slice(0, 12).map((r) => {
+                    const examples = stories.filter(
+                      (q) => q.skill.trim().toLowerCase() === r.skill.toLowerCase(),
+                    )
+                    const prove = examples.some((q) => q.action.trim() && q.result.trim())
+                    const practice = examples.some((q) => !q.result.trim())
+                    return (
+                      <p key={r.skill}>
+                        <b>{r.skill}</b> · {r.required} required / {total} postings ·{' '}
+                        {practice
+                          ? 'Practice an unanswered question'
+                          : prove
+                            ? 'Project example recorded'
+                            : evidence.has(r.skill)
+                              ? 'Resume mention · prepare an example'
+                              : declared.has(r.skill)
+                                ? 'Declared · add evidence'
+                                : 'Learn the basics'}
+                      </p>
+                    )
+                  })}
+                  <a href="#profile">Review interview examples</a>
                   <h3>{hasProfile ? 'What to learn next' : 'Learning priorities'}</h3>
                   <p>
                     {hasProfile
                       ? covered.length +
                         ' of ' +
                         rows.length +
-                        ' skills have evidence. ' +
+                        ' skills mentioned in your input. ' +
                         priorities.length +
                         ' to review.'
                       : 'Enter skills or select a resume for a personal comparison.'}
@@ -275,7 +304,7 @@ export function SkillInsights({
                   <p>Ranked by explicit requirements, then by posting count.</p>
                   {priorities.length === 0 && (
                     <p>
-                      All detected skills have evidence. Review the examples for depth and
+                      All detected skills appear in your input. Review the examples for depth and
                       experience requirements.
                     </p>
                   )}

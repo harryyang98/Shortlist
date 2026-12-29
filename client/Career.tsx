@@ -1,3 +1,4 @@
+import { Stories } from './Stories.tsx'
 import { useDraftGuard } from './useDraftGuard.ts'
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
 import { exchange } from './api.ts'
@@ -71,6 +72,7 @@ export function Career({
     <Context.Provider value={{ data, busy, save }}>
       {error && <p role="alert">{error}</p>}
       <Profile active={profile} />
+      <Stories active={profile} />
       {children}
     </Context.Provider>
   )

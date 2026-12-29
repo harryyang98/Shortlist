@@ -362,3 +362,5 @@ html{scroll-padding-bottom:75px}
  .print-copy section{font:11pt/1.45 Arial,sans-serif;orphans:3;widows:3;break-before:page}
  .print-copy section:first-child{break-before:auto}
 }
+
+fieldset input[type=checkbox]{width:auto;margin-right:8px}.records article,.records section,.learning{overflow-wrap:anywhere}
