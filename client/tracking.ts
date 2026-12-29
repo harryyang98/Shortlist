@@ -56,6 +56,7 @@ export function exampleRow(
     rejected,
     cooldownMonths: months,
     roleOnly: plan?.roleOnly ?? previous?.roleOnly ?? false,
+    submitted: plan?.setSubmitted ? plan.submitted : previous?.submitted,
     tasks: plan?.tasks ?? previous?.tasks ?? [],
     rounds: plan?.rounds ?? previous?.rounds ?? [],
     history:
@@ -65,24 +66,32 @@ export function exampleRow(
   }
 }
 
-export function cohort(rows: Pick<ApplicationRow, 'history'>[], from: string, to: string) {
+export function cohort(
+  rows: Pick<ApplicationRow, 'history' | 'submitted'>[],
+  from: string,
+  to: string,
+) {
   const metrics = { Interview: 0, Offer: 0, Rejected: 0 }
   let submitted = 0,
     unknown = 0
-  for (const { history } of rows) {
+  for (const { history, submitted: actual } of rows) {
     const i = history.findIndex((e) => kindOf(e.stage) === 'Applied' && e.at)
     const at = history[i]?.at
-    if (!at) {
+    if (!at && !actual) {
       unknown++
       continue
     }
-    const day = new Date(at).toISOString().slice(0, 10)
+    const day = actual ?? new Date(at!).toISOString().slice(0, 10)
     if ((from && day < from) || (to && day > to)) continue
     submitted++
     const later = new Set(
       history
-        .slice(i + 1)
-        .filter((e) => e.at)
+        .slice(actual ? 0 : i + 1)
+        .filter(
+          (e, k) =>
+            e.at &&
+            (!actual || e.at.slice(0, 10) > actual || (e.at.slice(0, 10) === actual && k > i)),
+        )
         .map((e) => kindOf(e.stage)),
     )
     for (const stage of Object.keys(metrics) as (keyof typeof metrics)[])

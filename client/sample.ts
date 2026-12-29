@@ -20,6 +20,12 @@ export function sampleBoard() {
   const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
   return sample.map((j) => {
     const row = exampleRow(j, undefined, true)
+    if (j.stage !== 'Saved') {
+      const at = (days: number) => new Date(now.getTime() - days * 86400000).toISOString()
+      row.history = [{ stage: 'Applied', at: at(14) }]
+      if (j.stage === 'Offer') row.history.push({ stage: 'Interview', at: at(7) })
+      if (j.stage !== 'Applied') row.history.push({ stage: j.stage, at: at(2) })
+    }
     if (j.stage === 'Interview')
       row.rounds = [
         {

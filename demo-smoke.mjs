@@ -37,7 +37,10 @@ try {
   await calendar.getByLabel('Next month').click()
   await calendar.getByText('No matching events on this day.').waitFor()
   await calendar.getByLabel('Previous month').click()
-  assert.equal(await calendar.locator('[aria-pressed=true]').getAttribute('aria-label'), selectedDay)
+  assert.equal(
+    await calendar.locator('[aria-pressed=true]').getAttribute('aria-label'),
+    selectedDay,
+  )
   await calendar.getByText('Today', { exact: true }).click()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)
   await navigate(page, 'Applications')
@@ -64,6 +67,7 @@ try {
   assert.equal(await rows.count(), 1)
 
   await navigate(page, 'Outcomes')
+  await page.getByText(/9 submissions in range/).waitFor()
   await page.getByRole('heading', { name: 'Submission outcomes' }).waitFor()
   assert.equal(await rows.count(), 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)

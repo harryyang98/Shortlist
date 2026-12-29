@@ -63,3 +63,19 @@ test('eligible reminders expire after seven calendar days and disappear on activ
   for (const stage of ['Saved', 'Applied', 'Interview', 'Offer'])
     assert.equal(show(stage, '2024-03-06'), false)
 })
+
+test('manual submission dates include backfilled outcomes but exclude earlier events', () => {
+  const row = {
+    submitted: '2026-02-02',
+    history: [
+      { stage: 'Interview', at: '2026-01-01T00:00:00Z' },
+      { stage: 'Offer', at: '2026-02-03T00:00:00Z' },
+    ],
+  }
+  assert.deepEqual(cohort([row], '2026-02-02', '2026-02-02'), {
+    submitted: 1,
+    unknown: 0,
+    metrics: { Interview: 0, Offer: 1, Rejected: 0 },
+  })
+  assert.equal(cohort([{ ...row, submitted: null }], '', '').unknown, 1)
+})

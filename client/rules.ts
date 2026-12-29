@@ -25,6 +25,8 @@ export type Round = {
   due: string | null
 }
 export type Plan = {
+  submitted: string | null
+  setSubmitted: boolean
   tasks: BoardTask[]
   cooldownMonths: number | null
   resumeId: string | null
@@ -34,6 +36,7 @@ export type Plan = {
   until: string | null
 }
 export type ApplicationRow = {
+  submitted?: string | null
   tasks?: BoardTask[]
   cooldownMonths?: number | null
   resumeId?: string | null

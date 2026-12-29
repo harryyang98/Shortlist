@@ -62,6 +62,7 @@ try {
     ['Saved', 'Interview'],
   )
   await button('Details for Engineer at Example Labs').click()
+  await page.getByLabel('Actual submission date').fill('2024-01-01')
   await button('+ Add task').click()
   await page.getByLabel('Task title').fill('Prepare references')
   await button('Mark done').click()
@@ -80,6 +81,7 @@ try {
     await fetch(origin + '/api/board', { headers: { 'X-Shortlist-View': 'dashboard' } })
   ).json()
   assert.equal(await stage.inputValue(), 'Rejected')
+  assert.equal(summary.items[0].submitted, '2024-01-01')
   assert.equal(summary.items[0].tasks[0].done, true)
   assert.equal(summary.items[0].cooldownMonths, 6)
   assert.equal(summary.items[0].rounds[0].notes, undefined)
