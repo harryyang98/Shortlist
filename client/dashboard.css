@@ -280,3 +280,5 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 html{scroll-padding-bottom:96px}
 .today{grid-template-columns:1fr}
 }
+
+.task-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}

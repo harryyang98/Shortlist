@@ -54,9 +54,9 @@ export function Today(props: ScheduleProps & { feed: string }) {
         <h2>
           Next seven days <small>{events.length}</small>
         </h2>
-        <p>Starting {today} · Includes overdue follow-ups and recent reapply dates.</p>
+        <p>Starting {today} · Includes overdue tasks and follow-ups and recent reapply dates.</p>
         {!events.length && (
-          <p>No scheduled actions. Add an interview or follow-up in application details.</p>
+          <p>No scheduled actions. Add a task, interview or follow-up in application details.</p>
         )}
         <EventList {...props} events={events} />
       </article>

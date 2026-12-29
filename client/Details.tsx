@@ -1,3 +1,4 @@
+import { Tasks, TaskActions } from './Tasks.tsx'
 import { kindOf } from './stages.ts'
 import { useStageName } from './StageOptions.tsx'
 import { ResumePanel } from './ResumePanel.tsx'
@@ -53,6 +54,7 @@ export function Details({
     rejected: row.rejected,
     roleOnly: row.roleOnly,
     until: job.until || null,
+    tasks: row.tasks ?? [],
     rounds: row.rounds,
   }
   const [plan, set] = useState<Plan>(initial)
@@ -167,6 +169,7 @@ export function Details({
           }}
         >
           <fieldset disabled={busy}>
+            <Tasks tasks={plan.tasks} today={today} change={(tasks) => set({ ...plan, tasks })} />
             <header>
               <h3>Interviews</h3>
               <button
@@ -243,10 +246,18 @@ export function Details({
                     <input
                       type="date"
                       value={r.due ?? ''}
-                      onChange={(e) => update(i, { due: e.target.value || null })}
+                      onChange={(e) => update(i, { done: false, due: e.target.value || null })}
                     />
                   </label>
                 </div>
+                {r.due && (
+                  <TaskActions
+                    today={today}
+                    due={r.due}
+                    done={!!r.done}
+                    change={(patch) => update(i, patch)}
+                  />
+                )}
                 <button
                   className="alert"
                   type="button"

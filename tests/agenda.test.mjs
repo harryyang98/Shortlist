@@ -16,3 +16,18 @@ test('Today keeps overdue follow-ups, skips cancelled and closed rounds and ends
     ['Follow-up', 'Interview'],
   )
 })
+
+test('open tasks persist past due while completed tasks and follow-ups leave the agenda', () => {
+  const row = {
+    job: blank,
+    tasks: [
+      { title: 'Call', due: '2026-01-01', done: false },
+      { title: 'Email', due: '2026-01-01', done: true },
+    ],
+    rounds: [{ status: 'Completed', due: '2026-02-01', done: true }],
+  }
+  assert.deepEqual(
+    upcoming(agenda([row], []), '2026-04-01').map((e) => e.title),
+    ['Call'],
+  )
+})

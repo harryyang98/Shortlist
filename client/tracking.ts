@@ -56,6 +56,7 @@ export function exampleRow(
     rejected,
     cooldownMonths: months,
     roleOnly: plan?.roleOnly ?? previous?.roleOnly ?? false,
+    tasks: plan?.tasks ?? previous?.tasks ?? [],
     rounds: plan?.rounds ?? previous?.rounds ?? [],
     history:
       previous?.job.stage === job.stage
