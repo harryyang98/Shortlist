@@ -1,4 +1,4 @@
-import { ResumeOutcomes } from './Breakdown.tsx'
+import { Analytics, ResumeOutcomes } from './Breakdown.tsx'
 import { useStageName } from './StageOptions.tsx'
 import { useState } from 'react'
 import { cohort } from './tracking.ts'
@@ -54,6 +54,7 @@ export function Insights({
               </span>
             </div>
           ))}
+          {active && submitted > 0 && <Analytics {...{ items, from, to }} />}
           {active && submitted > 0 && <ResumeOutcomes {...{ items, from, to, demo }} />}
         </>
       )}

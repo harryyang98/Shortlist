@@ -67,6 +67,21 @@ export function exampleRow(
   }
 }
 
+export function submission({
+  history,
+  submitted: actual,
+}: Pick<ApplicationRow, 'history' | 'submitted'>) {
+  const index = history.findIndex((e) => kindOf(e.stage) === 'Applied' && e.at)
+  const at = history[index]?.at
+  const day = actual ?? (at ? new Date(at).toISOString().slice(0, 10) : '')
+  const later = history.filter(
+    (e, k) =>
+      day &&
+      e.at &&
+      (actual ? e.at.slice(0, 10) > day || (e.at.slice(0, 10) === day && k > index) : k > index),
+  )
+  return { day, later }
+}
 export function cohort(
   rows: Pick<ApplicationRow, 'history' | 'submitted'>[],
   from: string,
@@ -75,26 +90,15 @@ export function cohort(
   const metrics = { Interview: 0, Offer: 0, Rejected: 0 }
   let submitted = 0,
     unknown = 0
-  for (const { history, submitted: actual } of rows) {
-    const i = history.findIndex((e) => kindOf(e.stage) === 'Applied' && e.at)
-    const at = history[i]?.at
-    if (!at && !actual) {
+  for (const row of rows) {
+    const { day, later: events } = submission(row)
+    if (!day) {
       unknown++
       continue
     }
-    const day = actual ?? new Date(at!).toISOString().slice(0, 10)
     if ((from && day < from) || (to && day > to)) continue
     submitted++
-    const later = new Set(
-      history
-        .slice(actual ? 0 : i + 1)
-        .filter(
-          (e, k) =>
-            e.at &&
-            (!actual || e.at.slice(0, 10) > actual || (e.at.slice(0, 10) === actual && k > i)),
-        )
-        .map((e) => kindOf(e.stage)),
-    )
+    const later = new Set(events.map((e) => kindOf(e.stage)))
     for (const stage of Object.keys(metrics) as (keyof typeof metrics)[])
       if (later.has(stage)) metrics[stage]++
   }

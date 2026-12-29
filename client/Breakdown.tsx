@@ -1,3 +1,5 @@
+import { submission } from './tracking.ts'
+import { postingHost, funnel } from './outcomes.ts'
 import { breakdown } from './outcomes.ts'
 import type { ApplicationRow } from './rules.ts'
 import { useEffect, useState } from 'react'
@@ -15,7 +17,7 @@ export function Breakdown({
     <div className="breakdown">
       {rows.map((r) => (
         <div key={r.id}>
-          <strong>{labels[r.id] ?? r.id}</strong>
+          <strong>{Object.hasOwn(labels, r.id) ? labels[r.id] : r.id}</strong>
           <p>
             {r.submitted} submitted {r.submitted < 5 ? ' · Small sample' : ''}
           </p>
@@ -66,5 +68,45 @@ export function ResumeOutcomes({ demo, ...props }: Props & { demo: boolean }) {
         </p>
       )}
     </>
+  )
+}
+
+const groups: Record<string, (r: ApplicationRow) => string> = {
+  'Submission month': (r) => submission(r).day.slice(0, 7),
+  'Posting site': postingHost,
+  'Job title': (r) => r.job.role,
+  Company: (r) => r.job.company,
+}
+export function Analytics(props: Props) {
+  const [by, set] = useState('Submission month')
+  const { interviewed, offers, waiting, earlyRejections } = funnel(
+    props.items,
+    props.from,
+    props.to,
+  )
+  return (
+    <section>
+      <h3>Conversion analysis</h3>
+      <p>
+        {offers} offers after {interviewed} recorded interviews ·{' '}
+        {interviewed ? Math.round((offers * 100) / interviewed) + '%' : 'No rate available'}
+      </p>
+      <p>
+        {waiting} still applied without a recorded interview · {earlyRejections} rejected with no
+        recorded interview.
+      </p>
+      <label>
+        Compare by
+        <select value={by} onChange={(e) => set(e.target.value)}>
+          {Object.keys(groups).map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </label>
+      {by === 'Posting site' && (
+        <p>Based on the posting URL. It may differ from the referral source.</p>
+      )}
+      <Breakdown {...props} group={groups[by]} />
+    </section>
   )
 }
