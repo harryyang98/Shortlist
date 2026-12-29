@@ -84,6 +84,10 @@ function Profile({ active }: { active: boolean }) {
     <article>
       <h2>Career profile</h2>
       <p>
+        Skills uses your saved proficiency list. <a href="#discover">Open Discover</a> to copy these
+        targets under Ranking preferences & reminders. You can adjust them before saving.
+      </p>
+      <p>
         Only include experience you can verify. Enter one skill per line with your level, for
         example React · Advanced.
       </p>

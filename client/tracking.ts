@@ -57,6 +57,25 @@ export function exampleRow(
     rejected,
     cooldownMonths: months,
     roleOnly: plan?.roleOnly ?? previous?.roleOnly ?? false,
+    channel: plan?.channel ?? previous?.channel,
+    referral: plan?.referral ?? previous?.referral,
+    referenceCode: plan?.referenceCode ?? previous?.referenceCode,
+    packets:
+      plan?.capture ||
+      (!seed && !previous?.packets?.length && (kindOf(job.stage) === 'Applied' || plan?.submitted))
+        ? [
+            ...(previous?.packets ?? []),
+            {
+              version: (previous?.version ?? 0) + 1,
+              recorded: now,
+              company: job.company,
+              role: job.role,
+              posting: job.jd,
+              channel: plan?.channel ?? previous?.channel ?? '',
+              resumeId: plan ? plan.resumeId : previous?.resumeId,
+            },
+          ]
+        : previous?.packets,
     deadline: plan?.setDeadline ? plan.deadline : previous?.deadline,
     submitted: plan?.setSubmitted ? plan.submitted : previous?.submitted,
     resumeId: plan ? plan.resumeId : previous?.resumeId,

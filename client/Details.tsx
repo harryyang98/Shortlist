@@ -1,3 +1,6 @@
+import { Submission } from './Submission.tsx'
+import { MeetingEditor } from './MeetingEditor.tsx'
+import { instant } from './meeting.ts'
 import { InterviewPrep } from './InterviewPrep.tsx'
 import { Tasks, TaskActions } from './Tasks.tsx'
 import { kindOf } from './stages.ts'
@@ -31,6 +34,7 @@ const empty: Round = {
 }
 
 export function Details({
+  editJob,
   reapply,
   libraryChanged,
   personal,
@@ -38,6 +42,7 @@ export function Details({
   close,
   save,
 }: {
+  editJob: () => void
   reapply: () => void
   libraryChanged: () => void
   personal: boolean
@@ -55,6 +60,10 @@ export function Details({
     rejected: row.rejected,
     roleOnly: row.roleOnly,
     until: job.until || null,
+    channel: row.channel ?? '',
+    referral: row.referral ?? '',
+    referenceCode: row.referenceCode ?? '',
+    capture: false,
     deadline: row.deadline ?? null,
     setDeadline: true,
     submitted: row.submitted ?? null,
@@ -116,10 +125,36 @@ export function Details({
               New application here
             </button>
           )}
+          <button disabled={busy || dirty} onClick={editJob}>
+            Edit job
+          </button>
           <button disabled={busy} onClick={cancel}>
             Close
           </button>
         </header>
+        <div className="jump">
+          {['Materials', 'Submission', 'Tasks', 'Interviews', 'Reapplication'].map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                const el = ref.current?.querySelector<HTMLElement>(
+                  [
+                    '.resume summary',
+                    'input[name=submitted]',
+                    '#tasks-heading',
+                    '#rounds-heading',
+                    '#reapply-heading',
+                  ][i],
+                )
+                el?.scrollIntoView({ block: 'center' })
+                el?.focus({ preventScroll: true })
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <section className="timeline">
           {row.history.map((h, i) => (
             <div key={i}>
@@ -154,6 +189,10 @@ export function Details({
           onSubmit={async (e) => {
             e.preventDefault()
             if (busy || resumeDirty || (conflict && !resolved)) return
+            if (plan.rounds.some((r) => r.meeting?.time && !instant(r.date, r.meeting))) {
+              warn('Check interview time and time zone.')
+              return
+            }
             const clearing = !!row.rejected && !plan.rejected
             if (
               clearing &&
@@ -179,6 +218,7 @@ export function Details({
               <input
                 type="date"
                 min="0001-01-02"
+                name="submitted"
                 max={plan.rejected && plan.rejected < today ? plan.rejected : today}
                 value={plan.submitted ?? ''}
                 onChange={(e) => set({ ...plan, submitted: e.target.value || null })}
@@ -198,9 +238,12 @@ export function Details({
               />
             </label>
             <p>Reminders stop after submission. Dates follow the listing calendar day.</p>
+            <Submission row={row} plan={plan} set={set} personal={personal} />
             <Tasks tasks={plan.tasks} today={today} change={(tasks) => set({ ...plan, tasks })} />
             <header>
-              <h3>Interviews</h3>
+              <h3 id="rounds-heading" tabIndex={-1}>
+                Interviews
+              </h3>
               <button
                 type="button"
                 disabled={plan.rounds.length >= 30}
@@ -253,6 +296,12 @@ export function Details({
                     />
                   </label>
                 </div>
+                <MeetingEditor
+                  round={r}
+                  title={job.company + ' · ' + job.role + ' · ' + r.kind}
+                  version={row.version + (changed ? 1 : 0)}
+                  update={(meeting) => update(i, { meeting })}
+                />
                 <InterviewPrep round={r} jd={job.jd} edit={(notes) => update(i, { notes })} />
                 <label>
                   Interview notes
@@ -297,7 +346,9 @@ export function Details({
                 </button>
               </fieldset>
             ))}
-            <h3>Reapplication</h3>
+            <h3 id="reapply-heading" tabIndex={-1}>
+              Reapplication
+            </h3>
             {conflict && !resolved && (
               <div role="alert">
                 <p>

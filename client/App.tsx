@@ -576,6 +576,13 @@ function App({ expired = false }: { expired?: boolean }) {
       )}
       {detail !== null && (
         <Details
+          editJob={() => {
+            const index = items?.findIndex((r) => r.id === detail.id) ?? -1
+            if (index >= 0) {
+              showDetail(null)
+              edit(index)
+            }
+          }}
           libraryChanged={() => invalidateLibrary((n) => n + 1)}
           personal={!publicDemo && !demo}
           row={detail}

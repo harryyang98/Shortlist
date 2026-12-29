@@ -69,6 +69,12 @@ try {
   await button('Mark done').click()
   await button('+ Add round').click()
   await page.getByLabel('Interview date').fill('2024-02-29')
+  await page.getByText('Time, meeting and calendar export').click()
+  await page.getByLabel('Start time').fill('09:30')
+  await page.getByLabel('Time zone').selectOption('UTC')
+  await page.getByLabel('Meeting link').fill('https://example.org/room')
+  await page.getByText('Submission materials · 0').click()
+  await page.getByLabel('Application channel').fill('Referral')
   await page.getByLabel('Interview notes').fill('Prepare a portfolio walkthrough')
   await page.getByLabel('Follow-up action').fill('Send thanks')
   await page.getByLabel('Follow-up date').fill('2024-03-01')
@@ -77,12 +83,19 @@ try {
   await page.getByLabel('Months after rejection').fill('6')
   await page.getByLabel('Scope').selectOption('role')
   await button('Save details').click()
-  await page.locator('dialog.detail').waitFor({state:'detached'})
+  await page.locator('dialog.detail').waitFor({ state: 'detached' })
   assert.equal(await page.getByText(/Follow up ·/).count(), 0)
   const summary = await (
     await fetch(origin + '/api/board', { headers: { 'X-Shortlist-View': 'dashboard' } })
   ).json()
   assert.equal(await stage.inputValue(), 'Rejected')
+  assert.equal(summary.items[0].rounds[0].meeting.time, '09:30')
+  const packet = summary.items[0].packets[0]
+  assert.equal(packet.channel, 'Referral')
+  assert.equal(
+    (await (await fetch(path + '/' + row.id + '/packets/' + packet.version)).json()).channel,
+    'Referral',
+  )
   assert.equal(summary.items[0].deadline, '2024-02-01')
   assert.equal(summary.items[0].submitted, '2024-01-01')
   assert.equal(summary.items[0].tasks[0].done, true)
