@@ -77,6 +77,25 @@ jobs:
           db() { docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U shortlist -d "shortlist_test_member_$1" -Atc "$2"; }
           test "$(db alpha 'SELECT (SELECT count(*) FROM shortlist.resumes)+(SELECT count(*) FROM shortlist.applications)')" = 0
           test "$(db beta "SELECT count(*) FROM shortlist.resumes WHERE body NOT LIKE '%synthetic account%'")" = 1
+      - name: Rehearse private release and recovery on a fresh PostgreSQL cluster
+        run: |
+          node ops/check-private.mjs http://127.0.0.1:5190
+          export SHORTLIST_MEMBERS="$(node tests/accounts.mjs config)" SHORTLIST_KEY_DIR="$RUNNER_TEMP/keys"
+          docker compose -f compose.yaml -f compose.private.yaml config --quiet
+          dest="$RUNNER_TEMP/shortlist-test-dumps"
+          bash ops/backup-private.sh "$dest" shortlist_test
+          (cd "$dest" && sha256sum -c SHA256SUMS)
+          docker compose up -d --wait account-restore-db
+          restore() { docker compose exec -T account-restore-db "$@"; }
+          for name in shortlist_test shortlist_test_member_alpha shortlist_test_member_beta; do
+            if [ "$name" != shortlist_test ]; then restore createdb -U shortlist "$name"; fi
+            restore pg_restore --exit-on-error --single-transaction -U shortlist -d "$name" < "$dest/$name.dump"
+          done
+          docker compose exec -d -e "DATABASE_URL=Host=account-restore-db;Database=shortlist_test;Username=shortlist;Password=$POSTGRES_PASSWORD" accounts dotnet Shortlist.dll --urls http://0.0.0.0:8081
+          export TEST_ORIGIN=http://127.0.0.1:5191
+          curl --retry 12 --retry-all-errors --retry-delay 1 -fsS "$TEST_ORIGIN/health"
+          node ops/check-private.mjs "$TEST_ORIGIN"
+          node tests/accounts.mjs restored
       - if: failure()
         run: docker compose logs
       - if: always()
