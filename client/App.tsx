@@ -1,3 +1,5 @@
+import { changeEvent } from './actions.ts'
+import type { EventItem } from './agenda.ts'
 import { kindOf } from './stages.ts'
 import { matchesAction, changeDue, actions } from './actions.ts'
 import { Offers } from './Offers.tsx'
@@ -67,6 +69,8 @@ function App({ expired = false }: { expired?: boolean }) {
   const options = demo ? sampleStages : catalog.stages
   const [stage, byStage] = useState('')
   const [skill, bySkill] = useState('')
+  const [chosen, selectRows] = useState<string[]>([])
+  const [focusEvent, focusOn] = useState<EventItem>()
   const [action, byAction] = useState('')
   const [undo, setUndo] = useState<ApplicationRow[]>([])
   const [query, search] = useState('')
@@ -89,6 +93,7 @@ function App({ expired = false }: { expired?: boolean }) {
   const sampleJobs = useMemo(() => examples.map((x) => x.job), [examples])
   const jobs = demo ? sampleJobs : snapshot?.kind === 'ready' ? snapshot.board.jobs : []
   const filter = (s = '', k = '') => {
+    selectRows([])
     byAction('')
     byStage(s)
     bySkill(k)
@@ -211,7 +216,8 @@ function App({ expired = false }: { expired?: boolean }) {
     }
   }
 
-  async function openDetails(i: number) {
+  async function openDetails(i: number, event?: EventItem) {
+    focusOn(event)
     const row = items?.[i]
     if (!row || busy) return
     if (demo) return showDetail(row)
@@ -290,10 +296,47 @@ function App({ expired = false }: { expired?: boolean }) {
   }, [jobs])
   const skills = useMemo(() => jobs.map((j) => hits(j.jd)), [jobs])
 
+  async function quick(event: EventItem, postpone: boolean) {
+    const row = items?.[event.index]
+    if (
+      !row ||
+      busy ||
+      !confirm(
+        (event.kind === 'Deadline'
+          ? 'Clear deadline'
+          : postpone
+            ? 'Postpone one day'
+            : 'Complete') +
+          ' · ' +
+          event.title +
+          ' · ' +
+          row.job.company +
+          '?',
+      )
+    )
+      return
+    lock(true)
+    try {
+      const full = demo ? row : await loadDetails(row)
+      const plan = changeEvent(full, event, today, postpone)
+      if (full.rejected && !['Rejected', 'Closed'].includes(kindOf(full.job.stage)))
+        throw Error('Resolve the rejection in Details first.')
+      if (demo)
+        update(examples.map((r) => (r === row ? exampleRow(r.job, r, false, today, plan) : r)))
+      else setSnapshot({ kind: 'ready', board: await saveTracking(board!, full, plan, false) })
+      say('Updated ' + full.job.company)
+    } catch (e) {
+      say((e as Error).message)
+    } finally {
+      lock(false)
+    }
+  }
   async function batch(mode: 'complete' | 'postpone' | 'undo') {
     if (busy || !items) return
     const restore = mode === 'undo'
-    const targets = restore ? undo : visible.map((v) => items[v.i])
+    const targets = restore
+      ? undo
+      : visible.map((v) => items[v.i]).filter((r) => chosen.includes(r.id))
     if (
       !targets.length ||
       !confirm(
@@ -350,6 +393,7 @@ function App({ expired = false }: { expired?: boolean }) {
       if (demo) update(next)
       else setSnapshot({ kind: 'ready', board: current! })
       setUndo(restore ? targets.slice(count) : previous)
+      selectRows(restore ? [] : targets.slice(count).map((r) => r.id))
       lock(false)
     }
   }
@@ -521,6 +565,7 @@ function App({ expired = false }: { expired?: boolean }) {
               changed={() => invalidateLibrary((n) => n + 1)}
             />
             <Discovery
+              quick={quick}
               details={openDetails}
               page={page}
               libraryRevision={libraryRevision}
@@ -550,52 +595,71 @@ function App({ expired = false }: { expired?: boolean }) {
               <h2>
                 Applications <small>{visible.length}</small>
               </h2>
-              <div className="controls filters">
-                <select
-                  aria-label="Filter company"
-                  value={company}
-                  onChange={(e) => byCompany(e.target.value)}
-                >
-                  <option value="">All companies</option>
-                  {companies.map(([key, group]) => (
-                    <option value={key} key={key}>
-                      {group.name} ({group.count})
-                    </option>
-                  ))}
-                </select>
-                {items && (
+              <details className="filter-panel" open>
+                <summary>Filters</summary>
+                <div className="controls filters">
                   <select
-                    aria-label="Filter next action"
-                    value={action}
-                    onChange={(e) => byAction(e.target.value)}
+                    aria-label="Filter company"
+                    value={company}
+                    onChange={(e) => byCompany(e.target.value)}
                   >
-                    <option value="">All actions</option>
-                    <option value="due">Due or overdue</option>
-                    <option value="late">Overdue only</option>
-                    {[7, 14, 30].map((n) => (
-                      <option key={n} value={n}>
-                        No response recorded · {n}+ days
+                    <option value="">All companies</option>
+                    {companies.map(([key, group]) => (
+                      <option value={key} key={key}>
+                        {group.name} ({group.count})
                       </option>
                     ))}
                   </select>
-                )}
-                <input
-                  type="search"
-                  placeholder="Search company, role or notes"
-                  aria-label="Search"
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                />
-                <select
-                  value={stage}
-                  aria-label="Filter stage"
-                  onChange={(e) => byStage(e.target.value)}
-                >
-                  <option value="">All stages</option>
-                  <StageChoices />
-                </select>
-              </div>
+                  {items && (
+                    <select
+                      aria-label="Filter next action"
+                      value={action}
+                      onChange={(e) => {
+                        selectRows([])
+                        byAction(e.target.value)
+                      }}
+                    >
+                      <option value="">All actions</option>
+                      <option value="due">Due or overdue</option>
+                      <option value="expired">Expired saved postings</option>
+                      <option value="late">Overdue only</option>
+                      {[7, 14, 30].map((n) => (
+                        <option key={n} value={n}>
+                          No response recorded · {n}+ days
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <input
+                    type="search"
+                    placeholder="Search company, role or notes"
+                    aria-label="Search"
+                    value={query}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                  <select
+                    value={stage}
+                    aria-label="Filter stage"
+                    onChange={(e) => byStage(e.target.value)}
+                  >
+                    <option value="">All stages</option>
+                    <StageChoices />
+                  </select>
+                </div>
+              </details>
             </header>
+            {items && action && (
+              <p className="active-filter">
+                Next action ·{' '}
+                {Number(action)
+                  ? 'No response recorded · ' + action + '+ days'
+                  : action === 'due'
+                    ? 'Due or overdue'
+                    : action === 'late'
+                      ? 'Overdue only'
+                      : 'Expired saved postings'}
+              </p>
+            )}
             {items && ['due', 'late'].includes(action) && visible.length > 0 && (
               <div>
                 <p>
@@ -609,10 +673,49 @@ function App({ expired = false }: { expired?: boolean }) {
                   )}{' '}
                   tasks and follow-ups across {visible.length} filtered applications
                 </p>
-                <button disabled={busy} onClick={() => batch('complete')}>
-                  Complete filtered actions
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={visible.every((v) => chosen.includes(items[v.i].id))}
+                    onChange={(e) =>
+                      selectRows(e.target.checked ? visible.map((v) => items[v.i].id) : [])
+                    }
+                  />
+                  Select all filtered applications
+                </label>
+                {visible.map(({ i }) => {
+                  const r = items[i]
+                  return (
+                    <label className="batch-choice" key={r.id}>
+                      <input
+                        type="checkbox"
+                        checked={chosen.includes(r.id)}
+                        onChange={(e) =>
+                          selectRows(
+                            e.target.checked
+                              ? [...chosen, r.id]
+                              : chosen.filter((id) => id !== r.id),
+                          )
+                        }
+                      />
+                      {r.job.company} · {r.job.role} —{' '}
+                      {actions(r)
+                        .filter((a) => (action === 'late' ? a.due < today : a.due <= today))
+                        .map((a) => a.due + ' ' + a.title)
+                        .join(', ')}
+                    </label>
+                  )
+                })}
+                <button
+                  disabled={busy || !visible.some((v) => chosen.includes(items[v.i].id))}
+                  onClick={() => batch('complete')}
+                >
+                  Complete selected actions
                 </button>{' '}
-                <button disabled={busy} onClick={() => batch('postpone')}>
+                <button
+                  disabled={busy || !visible.some((v) => chosen.includes(items[v.i].id))}
+                  onClick={() => batch('postpone')}
+                >
                   Postpone until tomorrow
                 </button>
               </div>
@@ -620,7 +723,7 @@ function App({ expired = false }: { expired?: boolean }) {
             {items && Number(action) > 0 && (
               <p>
                 Applied with a known submission date and no recorded interview or later outcome.
-                Inbox replies are not tracked.
+                Manually logged replies and calls end the wait. No inbox access.
               </p>
             )}
             {!!undo.length && (
@@ -707,6 +810,7 @@ function App({ expired = false }: { expired?: boolean }) {
       )}
       {detail !== null && (
         <Details
+          focusEvent={focusEvent}
           editJob={() => {
             const index = items?.findIndex((r) => r.id === detail.id) ?? -1
             if (index >= 0) {

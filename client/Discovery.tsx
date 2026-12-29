@@ -56,6 +56,7 @@ async function get<T>(url: string): Promise<T> {
   return JSON.parse(new TextDecoder().decode(bytes))
 }
 export function Discovery({
+  quick,
   page,
   details,
   libraryRevision,
@@ -66,7 +67,8 @@ export function Discovery({
   review,
   busy,
 }: {
-  details: (i: number) => void
+  quick: import('./Today.tsx').ScheduleProps['quick']
+  details: import('./Today.tsx').ScheduleProps['details']
   page: Page
   libraryRevision: number
   demo: boolean
@@ -216,13 +218,13 @@ export function Discovery({
     <>
       {page === 'today' && (
         <Today
-          {...{ items, ranked, today, busy, details, review, extra }}
+          {...{ items, ranked, today, busy, details, review, extra, quick }}
           feed={error || (!data ? 'Checking sources…' : '')}
         />
       )}
       <Calendar
         active={page === 'calendar'}
-        {...{ items, ranked, today, busy, details, review, extra }}
+        {...{ items, ranked, today, busy, details, review, extra, quick }}
       />
       <SkillInsights
         open={page === 'skills'}
@@ -315,6 +317,29 @@ export function Discovery({
                 ))}
               </select>
             </label>
+            <fieldset>
+              <legend>Required for daily picks</legend>
+              <p>
+                Unchecked fields are preferences. Unknown required conditions stay in All openings
+                for review. Work eligibility always requires manual review.
+              </p>
+              {(['cad', 'location', 'mode', 'authorization'] as const).map((key, i) => (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={(p.required ?? []).includes(key)}
+                    onChange={(e) =>
+                      change({
+                        required: e.target.checked
+                          ? [...(p.required ?? []), key]
+                          : (p.required ?? []).filter((k) => k !== key),
+                      })
+                    }
+                  />
+                  {['Salary', 'Region', 'Arrangement', 'Eligibility'][i]} required
+                </label>
+              ))}
+            </fieldset>
             {!demo &&
               (versions.length ? (
                 <label>

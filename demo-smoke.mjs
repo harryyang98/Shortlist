@@ -42,6 +42,7 @@ try {
   const dueRows = await page.locator('.row').count()
   assert.ok(dueRows > 0)
   page.once('dialog', (d) => d.accept())
+  await page.getByLabel('Select all filtered applications').check()
   await page.getByText('Postpone until tomorrow').click()
   await page.getByText(/Undo batch/).waitFor()
   assert.equal(await page.locator('.row').count(), 0)

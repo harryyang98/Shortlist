@@ -54,7 +54,7 @@ export function Tasks({
         const update = (patch: Partial<BoardTask>) =>
           change(tasks.map((t, j) => (j === i ? { ...t, ...patch } : t)))
         return (
-          <fieldset key={i} className="round">
+          <fieldset data-task="" key={i} className="round">
             <legend>
               {task.done ? 'Completed' : 'Open'} task {i + 1}
             </legend>

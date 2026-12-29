@@ -7,7 +7,7 @@ using Npgsql;
 record WatchInput(string Company, string Provider, string Board, bool Permitted);
 record Watch(Guid Id, string Company, string Source, DateTime Added);
 record ManualLead(string Company, string Role, string Url, string Location, string Description, string Platform);
-record Ranking(string Roles, string Skills, string Location, string Mode, string Cad, string Authorization, string Level, string[] Alerts, string Digest);
+record Ranking(string Roles, string Skills, string Location, string Mode, string Cad, string Authorization, string Level, string[] Alerts, string Digest,string[]? Required=null);
 record RankingInput(Ranking Preferences, Guid? ResumeId);
 
 static class Watchlist
@@ -110,6 +110,7 @@ static class Watchlist
     {
         var p = input.Preferences;
         if (p == null || new[] { p.Roles, p.Skills, p.Location, p.Authorization, p.Level }.Any(s => s == null || s.Length > 500 || s.Contains('\0')) ||
+            p.Required is {Length:>4} || p.Required?.Any(x=>x is not ("cad" or "mode" or "location" or "authorization"))==true ||
             p.Mode is not ("" or "Hybrid" or "On-site" or "Remote") || p.Digest is not ("" or "Daily" or "Weekly") ||
             p.Cad == null || !Regex.IsMatch(p.Cad, @"\A[0-9]{0,9}\z") || p.Alerts is not { Length: <= 5 } ||
             p.Alerts.Any(a => a is not ("New matches" or "Interviews" or "Follow-ups" or "Cooldowns" or "Deadlines"))) return Results.BadRequest();

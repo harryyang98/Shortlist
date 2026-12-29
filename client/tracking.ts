@@ -65,6 +65,7 @@ export function exampleRow(
     rejected,
     cooldownMonths: months,
     roleOnly: plan?.roleOnly ?? previous?.roleOnly ?? false,
+    communications: plan?.communications ?? previous?.communications,
     channel: plan?.channel ?? previous?.channel,
     referral: plan?.referral ?? previous?.referral,
     referenceCode: plan?.referenceCode ?? previous?.referenceCode,

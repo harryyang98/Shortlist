@@ -14,6 +14,7 @@ export type EventItem = {
   route?: 'companies' | 'offers'
   index: number
   time?: number
+  task?: number
   round?: number
   match?: Match
 }
@@ -25,8 +26,9 @@ export function agenda(items: ApplicationRow[], ranked: Match[], extra: EventIte
     items,
   )
   items.forEach(({ job, rounds, tasks }, index) => {
-    for (const task of tasks ?? [])
-      if (!task.done) events.push({ day: task.due, title: task.title, kind: 'Task', index })
+    for (const [taskIndex, task] of (tasks ?? []).entries())
+      if (!task.done)
+        events.push({ day: task.due, title: task.title, kind: 'Task', task: taskIndex, index })
     if (items[index].deadline && kindOf(job.stage) === 'Saved' && !items[index].submitted)
       events.push({ day: items[index].deadline!, title: 'Apply by', kind: 'Deadline', index })
     const closed = ['Closed', 'Rejected'].includes(kindOf(job.stage))
@@ -75,6 +77,7 @@ export function upcoming(events: EventItem[], today: string) {
       (e.day >= today ||
         e.kind === 'Follow-up' ||
         e.kind === 'Task' ||
+        (e.kind === 'Deadline' && !e.match) ||
         !!e.route ||
         (e.kind === 'Reapply' && e.day >= shiftDay(today, -6))),
   )

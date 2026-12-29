@@ -74,6 +74,9 @@ try {
   await page.getByLabel('Time zone').selectOption('UTC')
   await page.getByLabel('Meeting link').fill('https://example.org/room')
   await page.getByText('Submission materials · 0').click()
+  await page.getByText(/Communication history/).click()
+  await button('Log communication').click()
+  await page.getByLabel('Conversation notes').fill('First contact')
   await page.getByLabel('Application channel').fill('Referral')
   await page.getByLabel('Interview notes').fill('Prepare a portfolio walkthrough')
   await page.getByLabel('Follow-up action').fill('Send thanks')
@@ -89,6 +92,7 @@ try {
     await fetch(origin + '/api/board', { headers: { 'X-Shortlist-View': 'dashboard' } })
   ).json()
   assert.equal(await stage.inputValue(), 'Rejected')
+  assert.equal(summary.items[0].communications[0].note, 'First contact')
   assert.equal(summary.items[0].rounds[0].meeting.time, '09:30')
   const packet = summary.items[0].packets[0]
   assert.equal(packet.channel, 'Referral')
