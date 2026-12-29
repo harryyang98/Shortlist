@@ -27,6 +27,7 @@ export function Editor({
   close,
   submit,
   remove,
+  row,
 }: {
   dates: ReadonlyMap<string, string>
   busy: boolean
@@ -35,6 +36,7 @@ export function Editor({
   jobs: Job[]
   close: () => void
   submit: (job: Job) => SaveResult
+  row?: import('./rules.ts').ApplicationRow
   remove?: () => SaveResult
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -268,6 +270,7 @@ export function Editor({
       {prompt && (
         <EditorConfirmation
           action={prompt}
+          row={row}
           initial={initial}
           keep={() => ask(null)}
           confirm={confirm}

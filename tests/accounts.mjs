@@ -187,6 +187,38 @@ const copy = await (await call(a, letters, 'POST', letter)).json()
 assert.equal((await (await call(a, letters)).json()).versions[0].version, 2)
 assert.deepEqual((await (await call(b, letters)).json()).versions, [])
 assert.equal((await call(b, letters + '/' + copy.id, 'DELETE')).status, 404)
+const tracking = (patch) =>
+  call(
+    a,
+    jobs + '/' + id + '/tracking',
+    'PUT',
+    { rounds: [], resumeId: version.id, roleOnly: false, capture: true, ...patch },
+    { 'If-Match': '"1"' },
+  )
+assert.equal((await tracking({})).status, 400)
+assert.equal(
+  (
+    await tracking({
+      rounds: [
+        {
+          kind: 'Coding',
+          date: '2099-01-01',
+          status: 'Completed',
+          notes: '',
+          outcome: '',
+          followUp: '',
+        },
+      ],
+      capture: false,
+    })
+  ).status,
+  400,
+)
+assert.equal(
+  (await tracking({ setSubmitted: true, submitted: '2025-05-05', letterId: copy.id })).status,
+  204,
+)
+assert.equal((await call(b, jobs + '/' + id + '/packets/2')).status, 404)
 assert.equal((await call(a, letters + '/' + copy.id, 'DELETE')).status, 204)
 assert.equal(
   (await call(b, feeds + '/ranking', 'PUT', { preferences: ranking, resumeId: version.id })).status,
@@ -227,6 +259,13 @@ try {
   const data = JSON.parse(
     await (await import('node:fs/promises')).readFile(await (await download).path(), 'utf8'),
   )
+  const { verifyArchive } = await import('../client/archive.ts')
+  const restored = await verifyArchive(JSON.stringify(data))
+  assert.equal(restored.copies[0].body.letterText, letter.body)
+  assert.equal(restored.copies[0].body.letterId, copy.id)
+  assert.equal(restored.copies[0].body.resumeText, 'Private example text')
+  assert.equal(restored.copies[0].applicationId, id)
+  await assert.rejects(verifyArchive(JSON.stringify({ ...data, copies: [] })))
   assert.equal(data.ranking.resumeId, version.id)
   assert.equal(data.watches[0].id, watched.id)
   assert.equal(data.imports[0].manualId, imported.id)

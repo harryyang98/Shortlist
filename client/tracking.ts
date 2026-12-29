@@ -10,7 +10,14 @@ export function reopening(row: ApplicationRow, stage: string) {
   )
 }
 export function plannedStage(row: ApplicationRow, plan: Plan) {
-  if (!plan.rejected && plan.submitted && kindOf(row.job.stage) === 'Saved') return 'Applied'
+  if (
+    !plan.rejected &&
+    plan.setSubmitted !== false &&
+    plan.submitted &&
+    plan.submitted !== row.submitted &&
+    kindOf(row.job.stage) === 'Saved'
+  )
+    return 'Applied'
   if (
     !plan.rejected ||
     kindOf(row.job.stage) === 'Rejected' ||
@@ -43,6 +50,7 @@ export function exampleRow(
   }
   if (rejected && job.until && job.until < rejected)
     throw Error('Eligibility cannot precede rejection. Edit the reapply date first.')
+  const reset = previous && kindOf(previous.job.stage) !== 'Saved' && kindOf(job.stage) === 'Saved'
   const history = [...(previous?.history ?? [])]
   if (plan?.rejected && previous?.job.stage === job.stage) {
     const index = history.findLastIndex((h) => kindOf(h.stage) === 'Rejected')
@@ -63,8 +71,9 @@ export function exampleRow(
     packets:
       plan?.capture ||
       (!seed &&
-        !previous?.packets?.length &&
-        ((kindOf(job.stage) === 'Applied' && previous?.job.stage !== job.stage) || plan?.submitted))
+        !previous?.packets?.some((p) => !p.voided) &&
+        ((kindOf(job.stage) === 'Applied' && previous?.job.stage !== job.stage) ||
+          (plan?.submitted && plan.submitted !== previous?.submitted)))
         ? [
             ...(previous?.packets ?? []),
             {
@@ -77,9 +86,11 @@ export function exampleRow(
               resumeId: plan ? plan.resumeId : previous?.resumeId,
             },
           ]
-        : previous?.packets,
+        : reset
+          ? previous?.packets?.map((p) => ({ ...p, voided: true }))
+          : previous?.packets,
     deadline: plan?.setDeadline ? plan.deadline : previous?.deadline,
-    submitted: plan?.setSubmitted ? plan.submitted : previous?.submitted,
+    submitted: reset ? null : plan?.setSubmitted ? plan.submitted : previous?.submitted,
     resumeId: plan ? plan.resumeId : previous?.resumeId,
     tasks: plan?.tasks ?? previous?.tasks ?? [],
     rounds: plan?.rounds ?? previous?.rounds ?? [],
@@ -94,6 +105,7 @@ export function submission({
   history,
   submitted: actual,
 }: Pick<ApplicationRow, 'history' | 'submitted'>) {
+  history = history.slice(history.findLastIndex((h) => kindOf(h.stage) === 'Saved') + 1)
   const index = history.findIndex((e) => kindOf(e.stage) === 'Applied' && e.at)
   const at = history[index]?.at
   const day = actual ?? (at ? new Date(at).toISOString().slice(0, 10) : '')
@@ -104,6 +116,12 @@ export function submission({
       (actual ? e.at.slice(0, 10) > day || (e.at.slice(0, 10) === day && k > index) : k > index),
   )
   return { day, later }
+}
+export function attended(
+  r: ApplicationRow['rounds'][number],
+  today = new Date().toLocaleDateString('sv-SE'),
+) {
+  return r.status === 'Completed' && r.date <= today
 }
 export function cohort(
   rows: (Pick<ApplicationRow, 'history' | 'submitted'> & Partial<Pick<ApplicationRow, 'rounds'>>)[],
@@ -122,7 +140,7 @@ export function cohort(
     if ((from && day < from) || (to && day > to)) continue
     submitted++
     const later = new Set(events.map((e) => kindOf(e.stage)))
-    if (row.rounds?.some((r) => r.status === 'Completed' && r.date >= day)) later.add('Interview')
+    if (row.rounds?.some((r) => attended(r) && r.date >= day)) later.add('Interview')
     for (const stage of Object.keys(metrics) as (keyof typeof metrics)[])
       if (later.has(stage)) metrics[stage]++
   }

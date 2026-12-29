@@ -5,7 +5,7 @@ using System.Text.Json;
 record Meeting(Guid Id, string Time, string Zone, int Minutes, string Link, string Place, string Interviewer);
 record Interview(string Kind, DateOnly Date, string Status, string Notes, string Outcome, string FollowUp, DateOnly? Due, bool Done = false, Meeting? Meeting = null);
 record BoardTask(string Title, DateOnly Due, bool Done);
-record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId, int? CooldownMonths = null, BoardTask[]? Tasks = null, DateOnly? Submitted = null, bool SetSubmitted = false, DateOnly? Deadline = null, bool SetDeadline = false,string? Channel=null,string? ReferenceCode=null,string? Referral=null,bool Capture=false);
+record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId, int? CooldownMonths = null, BoardTask[]? Tasks = null, DateOnly? Submitted = null, bool SetSubmitted = false, DateOnly? Deadline = null, bool SetDeadline = false,string? Channel=null,string? ReferenceCode=null,string? Referral=null,bool Capture=false,Guid? LetterId=null);
 
 static class Tracking
 {
@@ -35,7 +35,7 @@ static class Tracking
                 plan.Rejected.Value.AddMonths(plan.CooldownMonths.Value) != plan.Until)))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["rejected"] = ["Check rejection date and calculated eligibility."] });
         if (plan.Until < plan.Rejected || plan.Rounds is not { Length: <= 30 } ||
-           plan.Rounds.Any(r => r == null || !ValidMeeting(r.Meeting,r.Date) || !Types.Contains(r.Kind) || r.Date == default ||
+           plan.Rounds.Any(r => r == null || (r.Status=="Completed" && r.Date>Lifecycle.Today(context.Request)) || !ValidMeeting(r.Meeting,r.Date) || !Types.Contains(r.Kind) || r.Date == default ||
            r.Status is not ("Scheduled" or "Completed" or "Cancelled") ||
            !Valid(r.Notes, 4000) || !Valid(r.Outcome, 500) || !Valid(r.FollowUp, 500)))
             return Results.ValidationProblem(new Dictionary<string, string[]> { { "tracking", ["Check interview fields and reapplication dates."] } });
@@ -47,6 +47,20 @@ static class Tracking
         var revision = (Guid)(await lockState.ExecuteScalarAsync(ct))!;
         var old = (await Applications.ValidationRows(db, ct, id)).SingleOrDefault();
         if (old == null || context.Request.Headers.IfMatch.ToString() != $"\"{old.Version}\"") return Results.StatusCode(412);
+        await using var prior=new NpgsqlCommand("""
+            SELECT submitted_on, EXISTS(SELECT 1 FROM shortlist.history h WHERE h.application_id=a.id AND h.occurred_at IS NOT NULL
+              AND split_part(h.stage,':',1)='Applied' AND h.version>coalesce((SELECT max(version) FROM shortlist.history WHERE application_id=a.id AND split_part(stage,':',1)='Saved'),0))
+            FROM shortlist.applications a WHERE id=$1
+            """,db);
+        prior.Parameters.AddWithValue(id);
+        await using var evidence=await prior.ExecuteReaderAsync(ct);
+        await evidence.ReadAsync(ct);
+        DateOnly? previousDate=evidence.IsDBNull(0)?null:evidence.GetFieldValue<DateOnly>(0);
+        var recorded=evidence.GetBoolean(1);
+        await evidence.CloseAsync();
+        var submitted=plan.SetSubmitted?plan.Submitted:previousDate;
+        if(plan.Capture && !submitted.HasValue && !recorded)return Results.BadRequest();
+        var newDate=submitted.HasValue && submitted!=previousDate;
         var stage = old.Job.Stage;
         var kind = StageKey.Kind(stage);
         if (plan.Rejected.HasValue)
@@ -55,7 +69,7 @@ static class Tracking
         }
         else if (old.Rejected.HasValue && (kind is "Rejected" or "Closed" || !Lifecycle.Confirmed(context.Request)))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["rejected"] = ["Reopen the application to remove its rejection date."] });
-        if (stage == old.Job.Stage && kind == "Saved" && plan.Submitted.HasValue) stage="Applied";
+        if (stage == old.Job.Stage && kind == "Saved" && newDate) stage="Applied";
         var next = old.Job with { Stage = stage, Until = plan.Until?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "" };
         if (BoardBytes.Size(next) > BoardBytes.Size(old.Job))
         {
@@ -85,7 +99,7 @@ static class Tracking
         foreach(var s in new[]{plan.Channel,plan.ReferenceCode,plan.Referral}) save.Parameters.AddWithValue(NpgsqlDbType.Text,(object?)s??DBNull.Value);
         try { if (await save.ExecuteNonQueryAsync(ct) != 1) return Results.StatusCode(412); }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation) { return Results.Conflict(); }
-        if(plan.Capture || plan.Submitted.HasValue) await Packets.Capture(db,workspace,id,plan.Capture,ct);
+        if((plan.Capture || newDate) && !await Packets.Capture(db,workspace,id,plan.Capture,ct,plan.LetterId)) return Results.BadRequest();
         if (stage != old.Job.Stage) await Lifecycle.Record(db, id, false, ct);
         else if (plan.Rejected != old.Rejected && plan.Rejected.HasValue)
         {

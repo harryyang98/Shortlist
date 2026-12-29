@@ -1,4 +1,5 @@
 import { planFor } from './actions.ts'
+import { submission } from './tracking.ts'
 import { Submission } from './Submission.tsx'
 import { MeetingEditor } from './MeetingEditor.tsx'
 import { instant } from './meeting.ts'
@@ -174,6 +175,14 @@ export function Details({
           onSubmit={async (e) => {
             e.preventDefault()
             if (busy || resumeDirty || (conflict && !resolved)) return
+            if (plan.rounds.some((r) => r.status === 'Completed' && r.date > today)) {
+              warn('Future interviews cannot be completed. Check the date or select Scheduled.')
+              return
+            }
+            if (plan.capture && !plan.submitted && !submission({ ...row, submitted: null }).day) {
+              warn('Record a submission before adding a copy.')
+              return
+            }
             if (plan.rounds.some((r) => r.meeting?.time && !instant(r.date, r.meeting))) {
               warn('Check interview time and time zone.')
               return
@@ -210,8 +219,10 @@ export function Details({
               />
             </label>
             <p>
-              Optional correction for Outcomes. Leave blank to use the first recorded application
-              date. Saving a date moves a Saved role to Applied.
+              {submission(row).day && 'Effective date · ' + submission(row).day + '. '} For
+              withdrawals choose Closed. To correct a mistaken submission return to Saved. Optional
+              correction for Outcomes. Leave blank to use the first recorded application date.
+              Saving a new date moves a Saved role to Applied.
             </p>
             <label>
               Application deadline
