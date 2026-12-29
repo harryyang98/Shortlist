@@ -1,3 +1,5 @@
+import { useCareer } from './Career.tsx'
+import { personalize } from './feedback.ts'
 import { Calendar } from './Calendar.tsx'
 import { Today } from './Today.tsx'
 import type { Page } from './Pages.tsx'
@@ -183,13 +185,15 @@ export function Discovery({
     if (requested) reload((n) => n + 1)
     requestLibrary(true)
   }
-  const ranked = useMemo(() => {
+  const career = useCareer()
+  const results = useMemo(() => {
     const body = versions.find((v) => v.id === resume)?.body ?? ''
     const history = historyIndex(jobs, body)
     return openings
       .map((row) => recommend(row, p, history, dates))
       .sort((a, b) => Number(a.tracked) - Number(b.tracked) || b.score - a.score)
   }, [openings, jobs, p, dates, resume, versions])
+  const { hidden, ranked } = personalize(results, career.data.feedback?.values ?? {})
   const notices = reminders(items, ranked, p, today)
   return (
     <>
@@ -361,7 +365,14 @@ export function Discovery({
             ))}
           </details>
         )}
-        <DiscoveryResults ranked={ranked} today={today} demo={demo} review={review} busy={busy} />
+        <DiscoveryResults
+          hidden={hidden}
+          ranked={ranked}
+          today={today}
+          demo={demo}
+          review={review}
+          busy={busy}
+        />
       </article>
     </>
   )
