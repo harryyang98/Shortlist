@@ -1,10 +1,10 @@
+import { validStage, standardStages, stageError, type Catalog } from './stages.ts'
 import { readSnapshot, type BoardRead } from './boardRead.ts'
 import {
   type Plan,
   type Job,
   type Board,
   type ApplicationRow,
-  stages,
   blank,
   checkSize,
   validate,
@@ -137,7 +137,7 @@ function parseRows(bytes: ArrayBuffer): Board {
       !Array.isArray(item.history) ||
       !item.history.length ||
       item.history.some(
-        (h) => !stages.includes(h.stage) || (h.at !== null && !Number.isFinite(Date.parse(h.at))),
+        (h) => !validStage(h.stage) || (h.at !== null && !Number.isFinite(Date.parse(h.at))),
       )
     )
       throw Error('Unexpected application metadata.')
@@ -257,6 +257,24 @@ export async function saveRows(board: Board, next: Job[], index: number | null, 
   } catch {
     throw Error('Saved, but refresh failed. Reload My board before making more changes.')
   }
+}
+export async function stageSettings(input?: Catalog): Promise<Catalog> {
+  const { bytes } = await exchange(
+    '/api/v1/stages',
+    input
+      ? {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        }
+      : {},
+  )
+  const data: Catalog = JSON.parse(new TextDecoder().decode(bytes))
+  if (!uuid.test(data.revision) || !Array.isArray(data.stages))
+    throw Error('Invalid stage settings.')
+  if (!data.stages.length) data.stages = standardStages
+  if (stageError(data.stages)) throw Error('Invalid stage settings.')
+  return data
 }
 export const loadBoard = () => request({ headers: dashboard })
 export async function storeBoard(revision: string, jobs: Job[]) {

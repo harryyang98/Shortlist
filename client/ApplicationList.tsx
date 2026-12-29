@@ -1,5 +1,7 @@
-import { eligible, recentEligibility, stages, type ApplicationRow, type Job } from './rules.ts'
-import { colors } from './Overview.tsx'
+import { eligible, recentEligibility, type ApplicationRow, type Job } from './rules.ts'
+import { colors } from './stages.ts'
+import { useContext } from 'react'
+import { StageContext, StageChoices } from './StageOptions.tsx'
 export function ApplicationList({
   visible,
   jobs,
@@ -23,6 +25,7 @@ export function ApplicationList({
   edit: (index: number, button: HTMLButtonElement) => void
   openDetails: (index: number) => void
 }) {
+  const stages = useContext(StageContext)
   return (
     <>
       {' '}
@@ -99,14 +102,12 @@ export function ApplicationList({
               disabled={busy}
               aria-label={j.company + ' stage'}
               value={j.stage}
-              style={{ borderLeft: '4px solid ' + colors[stages.indexOf(j.stage)] }}
+              style={{ borderLeft: '4px solid ' + stages.find((s) => s.id === j.stage)?.color }}
               onChange={(e) =>
                 save(jobs.map((x) => (x === j ? { ...j, stage: e.target.value } : x)))
               }
             >
-              {stages.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
+              <StageChoices />
             </select>
             <button
               aria-label={'Edit ' + j.role + ' at ' + j.company}

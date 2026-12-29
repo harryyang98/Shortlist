@@ -190,3 +190,29 @@ article,dialog{padding:16px}
 .watch{display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere;flex-wrap:wrap}
 .discovery .daily{display:flex;gap:8px;margin:16px 0 8px;flex-wrap:wrap}
 .discovery .daily button[aria-pressed=true]{border-color:#217669}
+
+.charts article{min-width:0}
+.customize{padding:5px 10px;color:#175f54;font-size:13px}
+.legend{min-width:0;max-height:315px;overflow:auto}
+.legend button{text-align:left;overflow-wrap:anywhere}
+.legend button i{flex:none;border:1px solid #0001}
+.legend span{flex:1}
+.stage-editor{width:min(570px,96%);padding:0}
+.stage-editor form{padding:20px;display:flex;flex-direction:column;max-height:88dvh}
+.stage-editor fieldset{min-width:0;overflow:auto;margin:16px 0 0;padding:0 4px 4px;border:0}
+.stage-fields{display:grid;grid-template-columns:42px minmax(0,1fr) 122px 34px;align-items:center;gap:10px;margin-bottom:9px}
+.stage-fields:first-child{position:sticky;top:0;background:white;padding:4px 0;font-size:12px;font-weight:600;color:#596b7d}
+.stage-fields input,.stage-fields select{width:100%;padding:8px}
+.stage-fields input[type=color]{height:39px;cursor:pointer;padding:3px;background:white}
+.stage-fields button{padding:4px;font-size:17px}
+.stage-kind{font-size:13px;color:#45586c}
+.stage-editor button:disabled{cursor:not-allowed}
+.stage-editor footer{border-top:1px solid #e0e6ed;padding-top:14px;margin-top:12px}
+@media(max-width:540px){
+.stage-editor form{padding:14px}
+.stage-fields{grid-template-columns:34px minmax(0,1fr) 88px 26px;gap:5px}
+.stage-fields input,.stage-fields select{font-size:13px;padding:6px 3px}
+.stage-fields:first-child{font-size:11px}
+.stage-editor h2{font-size:17px}
+.stage-editor header button{font-size:12px;padding:6px}
+}

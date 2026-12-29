@@ -1,19 +1,26 @@
-import { type Job, stages } from './rules.ts'
-export const colors = ['#6774ce', '#238676', '#e49c43', '#95ba53', '#cb6870', '#98a3ad']
+import { useContext } from 'react'
+import { StageContext } from './StageOptions.tsx'
+import { type Job } from './rules.ts'
+
 export function Overview({
+  customize,
+  busy,
   skills,
   jobs,
   stage,
   skill,
   filter,
 }: {
+  customize: () => void
+  busy: boolean
   skills: string[][]
   jobs: Job[]
   stage: string
   skill: string
   filter: (stage: string, skill: string) => void
 }) {
-  const totals = stages.map((s) => jobs.filter((j) => j.stage === s).length)
+  const stages = useContext(StageContext)
+  const totals = stages.map((s) => jobs.filter((j) => j.stage === s.id).length)
   const counts = new Map<string, number>()
   for (const matches of skills) {
     for (const name of matches) counts.set(name, (counts.get(name) ?? 0) + 1)
@@ -23,12 +30,17 @@ export function Overview({
   const wedges = totals.map((n, i) => {
     const start = angle
     angle += (360 * n) / (jobs.length || 1)
-    return colors[i] + ' ' + start + 'deg ' + angle + 'deg'
+    return stages[i].color + ' ' + start + 'deg ' + angle + 'deg'
   })
   return (
     <section className="charts">
       <article>
-        <h2>Application stages</h2>
+        <header>
+          <h2>Application stages</h2>
+          <button className="customize" type="button" disabled={busy} onClick={customize}>
+            Customize
+          </button>
+        </header>
         <div className="distribution">
           <button
             className="ring"
@@ -45,12 +57,12 @@ export function Overview({
           <div className="legend">
             {stages.map((s, i) => (
               <button
-                key={s}
-                aria-pressed={stage === s}
-                onClick={() => filter(stage === s ? '' : s, skill)}
+                key={s.id}
+                aria-pressed={stage === s.id}
+                onClick={() => filter(stage === s.id ? '' : s.id, skill)}
               >
-                <i style={{ background: colors[i] }} />
-                {s}
+                <i style={{ background: stages[i].color }} />
+                <span>{s.name}</span>
                 <strong>{totals[i]}</strong>
               </button>
             ))}

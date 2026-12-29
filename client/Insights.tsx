@@ -1,8 +1,10 @@
+import { useStageName } from './StageOptions.tsx'
 import { useState } from 'react'
 import { cohort } from './tracking.ts'
 import type { ApplicationRow } from './rules.ts'
 
 export function Insights({ items }: { items: ApplicationRow[] }) {
+  const name = useStageName()
   const [from, start] = useState(''),
     [to, end] = useState('')
   const { submitted, unknown, metrics } = cohort(items, from, to)
@@ -10,8 +12,8 @@ export function Insights({ items }: { items: ApplicationRow[] }) {
     <details className="insights">
       <summary>Submission outcomes</summary>
       <p>
-        First recorded Applied date · UTC · inclusive dates. Each application counts once per later
-        stage through today. Closed applications stay in the cohort.
+        First recorded {name('Applied')} date · UTC · inclusive dates. Each application counts once
+        per later stage through today. Custom stages count under their type.
       </p>
       <div className="pair">
         <label>
@@ -32,8 +34,8 @@ export function Insights({ items }: { items: ApplicationRow[] }) {
           </p>
           {Object.entries(metrics).map(([key, count]) => (
             <div className="metric" key={key}>
-              <strong>{key}</strong>
-              <progress value={count} max={submitted || 1} aria-label={key + ' count'} />
+              <strong>{name(key)}</strong>
+              <progress value={count} max={submitted || 1} aria-label={name(key) + ' count'} />
               <span>
                 {count} / {submitted} ·{' '}
                 {submitted ? Math.round((100 * count) / submitted) + '%' : '—'}

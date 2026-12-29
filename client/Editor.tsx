@@ -1,3 +1,4 @@
+import { StageChoices } from './StageOptions.tsx'
 import { SuggestionInput } from './SuggestionInput.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
@@ -12,7 +13,6 @@ import {
   fieldError,
   hits,
   limits,
-  stages,
   validate,
 } from './rules.ts'
 
@@ -215,9 +215,7 @@ export function Editor({
               <label>
                 Stage
                 <select {...props('stage')}>
-                  {stages.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
+                  <StageChoices />
                 </select>
                 {serverError('stage')}
               </label>

@@ -1,3 +1,4 @@
+import { useStageName } from './StageOptions.tsx'
 import { Watchlist, changeDiscovery } from './Watchlist.tsx'
 import { groupOpenings } from './openingGroups.ts'
 import { DiscoveryResults } from './DiscoveryResults.tsx'
@@ -63,6 +64,7 @@ export function Discovery({
   review: (job: Job) => void
   busy: boolean
 }) {
+  const stageName = useStageName()
   const [data, show] = useState<Feed | null>(demo ? examples : null)
   const [error, warn] = useState('')
   const [p, set] = useState<Preferences>(() => {
@@ -181,8 +183,8 @@ export function Discovery({
         {notices.length > 0 && ' · ' + notices.length + ' reminders'}
       </summary>
       <p>
-        {demo ? 'Fictional examples. ' : ''}Review a role before adding it to Saved. No automatic
-        applications.
+        {demo ? 'Fictional examples. ' : ''}Review a role before adding it to {stageName('Saved')}.
+        No automatic applications.
       </p>
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>Checking sources…</p>}

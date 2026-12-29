@@ -1,3 +1,4 @@
+import { kindOf, validStage } from './stages.ts'
 import punycode from 'punycode/punycode.js'
 import limits from '../contract.json' with { type: 'json' }
 export { limits }
@@ -151,7 +152,7 @@ export function jobIssues(job: Job): JobIssues {
     const message = nameError(job[field], field)
     if (message) errors[field] = message
   }
-  if (!stages.includes(job.stage)) errors.stage = 'Choose an application stage.'
+  if (!validStage(job.stage)) errors.stage = 'Choose an application stage.'
   if (job.jd.length > limits.jd)
     errors.jd = 'Shorten the job description to ' + limits.jd + ' characters.'
   if (job.notes.length > limits.notes)
@@ -208,7 +209,8 @@ export function eligible(dates: ReadonlyMap<string, string>, job: Job) {
 
 // Compare calendar dates independently of daylight-saving transitions.
 export function recentEligibility(job: Job, today: string) {
-  if (!job.until || (job.stage !== 'Rejected' && job.stage !== 'Closed')) return false
+  if (!job.until || (kindOf(job.stage) !== 'Rejected' && kindOf(job.stage) !== 'Closed'))
+    return false
   const age = Date.parse(today) - Date.parse(job.until)
   return age >= 0 && age < 7 * 86400000
 }

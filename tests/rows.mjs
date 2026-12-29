@@ -1,3 +1,4 @@
+import { standardStages } from '../client/stages.ts'
 import { checkLifecycle } from './lifecycle.mjs'
 import assert from 'node:assert/strict'
 import { disposableOrigin } from './disposable.mjs'
@@ -8,6 +9,8 @@ const seed = valid.map((j, i) => ({ ...j, notes: 'Synthetic migration fixture ' 
 // Valid in the browser, over 16 MiB if every Chinese character is escaped.
 for (let i = 0; i < 30; i++)
   seed.push({ ...job, company: 'Unicode ' + i, url: '', jd: '中'.repeat(99990) + '🧪<>&\n' })
+const legacyStage = { id: 'Saved:' + 'b'.repeat(32), name: 'Research', color: '#127958' }
+seed.at(-1).stage = legacyStage.id
 // Exercise the exact quota using six-byte JSON control escapes.
 const quota = 16777216
 const wire = () => Buffer.byteLength(JSON.stringify({ revision: '0'.repeat(36), jobs: seed }))
@@ -41,7 +44,23 @@ if (process.argv[2] === 'projected') {
 } else if (process.argv[2] === 'seed') {
   await disposableOrigin()
   const { revision } = await (await fetch(url)).json()
+  const settings = origin + '/api/v1/stages'
+  const config = await (await fetch(settings)).json()
+  const initial = await send(settings, 'PUT', {
+    revision: config.revision,
+    stages: [...standardStages, legacyStage],
+  })
+  assert.equal(initial.status, 200)
   assert.equal((await send(url, 'PUT', { revision, jobs: seed })).status, 200)
+  assert.equal(
+    (
+      await send(settings, 'PUT', {
+        revision: (await initial.json()).revision,
+        stages: standardStages,
+      })
+    ).status,
+    400,
+  )
 } else {
   assert.match(origin, /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/)
   const check = await fetch(url, { redirect: 'error' })
@@ -127,5 +146,34 @@ if (process.argv[2] === 'projected') {
   assert.equal((await fetch(origin + location)).status, 404)
   await disposableOrigin()
   await checkLifecycle()
+  const settings = origin + '/api/v1/stages'
+  const config = await (await fetch(settings)).json()
+  const rejected = 'Rejected:' + 'a'.repeat(32)
+  const draft = { ...job, stage: rejected, until: '' }
+  assert.equal((await send(path, 'POST', draft)).status, 400)
+  const writeSettings = async (revision, stages) => send(settings, 'PUT', { revision, stages })
+  const custom = { id: rejected, name: 'Declined', color: '#cb6870' }
+  assert.equal(
+    (await writeSettings(config.revision, [...standardStages, { ...custom, color: 'url(x)' }]))
+      .status,
+    400,
+  )
+  const saved = await writeSettings(config.revision, [...standardStages, custom])
+  assert.equal(saved.status, 200)
+  const version = (await saved.json()).revision
+  const attempt = await (await send(path, 'POST', draft)).json()
+  assert.ok(attempt.rejected)
+  const details = path + '/' + attempt.id
+  assert.equal(
+    (await send(details + '/tracking', 'PUT', { rounds: [], rejected: attempt.rejected }, '"1"'))
+      .status,
+    204,
+  )
+  assert.equal((await (await fetch(details)).json()).job.stage, rejected)
+  assert.equal((await send(details, 'PUT', { ...draft, stage: 'Closed' }, '"2"')).status, 200)
+  assert.equal((await writeSettings(version, standardStages)).status, 400)
+  assert.equal((await send(details, 'DELETE', undefined, '"3"')).status, 204)
+  assert.equal((await writeSettings(version, standardStages)).status, 200)
+  await disposableOrigin()
   console.log('Migration, atomic imports, independent edits, conflicts, history and CRUD passed.')
 }

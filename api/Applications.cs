@@ -14,7 +14,7 @@ static class Applications
         var history = query.Dashboard ? """
             (SELECT DISTINCT ON (stage) stage, occurred_at, version, rejection_date FROM shortlist.history
              WHERE application_id=a.id ORDER BY stage, occurred_at IS NULL,
-             CASE WHEN stage='Applied' THEN version ELSE -version END)
+             CASE WHEN split_part(stage,':',1)='Applied' THEN version ELSE -version END)
             """ : "(SELECT stage,occurred_at,version,rejection_date FROM shortlist.history WHERE application_id=a.id)";
         var details = query.Dashboard ? "" : "'notes',i.notes,'outcome',i.outcome,";
         await using var command = new NpgsqlCommand($"""
@@ -133,13 +133,13 @@ static class Applications
             if (edit.Until != old?.Job.Until) months = null;
             if (edit.Stage != old?.Job.Stage)
             {
-                if (edit.Stage == "Rejected")
+                if (edit.Stage != null && StageKey.Kind(edit.Stage) == "Rejected")
                 {
                     rejected ??= today;
                     if (rejected > today)
                         return Results.ValidationProblem(new Dictionary<string, string[]> { ["jobs[0].stage"] = ["Correct the future rejection date in details first."] });
                 }
-                else if (edit.Stage != "Closed" && (rejected.HasValue || old?.Job.Stage == "Rejected"))
+                else if (edit.Stage != null && StageKey.Kind(edit.Stage) != "Closed" && (rejected.HasValue || (old != null && StageKey.Kind(old.Job.Stage) == "Rejected")))
                 {
                     if (!Lifecycle.Confirmed(ctx.Request))
                         return Results.ValidationProblem(new Dictionary<string, string[]> { ["jobs[0].stage"] = ["Confirm reopening this application."] });
@@ -159,6 +159,8 @@ static class Applications
         if (incoming.Length != 0 && BoardBytes.Total(next.Jobs) + rows.Where(r => r.Id != id).Sum(r => r.TextBytes) > Limits.Current.Bytes &&
             (old == null || BoardBytes.Size(incoming[0]) >= BoardBytes.Size(old.Job) + old.TextBytes))
             return Results.StatusCode(413);
+        if (!await StageSettings.Known(db, incoming, ct))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["stage"] = ["Unknown stage. Reload My board."] });
         Guid? created = null;
         if (incoming.Length == 0)
         {

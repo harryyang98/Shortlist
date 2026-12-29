@@ -37,7 +37,7 @@ function title(job: Job) {
   return norm(job.company) + '\n' + norm(job.role)
 }
 
-export function planImport(existing: Job[], data: unknown): ImportPlan {
+export function planImport(existing: Job[], data: unknown, knownStages?: string[]): ImportPlan {
   const legacy = !!data && typeof data === 'object' && 'Jobs' in data
   const incoming = legacy ? data.Jobs : data
   if (!Array.isArray(incoming)) throw Error('Choose a Shortlist JSON export or legacy board file.')
@@ -62,6 +62,10 @@ export function planImport(existing: Job[], data: unknown): ImportPlan {
     const value = legacy ? legacyJob(raw) : raw
     try {
       validate(value)
+      if (knownStages && !knownStages.includes(value.stage))
+        throw Error(
+          'This custom stage belongs to another board. Choose a stage on this board before importing.',
+        )
     } catch (error) {
       counts.invalid++
       return { ...base, kind: 'invalid', reason: (error as Error).message }

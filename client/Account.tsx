@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { exchange, reloadRows } from './api.ts'
+import { exchange, reloadRows, stageSettings } from './api.ts'
 import { downloadJson } from './download.ts'
 
 export function Account({ busy }: { busy: boolean }) {
@@ -20,13 +20,14 @@ export function Account({ busy }: { busy: boolean }) {
         location.reload()
       } else {
         const board = await reloadRows()
+        const { stages } = await stageSettings()
         const { bytes } = await exchange('/api/v1/resumes')
         const { versions } = JSON.parse(new TextDecoder().decode(bytes))
         const discovery = await exchange('/api/v1/discovery')
         const { watches, jobs, ranking } = JSON.parse(new TextDecoder().decode(discovery.bytes))
         const imports = jobs.filter((item: { manualId?: string }) => item.manualId)
         downloadJson(
-          new Blob([JSON.stringify({ board, versions, watches, imports, ranking })], {
+          new Blob([JSON.stringify({ board, stages, versions, watches, imports, ranking })], {
             type: 'application/json',
           }),
           'shortlist-private.json',
