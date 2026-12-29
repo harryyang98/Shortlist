@@ -1,7 +1,8 @@
+import { privateAccount } from './api.ts'
 import { Indicator, OllamaSetup, useConnection } from './Connection.tsx'
 import { recommendedModel } from './localConnection.ts'
 import { useState, useEffect } from 'react'
-import { preferences, settingsKey, defaults, type Preferences } from './aiPreferences.ts'
+import { preferences, savePreferences, defaults, type Preferences } from './aiPreferences.ts'
 export function AISettings() {
   const [value, set] = useState(() => {
     const saved = preferences()
@@ -37,7 +38,7 @@ export function AISettings() {
           e.preventDefault()
           if (active && (status.pending || c.state !== 'ready')) return
           try {
-            localStorage.setItem(settingsKey, JSON.stringify(value))
+            savePreferences(value)
             window.dispatchEvent(new Event('shortlist-ai-settings'))
             say('AI settings saved.')
           } catch {
@@ -83,8 +84,9 @@ export function AISettings() {
         {value.engine === 'llama' && (
           <>
             <p>
-              Use a trusted local server running your own model on 127.0.0.1. It must allow this
-              browser origin and support JSON chat completions. Avoid cloud proxies.
+              On a private installation the port must match SHORTLIST_LLAMA_PORT (default 8080). Use
+              a trusted local server running your own model on 127.0.0.1. It must allow this browser
+              origin and support JSON chat completions. Avoid cloud proxies.
             </p>
             <label>
               Local port
@@ -173,7 +175,12 @@ export function AISettings() {
             </details>
           </>
         )}
-        <p>Settings stay in this browser. Shortlist never switches to a cloud service.</p>
+        <p>
+          {privateAccount()
+            ? 'Settings expire on sign-out or reload.'
+            : 'Settings stay in this browser.'}{' '}
+          Shortlist never switches to a cloud service.
+        </p>
         <div className="connection-actions">
           <button disabled={active && (status.pending || c.state !== 'ready')} className="primary">
             Save AI settings

@@ -1,3 +1,4 @@
+import { resetAISettings } from './aiPreferences.ts'
 import { validStage, standardStages, stageError, type Catalog } from './stages.ts'
 import { readSnapshot, type BoardRead } from './boardRead.ts'
 import {
@@ -30,6 +31,7 @@ export function setAccessKey(value: string) {
   session.abort()
   session = new AbortController()
   access = value
+  resetAISettings(Boolean(value))
 }
 export function privateAccount() {
   return Boolean(access)

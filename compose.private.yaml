@@ -2,6 +2,7 @@
 services:
   app:
     environment:
+      SHORTLIST_LLAMA_PORT: "${SHORTLIST_LLAMA_PORT:-8080}"
       SHORTLIST_STORAGE: relational
       SHORTLIST_MEMBERS: "${SHORTLIST_MEMBERS:?Set a JSON object of member IDs and digests}"
       SHORTLIST_KEYRING: /keys

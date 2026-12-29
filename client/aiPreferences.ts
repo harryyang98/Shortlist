@@ -8,8 +8,18 @@ export const defaults = {
   instructions: '',
 }
 export type Preferences = typeof defaults
-export const settingsKey = 'shortlist.localAI.v1'
+// Private sessions never read browser-wide preferences, including legacy v1 data.
+const settingsKey = 'shortlist.localAI.v2'
+let session: Preferences | undefined
+export function resetAISettings(authenticated: boolean) {
+  session = authenticated ? { ...defaults } : undefined
+}
+export function savePreferences(value: Preferences) {
+  if (session) session = { ...value }
+  else localStorage.setItem(settingsKey, JSON.stringify(value))
+}
 export function preferences(): Preferences {
+  if (session) return { ...session }
   try {
     const data = JSON.parse(localStorage.getItem(settingsKey) ?? '{}')
     return { ...defaults, ...data }
