@@ -1,3 +1,6 @@
+import { Learning } from './Learning.tsx'
+import { shiftDay } from './agenda.ts'
+import { trends } from './skillDemand.ts'
 import { useCareer } from './Career.tsx'
 import { useState, useMemo } from 'react'
 import { compareSkills, demand, practice, type Source } from './skillDemand.ts'
@@ -49,12 +52,40 @@ export function SkillInsights({
     resume?.body ?? '',
     [manual, data.profile?.values.skills].filter(Boolean).join(', '),
   )
+  const previous = useMemo(
+    () =>
+      open && source !== 'board'
+        ? demand(openings ?? [], jobs, shiftDay(today, -days), source, days, title, region)
+        : null,
+    [open, source, openings, jobs, today, days, title, region],
+  )
   const label = source === 'published' ? 'Published' : source === 'seen' ? 'First seen' : 'Board'
   return (
     <article hidden={!open} className="insights skill-insights">
       <h2>What to learn next</h2>
       {open && (
         <>
+          {openings && <Learning skills={rows.map((r) => r.skill)} />}
+          {previous && (
+            <details>
+              <summary>Demand trends · previous {days} days</summary>
+              <p>
+                Share of available descriptions mentioning each skill. Previous sample{' '}
+                {previous.total}, current sample {total}. Small samples can fluctuate.
+              </p>
+              {!previous.total || !total ? (
+                <p>Both periods need dated descriptions.</p>
+              ) : (
+                trends({ rows, total }, previous).map((t) => (
+                  <p key={t.skill}>
+                    {t.skill} · {t.before}/{previous.total} → {t.now}/{total} ·{' '}
+                    {t.points > 0 ? '+' : ''}
+                    {t.points} percentage points
+                  </p>
+                ))
+              )}
+            </details>
+          )}
           <p>
             {demo ? 'Fictional demo data. ' : ''}
             {openings

@@ -1,3 +1,4 @@
+import { trends } from '../client/skillDemand.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { compareSkills, demand, requirements, practice } from '../client/skillDemand.ts'
@@ -94,4 +95,10 @@ test('explicit skill names can match aliases without interpreting the verb go', 
   const { rows } = report([listing(1, 'Required: Golang and K8s.')])
   assert.equal(compareSkills(rows, '', 'Go，Kubernetes').priorities.length, 0)
   assert.equal(compareSkills(rows, 'Ready to go', '').covered.length, 0)
+})
+
+test('demand trends compare proportions and suppress missing samples', () => {
+  const sample = { total: 4, rows: [{ skill: 'React', count: 2 }] }
+  assert.deepEqual(trends(sample, { total: 0, rows: [] }), [])
+  assert.equal(trends(sample, { ...sample, total: 8 })[0].points, 25)
 })

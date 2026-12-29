@@ -219,3 +219,23 @@ export const practice = (skill: string) =>
   'Build one small feature using ' +
     skill +
     ' from the posting below. Add a test and document the result.'
+
+export function trends(
+  current: Pick<ReturnType<typeof demand>, 'rows' | 'total'>,
+  previous: Pick<ReturnType<typeof demand>, 'rows' | 'total'>,
+) {
+  if (!current.total || !previous.total) return []
+  const names = new Set([...current.rows, ...previous.rows].map((r) => r.skill))
+  return [...names]
+    .map((skill) => {
+      const before = previous.rows.find((r) => r.skill === skill)?.count ?? 0
+      const now = current.rows.find((r) => r.skill === skill)?.count ?? 0
+      return {
+        skill,
+        before,
+        now,
+        points: Math.round(100 * (now / current.total - before / previous.total)),
+      }
+    })
+    .sort((a, b) => Math.abs(b.points) - Math.abs(a.points))
+}

@@ -148,3 +148,5 @@ Save a target role, location, experience and skills with proficiency in Profile.
 In Discover, favorite a role for a five-point boost or choose Not interested to hide it from recommendations, Today and reminders. Restore it from Hidden openings. Skill demand still reflects the full sample.
 
 Outcomes compares currently linked resume versions for the chosen submission window. Missing links form their own group. Only version labels are requested.
+
+In Skills, track planned, practicing and completed skills. Trends compare adjacent equal periods using the available feed only. A missing period produces no trend.
