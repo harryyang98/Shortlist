@@ -10,3 +10,8 @@ api/**
 !package.json
 !package-lock.json
 !build.mjs
+
+!tests/migration/*.cs
+!tests/migration/*.csproj
+!tests/migration/*.sql
+!tests/migration/Dockerfile

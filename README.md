@@ -62,7 +62,7 @@ If the response is malformed or contains unsupported fields, only download and r
 
 ## Architecture and limits
 
-The [proposed application identity and migration plan](docs/adr-001-application-identity.md) includes a synthetic PostgreSQL rehearsal. It leaves the active JSONB store unchanged.
+The [proposed application identity and migration plan](docs/adr-001-application-identity.md) includes a synthetic PostgreSQL rehearsal. The [restart rehearsal](tests/migration/README.md) checks durable IDs and transactional rollback in a disposable database. Both leave the active JSONB store unchanged.
 
 - React and strict TypeScript handle filtering, the editor, sample data and backup parsing. The static Pages build omits personal board controls. Only the private build uses the local API.
 - `contract.json` supplies both runtimes with stages and limits. The server validates every write. Names need a Unicode letter and reject markup delimiters, links and controls. Posting URLs require HTTP(S) without credentials. Duplicate checks ignore fragments and UTM tags. When either URL is missing, normalized company and role determine a match.
@@ -91,6 +91,7 @@ Use Google Chrome and a separate test stack. These suites write and delete recor
     docker compose -p shortlist-tests -f compose.test.yaml up -d --build --force-recreate
     curl --retry 15 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:5188/health
     docker compose -p shortlist-tests -f compose.test.yaml exec -T db psql -X -v ON_ERROR_STOP=1 -U shortlist -d shortlist_test < tests/relational-rehearsal.sql
+    docker compose -p shortlist-tests -f compose.test.yaml run --rm --build migration
     npm run test:integration
     npm run browser
     docker compose -p shortlist-tests -f compose.test.yaml down

@@ -31,6 +31,8 @@ jobs:
       - run: curl --retry 15 --retry-all-errors --retry-delay 2 -fsS "$TEST_ORIGIN/health"
       - name: Rehearse relational conversion on synthetic snapshots
         run: docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U shortlist -d shortlist_test < tests/relational-rehearsal.sql
+      - name: Verify migration ledger across process restarts
+        run: docker compose run --rm --build migration
       - run: npm run test:integration
       - run: npm run browser
       - if: failure()
