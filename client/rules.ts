@@ -22,12 +22,14 @@ export type Round = {
   due: string | null
 }
 export type Plan = {
+  resumeId: string | null
   rejected: string | null
   roleOnly: boolean
   rounds: Round[]
   until: string | null
 }
 export type ApplicationRow = {
+  resumeId?: string | null
   rejected: string | null
   roleOnly: boolean
   rounds: Round[]

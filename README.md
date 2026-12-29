@@ -6,6 +6,8 @@ Track job applications across hiring cycles, spot repeat postings, and check com
 
 Select **Interview** and **React** to find matching roles. The chart centre clears both filters. Charts describe current stages across the whole board. Each description contributes at most once per skill. Keyword matching runs in the browser. The demo uses fictional records and resets on refresh.
 
+Open a job’s details to [compare resume evidence with a posting](docs/resume-matching.md). Use fictional text in the public demo. Version storage and document extraction require the private relational service.
+
 ## Run locally
 
 This is a **single-user application**. Any process or user with network access to the API can read or overwrite the board. Keep it on a trusted machine and bound to loopback. Host and browser origin checks are additional safeguards. A shared deployment needs authentication, authorization and user-specific storage.

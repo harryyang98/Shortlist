@@ -1,3 +1,4 @@
+import { checkResumes } from './resume-browser.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { disposableOrigin } from './disposable.mjs'
@@ -47,7 +48,7 @@ try {
     await page.getByLabel('Interview notes').inputValue(),
     'Prepare a portfolio walkthrough',
   )
-  await button('Close').click()
+  await checkResumes(page, origin)
   const downloaded = page.waitForEvent('download')
   await button('Export with history').click()
   const data = JSON.parse(
@@ -58,7 +59,7 @@ try {
   await page.locator('#notes').fill('Unsubmitted draft')
   const result = await fetch(path + '/' + row.id, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'If-Match': '"3"' },
+    headers: { 'Content-Type': 'application/json', 'If-Match': '"4"' },
     body: JSON.stringify({ ...row.job, role: 'Updated engineer' }),
   })
   assert.equal(result.status, 200)

@@ -3,6 +3,9 @@ services:
     build: .
     ports: ["127.0.0.1:5187:8080"]
     environment:
+      MATCH_PROVIDER: "${MATCH_PROVIDER:-local}"
+      OPENAI_MODEL: "${OPENAI_MODEL:-}"
+      OPENAI_API_KEY: "${SHORTLIST_OPENAI_API_KEY:-}"
       SHORTLIST_STORAGE: "${SHORTLIST_STORAGE:-legacy}"
       DATABASE_URL: "Host=db;Database=shortlist;Username=shortlist;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
     depends_on:

@@ -3,7 +3,7 @@ using NpgsqlTypes;
 using System.Text.Json;
 
 record Interview(string Kind, DateOnly Date, string Status, string Notes, string Outcome, string FollowUp, DateOnly? Due);
-record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds);
+record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId);
 
 static class Tracking
 {
@@ -23,7 +23,7 @@ static class Tracking
         await lockState.ExecuteNonQueryAsync(ct);
         await using var save = new NpgsqlCommand("""
             UPDATE shortlist.applications SET version=version+1, updated_at=clock_timestamp(),
-                rejected_on=$1, role_only=$2, reapply_on=$3
+                rejected_on=$1, role_only=$2, reapply_on=$3, resume_id=$6
             WHERE id=$4 AND '"'||version::text||'"'=$5
             """, db);
         save.Parameters.AddWithValue(NpgsqlDbType.Date, (object?)plan.Rejected ?? DBNull.Value);
@@ -31,7 +31,9 @@ static class Tracking
         save.Parameters.AddWithValue(NpgsqlDbType.Date, (object?)plan.Until ?? DBNull.Value);
         save.Parameters.AddWithValue(id);
         save.Parameters.AddWithValue(context.Request.Headers.IfMatch.ToString());
-        if (await save.ExecuteNonQueryAsync(ct) != 1) return Results.StatusCode(412);
+        save.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)plan.ResumeId ?? DBNull.Value);
+        try { if (await save.ExecuteNonQueryAsync(ct) != 1) return Results.StatusCode(412); }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation) { return Results.Conflict(); }
         await using var remove = new NpgsqlCommand("DELETE FROM shortlist.interviews WHERE application_id=$1", db);
         remove.Parameters.AddWithValue(id);
         await remove.ExecuteNonQueryAsync(ct);
