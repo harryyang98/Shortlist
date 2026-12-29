@@ -1,3 +1,4 @@
+import { Discovery } from './Discovery.tsx'
 import { Details } from './Details.tsx'
 import { Insights } from './Insights.tsx'
 import { exampleRow } from './tracking.ts'
@@ -39,6 +40,7 @@ function App() {
   const [stage, byStage] = useState('')
   const [skill, bySkill] = useState('')
   const [query, search] = useState('')
+  const [candidate, suggest] = useState<Job>(blank)
   const [editing, edit] = useState<number | null>(null)
   const [preview, setPreview] = useState<{ filename: string; plan: ImportPlan } | null>(null)
   const addButton = useRef<HTMLButtonElement>(null)
@@ -246,6 +248,7 @@ function App() {
             onClick={(event) => {
               trigger.current = event.currentTarget
               say('')
+              suggest(blank)
               edit(-1)
             }}
           >
@@ -254,6 +257,20 @@ function App() {
         </header>
         <div role="status">{busy ? 'Working…' : notice}</div>
         <Overview skills={skills} jobs={jobs} stage={stage} skill={skill} filter={filter} />
+        {items && (
+          <Discovery
+            key={String(demo)}
+            demo={demo}
+            busy={busy}
+            items={items}
+            today={today}
+            dates={dates}
+            review={(job) => {
+              suggest(job)
+              edit(-1)
+            }}
+          />
+        )}
         {items && <Insights items={items} />}
         <article className="list">
           <header>
@@ -474,7 +491,7 @@ function App() {
           dates={dates}
           busy={busy}
           index={editing}
-          initial={jobs[editing] ?? blank}
+          initial={jobs[editing] ?? candidate}
           jobs={jobs}
           close={() => edit(null)}
           submit={(j) =>

@@ -8,6 +8,8 @@ Select **Interview** and **React** to find matching roles. The chart centre clea
 
 Open a job’s details to [compare resume evidence with a posting](docs/resume-matching.md). Use fictional text in the public demo. Version storage and document extraction require the private relational service.
 
+[Discover jobs and configure reminders](docs/discovery.md) from a free Canadian remote feed or authorized employer files. Discovery is opt-in on the private server.
+
 ## Run locally
 
 This is a **single-user application**. Any process or user with network access to the API can read or overwrite the board. Keep it on a trusted machine and bound to loopback. Host and browser origin checks are additional safeguards. A shared deployment needs authentication, authorization and user-specific storage.

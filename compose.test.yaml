@@ -14,8 +14,11 @@ services:
     profiles: ["rehearsal"]
     build: .
     ports: ["127.0.0.1:5189:8080"]
+    volumes:
+      - ./tests/jobicy.json:/fixtures/feed.json:ro
     environment:
       ASPNETCORE_ENVIRONMENT: Testing
+      JOBICY_FIXTURE: /fixtures/feed.json
       MATCH_PROVIDER: "${TEST_MATCH_PROVIDER:-mock}"
       SHORTLIST_STORAGE: relational
       DATABASE_URL: "Host=db;Database=shortlist_test;Username=shortlist;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"

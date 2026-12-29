@@ -173,3 +173,11 @@ article,dialog{padding:16px}
 .results>div{border-left:3px solid #278373;padding:10px 14px;margin-top:10px;background:white;border-radius:6px}
 .results p{white-space:pre-wrap}
 .resume textarea{resize:vertical}
+
+.discovery section{border-top:1px solid #d9e0e7;margin-top:15px;padding-top:15px;overflow-wrap:anywhere}
+.discovery details,.discovery .tags{margin-top:10px}
+.discovery .tags{display:flex}
+.discovery .options{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));margin:14px 0;align-items:end}
+.discovery .options label{font-size:14px}
+.discovery .options input:not([type=checkbox]),.discovery select{display:block;width:100%;margin-top:4px}
+.discovery a{color:#175f54}
