@@ -11,6 +11,7 @@ static class Career
         return section switch
         {
             "feedback" => fields.Count <= 500 && fields.All(p => p.Key.Length is > 0 and <= 4096 && p.Value is "hidden" or "favorite"),
+            "learning" => fields.Count <= 80 && fields.All(p => p.Key.Length is > 0 and <= 80 && p.Value is "Planned" or "Practicing" or "Completed"),
             "profile" => fields.All(p => p.Key switch {
                 "name" or "target" or "location" => p.Value.Length <= 120,
                 "experience" => p.Value.Length <= 5000,
