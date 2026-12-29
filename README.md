@@ -50,6 +50,10 @@ A failed save keeps the draft open. Correct the highlighted field or follow the 
 
 The list and editor show the latest saved **Reapply from** date for each company. The reminder clears at the start of that date in your browser’s local time, including when you return to a suspended tab. It never blocks an application. Changes to a date take effect when you save.
 
+### Documents
+
+Create reviewed text versions of resumes and cover letters. Reuse the same name to group revisions. Link letters to an application here and resumes from application details. Deleting an application keeps its letters unlinked. The demo library is temporary. Each private library holds 50 versions. Private account export includes both libraries. Flat job exports omit documents. No generation or external AI service is used.
+
 ### Calendar
 
 Choose a date or filter by event type to review interviews, tasks, follow-ups, reapply dates and listing deadlines. Moving to another month selects its first matching date. Today returns to the current local date.

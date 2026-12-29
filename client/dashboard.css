@@ -295,3 +295,11 @@ html{scroll-padding-bottom:96px}
 main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 html{scroll-padding-bottom:120px}
 }
+
+.documents textarea{min-height:320px;resize:vertical}
+.documents .controls{flex-wrap:wrap;margin-top:16px}
+.documents label{overflow-wrap:anywhere}
+.documents select{width:100%}
+@media(max-width:540px){.pages a{flex:1 0 24%;font-size:11px}}
+
+.documents fieldset{border:none;margin:0;padding:0;min-width:0}

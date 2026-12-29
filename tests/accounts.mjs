@@ -123,6 +123,15 @@ const version = await (
   await call(a, library, 'POST', { name: 'First', body: 'Private example text' })
 ).json()
 assert.ok(version.id)
+const letters = 'v1/letters'
+const letter = { name: 'Screening', body: 'Personal cover letter', applicationId: id }
+assert.equal((await call(a, letters, 'POST', { ...letter, body: ' ' })).status, 400)
+assert.equal((await call(a, letters, 'POST', letter)).status, 200)
+const copy = await (await call(a, letters, 'POST', letter)).json()
+assert.equal((await (await call(a, letters)).json()).versions[0].version, 2)
+assert.deepEqual((await (await call(b, letters)).json()).versions, [])
+assert.equal((await call(b, letters + '/' + copy.id, 'DELETE')).status, 404)
+assert.equal((await call(a, letters + '/' + copy.id, 'DELETE')).status, 204)
 assert.equal(
   (await call(b, feeds + '/ranking', 'PUT', { preferences: ranking, resumeId: version.id })).status,
   400,
@@ -165,6 +174,8 @@ try {
   assert.equal(data.ranking.resumeId, version.id)
   assert.equal(data.watches[0].id, watched.id)
   assert.equal(data.imports[0].manualId, imported.id)
+  assert.equal(data.letters[0].body, letter.body)
+  assert.equal(data.letters[0].applicationId, id)
   assert.equal(data.versions[0].body, 'Private example text')
   assert.equal(data.board.items[0].id, id)
   await page.route('**/api/board', (route) => route.fulfill({ status: 503 }), { times: 1 })

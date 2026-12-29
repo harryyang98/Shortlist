@@ -88,6 +88,7 @@ sealed class Accounts : IAsyncDisposable
                 DELETE FROM shortlist.watches;
                 DELETE FROM shortlist.leads;
                 DELETE FROM shortlist.ranking;
+                DELETE FROM shortlist.letters;
                 DELETE FROM shortlist.applications;
                 DELETE FROM shortlist.companies;
                 DELETE FROM shortlist.resumes;

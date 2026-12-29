@@ -5,6 +5,7 @@ const pages = [
   { id: 'applications', label: 'Applications', title: 'Application dashboard' },
   { id: 'discover', label: 'Discover', title: 'Discover jobs' },
   { id: 'calendar', label: 'Calendar', title: 'Job calendar' },
+  { id: 'documents', label: 'Documents', title: 'Documents' },
   { id: 'skills', label: 'Skills', title: 'Skill insights' },
   { id: 'outcomes', label: 'Outcomes', title: 'Submission outcomes' },
 ] as const
@@ -55,6 +56,7 @@ export function usePages(fullBoard: boolean) {
                     calendar: '▦',
                     applications: '▤',
                     discover: '◎',
+                    documents: '▧',
                     skills: '◇',
                     outcomes: '▥',
                   }[p.id]
