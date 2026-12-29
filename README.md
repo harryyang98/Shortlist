@@ -152,3 +152,7 @@ Outcomes compares currently linked resume versions for the chosen submission win
 In Skills, track planned, practicing and completed skills. Trends compare adjacent equal periods using the available feed only. A missing period produces no trend.
 
 Outcomes includes interview-to-offer conversion, unresolved applications and comparisons by submission month, company, title or posting host. All use the same date window. Missing history can understate conversion.
+
+## Interview preparation
+
+In Details, expand Interview prep and debrief for a round. Add role and round questions or a structured reflection to notes. Save details to retain answers. Follow-up dates remain in the same round.
