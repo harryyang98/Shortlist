@@ -1,3 +1,4 @@
+import { sourceNotes } from './posting.ts'
 import { agenda, upcoming } from './agenda.ts'
 import { dayOf, postingKey } from './openingGroups.ts'
 import {
@@ -81,7 +82,7 @@ export function recommend(
     company: j.company,
     jd: j.description,
     url: j.url,
-    notes: 'Discovered via ' + listing.source + ' · ' + j.id,
+    notes: sourceNotes(listing),
   }
   const tracked =
     (job.url

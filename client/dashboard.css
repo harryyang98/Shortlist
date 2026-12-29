@@ -348,3 +348,17 @@ html{scroll-padding-bottom:75px}
 @media(max-width:600px){.filters select[aria-label="Filter next action"]{flex:1 0 100%;order:1}.agenda-line>div{min-width:0}.agenda-line .task-actions button{padding:7px}}
 
 .filter-panel{min-width:0}.filter-panel summary{padding:6px 0}.filter-panel[open] summary{margin-bottom:5px}@media(max-width:600px){.filter-panel{width:100%}.filter-panel .filters select{flex:1 0 100%}}
+
+.paper-preview section,.paper-preview del,.paper-preview ins,.print-copy section {display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+.paper-preview section {background:white;color:#172333;border:1px solid #d7e3ed;padding:20px;margin-block:12px}
+.paper-preview ins{color:#125c44}.paper-preview del{color:#9f3222}
+.print-copy {display:none}
+@media print {
+ @page{margin:18mm}
+ html:has(.print-copy),body:has(.print-copy){display:block!important;background:white!important;margin:0!important;padding:0!important;overflow:visible!important;height:auto!important}
+ body:has(.print-copy)>:not(.print-copy){display:none!important}
+ body:has(.print-copy) dialog,body:has(.print-copy) dialog::backdrop{display:none!important;background:transparent!important}
+ .print-copy{display:block;color:black}
+ .print-copy section{font:11pt/1.45 Arial,sans-serif;orphans:3;widows:3;break-before:page}
+ .print-copy section:first-child{break-before:auto}
+}

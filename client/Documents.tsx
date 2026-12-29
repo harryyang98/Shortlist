@@ -1,3 +1,4 @@
+import { PrintDocument } from './PrintDocument.tsx'
 import { DraftAssistant } from './DraftAssistant.tsx'
 import { useEffect, useState } from 'react'
 import { exchange } from './api.ts'
@@ -237,6 +238,7 @@ function Library({ active, demo, items, revision, changed, letter }: Props & { l
             onChange={(e) => edit({ ...draft, body: e.target.value })}
           />
         </label>
+        <PrintDocument versions={versions} draft={draft} letter={letter} />
         <div className="controls">
           <button className="primary" disabled={!dirty} onClick={() => save(false)}>
             Save new version

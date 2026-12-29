@@ -1,3 +1,4 @@
+import { useDraftGuard } from './useDraftGuard.ts'
 import { useState } from 'react'
 import { useRecords } from './useRecords.ts'
 import { amounts, compensation, emptyOffer, type Offer } from './offer.ts'
@@ -7,6 +8,7 @@ export function Offers({ active, items }: { active: boolean; items: ApplicationR
   const { rows, busy, update, message } = useRecords<Offer>('offers')
   const [id, select] = useState('')
   const [draft, edit] = useState<Offer>(emptyOffer)
+  useDraftGuard(draft !== emptyOffer)
   if (!active) return null
   function reset() {
     edit(emptyOffer)
@@ -165,7 +167,7 @@ export function Offers({ active, items }: { active: boolean; items: ApplicationR
               .map(({ id: key, value: o }) => {
                 const { first, recurring } = compensation(o)
                 return (
-                  <article key={key}>
+                  <article key={key} id={'record-' + key}>
                     <h3>
                       {o.employer} · {o.role}
                     </h3>
@@ -190,6 +192,13 @@ export function Offers({ active, items }: { active: boolean; items: ApplicationR
                     <p>{o.location}</p>
                     <p>{o.vesting}</p>
                     <p>{o.negotiation}</p>
+                    {o.applicationId && (
+                      <p>
+                        Linked role ·{' '}
+                        {items.find((a) => a.id === o.applicationId)?.job.role ??
+                          'Application unavailable'}
+                      </p>
+                    )}
                     <p>{o.notes}</p>
                     <button
                       disabled={busy}

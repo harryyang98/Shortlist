@@ -1,3 +1,4 @@
+import { postingDraft, changeLines } from './posting.ts'
 import { StageChoices } from './StageOptions.tsx'
 import { SuggestionInput } from './SuggestionInput.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -107,6 +108,15 @@ export function Editor({
     ) : null
   }
 
+  const related = jobs.filter(
+    (j, i) =>
+      i !== index &&
+      (duplicate(j, job) ||
+        (!!job.company &&
+          !!job.role &&
+          norm(j.company) === norm(job.company) &&
+          norm(j.role) === norm(job.role))),
+  )
   function input(key: Field, label: string, limit: number) {
     const message = touched[key] ? fieldError(job, key) : ''
     const control = props(key)
@@ -244,6 +254,31 @@ export function Editor({
               <textarea maxLength={limits.jd} rows={4} {...props('jd')} />
             </label>
             {serverError('jd')}
+            <details>
+              <summary>Fill from pasted posting</summary>
+              <p>
+                Paste the original description above. Use Company, Title, URL, Location, Salary or
+                Job ID followed by a colon on separate lines. Existing fields are kept. Review
+                before saving.
+              </p>
+              <button type="button" disabled={!job.jd} onClick={() => set(postingDraft(job))}>
+                Fill missing fields
+              </button>
+            </details>
+            {related.map((r, i) => {
+              const diff = changeLines(r.jd, job.jd)
+              return (
+                <details key={i}>
+                  <summary>
+                    Compare with {r.company} · {r.role} · {r.stage}
+                  </summary>
+                  <p>{r.url}</p>
+                  <p>{r.notes}</p>
+                  <p>Removed · {diff.removed.join(' · ') || 'None'}</p>
+                  <p>Added · {diff.added.join(' · ') || 'None'}</p>
+                </details>
+              )
+            })}
             <p>{hits(job.jd).join(' · ') || 'Paste a description to identify skill keywords.'}</p>
             <label>
               Notes

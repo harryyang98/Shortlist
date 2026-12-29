@@ -1,3 +1,4 @@
+import { useDraftGuard } from './useDraftGuard.ts'
 import { useState } from 'react'
 import { norm, type ApplicationRow } from './rules.ts'
 import { useRecords } from './useRecords.ts'
@@ -23,6 +24,7 @@ export function Companies({
   const { rows, busy, update, message } = useRecords<Company>('companies')
   const [id, select] = useState('')
   const [draft, edit] = useState(blank)
+  useDraftGuard(draft !== blank)
   if (!active) return null
   const duplicate = rows.some(
     (r) => r.id !== id && norm(r.value.companyName) === norm(draft.companyName),
@@ -174,7 +176,7 @@ export function Companies({
         </h2>
         {!rows.length && <p>Save a company to see its contacts and matching applications here.</p>}
         {rows.map((r) => (
-          <section key={r.id}>
+          <section key={r.id} id={'record-' + r.id}>
             <h3>{r.value.companyName}</h3>
             <p>{r.value.notes}</p>
             {r.value.contacts.map((c, i) => (

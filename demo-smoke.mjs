@@ -96,6 +96,18 @@ try {
   assert.equal(await docs.getByLabel('Saved versions').inputValue(), '')
   await docs.getByLabel('Document name').fill('General')
   await docs.getByLabel('Document text').fill('Sample resume')
+  await docs.getByText('Preview, compare and save PDF').click()
+  assert.equal(await docs.locator('.paper-preview section:visible').innerText(), 'Sample resume')
+  await page.emulateMedia({ media: 'print' })
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printCapture = document.body.innerText.trim()
+    }
+  })
+  await docs.getByRole('button', { name: 'Print or save PDF' }).click()
+  assert.equal(await page.evaluate(() => window.printCapture), 'Sample resume')
+  await page.emulateMedia({ media: 'screen' })
+  await docs.getByText('Preview, compare and save PDF').click()
   await docs.getByText('Save new version').click()
   await docs.getByText('Cover letters').click()
   await docs.getByLabel('Document name').fill('Intro')

@@ -1,3 +1,4 @@
+import { useDraftGuard } from './useDraftGuard.ts'
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
 import { exchange } from './api.ts'
 export type Fields = Record<string, string>
@@ -78,6 +79,7 @@ function Profile({ active }: { active: boolean }) {
   const { data, busy, save } = useCareer()
   const [draft, edit] = useState<Fields | null>(null)
   const [message, say] = useState('')
+  useDraftGuard(!!draft)
   if (!active) return null
   const values = draft ?? data.profile?.values ?? {}
   return (
