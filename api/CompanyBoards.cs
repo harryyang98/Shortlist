@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 static class CompanyBoards
 {
     public static bool Valid(string provider, string? board) =>
-        provider is "Greenhouse" or "Lever" or "Lever EU" && board != null &&
+        provider is "Ashby" or "Greenhouse" or "Lever" or "Lever EU" && board != null &&
         Regex.IsMatch(board, @"\A[A-Za-z0-9][A-Za-z0-9_-]{0,79}\z");
 
     static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
@@ -34,6 +34,24 @@ static class CompanyBoards
         var host = parts[0] == "Lever EU" ? "api.eu.lever.co" : "api.lever.co";
         var board = parts[1];
         var jobs = new Dictionary<string, Opening>();
+        if (parts[0] == "Ashby")
+        {
+            using var doc = await Read($"https://api.ashbyhq.com/posting-api/job-board/{board}", fixture, ct);
+            var rows = doc.RootElement.GetProperty("jobs");
+            if (rows.GetArrayLength() > 1000) throw new InvalidDataException();
+            foreach (var row in rows.EnumerateArray())
+            {
+                if (!row.GetProperty("isListed").GetBoolean()) continue;
+                var url = Text(row, "jobUrl");
+                var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(url)));
+                var known = DateTimeOffset.TryParse(Text(row, "publishedAt"), out var published);
+                var item = JobFeeds.Normalize(new(id, "Ashby", Text(row,"title"), url, Text(row,"location"),
+                    Mode(Text(row, "workplaceType")), Text(row,"descriptionPlain"), known ? published : DateTimeOffset.UtcNow,
+                    null, null, null, null, null, !known));
+                jobs[id] = item ?? throw new InvalidDataException();
+            }
+            return new(jobs.Values, []);
+        }
         for (var offset = 0; offset <= 1000; offset += 100)
         {
             var url = greenhouse ? $"https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
@@ -75,7 +93,7 @@ static class CompanyBoards
     {
         "remote" => "Remote",
         "hybrid" => "Hybrid",
-        "on-site" => "On-site",
+        "on-site" or "onsite" => "On-site",
         _ => "Unspecified"
     };
 

@@ -100,6 +100,27 @@ export async function checkWatchlist(page, origin) {
   await click('Unfollow Example Labs')
   await page.getByRole('button', { name: 'Unfollow Example Labs' }).waitFor({ state: 'detached' })
   assert.ok(!(await get()).jobs.some((j) => j.source.startsWith('Greenhouse')))
+  assert.equal(
+    (await post('watches', { ...watch, company: 'Cloud Test', provider: 'Ashby' })).status,
+    200,
+  )
+  let cloud = []
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const snapshot = await get()
+    cloud = snapshot.jobs.filter((j) => j.source === 'Ashby:synthetic')
+    if (cloud.length) {
+      const added = snapshot.watches.find((w) => w.source === 'Ashby:synthetic')
+      assert.equal(
+        (await fetch(endpoint + '/watches/' + added.id, { method: 'DELETE' })).status,
+        204,
+      )
+      break
+    }
+    await new Promise((r) => setTimeout(r, 300))
+  }
+  assert.equal(cloud.length, 1)
+  assert.equal(cloud[0].opening.mode, 'On-site')
+  assert.equal(cloud[0].opening.role, 'Cloud Developer')
   for (const j of state.jobs.filter((j) => j.manualId))
     assert.equal((await fetch(endpoint + '/leads/' + j.manualId, { method: 'DELETE' })).status, 204)
 }

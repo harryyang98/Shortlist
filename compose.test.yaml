@@ -17,6 +17,7 @@ services:
     volumes:
       - ./tests/jobicy.json:/fixtures/feed.json:ro
       - ./tests/greenhouse.json:/fixtures/greenhouse.json:ro
+      - ./tests/ashby.json:/fixtures/ashby.json:ro
       - ./tests/lever.json:/fixtures/lever.json:ro
     environment:
       ASPNETCORE_ENVIRONMENT: Testing

@@ -1,0 +1,17 @@
+{
+  "jobs": [
+    {
+      "isListed": true,
+      "title": "Cloud Developer",
+      "jobUrl": "https://jobs.ashbyhq.com/synthetic/001",
+      "workplaceType": "OnSite",
+      "location": "Vancouver",
+      "descriptionPlain": "Test cloud services",
+      "publishedAt": "2026-01-01T12:00:00Z"
+    },
+    {
+      "isListed": false,
+      "title": "Unlisted opening"
+    }
+  ]
+}
