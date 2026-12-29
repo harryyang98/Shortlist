@@ -69,6 +69,7 @@ export type Plan = Materials & {
   until: string | null
 }
 export type ApplicationRow = Materials & {
+  priorApplication?: string | null
   packets?: Packet[]
   deadline?: string | null
   submitted?: string | null

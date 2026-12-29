@@ -58,6 +58,7 @@ export function exampleRow(
   }
   return {
     job,
+    priorApplication: previous?.priorApplication,
     id: previous?.id ?? crypto.randomUUID(),
     version: (previous?.version ?? 0) + 1,
     createdAt: previous?.createdAt ?? now,
