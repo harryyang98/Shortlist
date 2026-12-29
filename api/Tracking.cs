@@ -3,7 +3,7 @@ using NpgsqlTypes;
 using System.Text.Json;
 
 record Interview(string Kind, DateOnly Date, string Status, string Notes, string Outcome, string FollowUp, DateOnly? Due);
-record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId);
+record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId, int? CooldownMonths = null);
 
 static class Tracking
 {
@@ -11,6 +11,10 @@ static class Tracking
 
     public static async Task<IResult> Save(Guid id, TrackingPlan plan, HttpContext context, Workspace workspace, CancellationToken ct)
     {
+        if (plan.Rejected > Lifecycle.Today(context.Request) || plan.CooldownMonths is < 1 or > 120 ||
+            (plan.CooldownMonths.HasValue && (plan.Rejected is null ||
+                plan.Rejected.Value.AddMonths(plan.CooldownMonths.Value) != plan.Until)))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["rejected"] = ["Check rejection date and calculated eligibility."] });
         if (plan.Until < plan.Rejected || plan.Rounds is not { Length: <= 30 } ||
            plan.Rounds.Any(r => r == null || !Types.Contains(r.Kind) || r.Date == default ||
            r.Status is not ("Scheduled" or "Completed" or "Cancelled") ||
@@ -22,16 +26,25 @@ static class Tracking
         var previous = (Guid)(await new NpgsqlCommand("SELECT revision FROM shortlist.state FOR UPDATE", db).ExecuteScalarAsync(ct))!;
         await using var lockState = new NpgsqlCommand("UPDATE shortlist.state SET revision=gen_random_uuid() RETURNING revision", db);
         var revision = (Guid)(await lockState.ExecuteScalarAsync(ct))!;
-        if (plan.Until.HasValue)
+        var old = (await Applications.ValidationRows(db, ct, id)).SingleOrDefault();
+        if (old == null || context.Request.Headers.IfMatch.ToString() != $"\"{old.Version}\"") return Results.StatusCode(412);
+        var stage = old.Job.Stage;
+        if (plan.Rejected.HasValue)
+        {
+            if (stage != "Closed" || !old.Rejected.HasValue) stage = "Rejected";
+        }
+        else if (old.Rejected.HasValue && (stage is "Rejected" or "Closed" || !Lifecycle.Confirmed(context.Request)))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["rejected"] = ["Reopen the application to remove its rejection date."] });
+        var next = old.Job with { Stage = stage, Until = plan.Until?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "" };
+        if (BoardBytes.Size(next) > BoardBytes.Size(old.Job))
         {
             var rows = await Applications.ValidationRows(db, ct);
-            if (rows.Any(r => r.Id == id && r.Job.Until == "") &&
-                BoardBytes.Total(rows.Select(r => r.Job).ToArray()) + rows.Sum(r => r.TextBytes) + 10 > Limits.Current.Bytes)
+            if (BoardBytes.Total(rows.Select(r => r.Id == id ? next : r.Job).ToArray()) + rows.Sum(r => r.TextBytes) > Limits.Current.Bytes)
                 return Results.StatusCode(413);
         }
         await using var save = new NpgsqlCommand("""
             UPDATE shortlist.applications SET version=version+1, updated_at=clock_timestamp(),
-                rejected_on=$1, role_only=$2, reapply_on=$3, resume_id=$6
+                rejected_on=$1, role_only=$2, reapply_on=$3, resume_id=$6, stage=$7, cooldown_months=$8
             WHERE id=$4 AND '"'||version::text||'"'=$5
             """, db);
         save.Parameters.AddWithValue(NpgsqlDbType.Date, (object?)plan.Rejected ?? DBNull.Value);
@@ -40,8 +53,21 @@ static class Tracking
         save.Parameters.AddWithValue(id);
         save.Parameters.AddWithValue(context.Request.Headers.IfMatch.ToString());
         save.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)plan.ResumeId ?? DBNull.Value);
+        save.Parameters.AddWithValue(stage);
+        save.Parameters.AddWithValue(NpgsqlDbType.Integer, (object?)plan.CooldownMonths ?? DBNull.Value);
         try { if (await save.ExecuteNonQueryAsync(ct) != 1) return Results.StatusCode(412); }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation) { return Results.Conflict(); }
+        if (stage != old.Job.Stage) await Lifecycle.Record(db, id, false, ct);
+        else if (plan.Rejected != old.Rejected && plan.Rejected.HasValue)
+        {
+            await using var correction = new NpgsqlCommand("""
+                UPDATE shortlist.history SET rejection_date=$2 WHERE application_id=$1 AND version=(
+                    SELECT max(version) FROM shortlist.history WHERE application_id=$1 AND stage='Rejected')
+                """, db);
+            correction.Parameters.AddWithValue(id);
+            correction.Parameters.AddWithValue(plan.Rejected.Value);
+            await correction.ExecuteNonQueryAsync(ct);
+        }
         await using var remove = new NpgsqlCommand("DELETE FROM shortlist.interviews WHERE application_id=$1", db);
         remove.Parameters.AddWithValue(id);
         await remove.ExecuteNonQueryAsync(ct);

@@ -15,6 +15,19 @@ The first start takes an advisory lock and a table lock. It validates the existi
 
 Each exact company spelling has a local ID. Attempts have independent UUIDs and monotonic versions. Company and posting identity rules remain those of the bounded board. Writes briefly serialize on the state row to validate duplicate rules and size limits. They update only affected applications. Board limits use compact UTF-8 JSON with a revision and jobs array, including escaped characters. The cap is 16 MiB and 2,000 jobs per board. A previously oversized relational board permits deletion or a size-reducing edit.
 
+## Rejection and reopening
+
+On sample and relational boards, changing the stage to Rejected defaults the date to the current local day. Edit the date in application details. Entering a rejection date also marks an active application Rejected on save. Future rejection dates are invalid. Closing a rejected application keeps the date and its eligibility rule. Correcting a date on such a closed record leaves it closed.
+
+- Enter **Eligible from** directly to keep a manual date independently of a rejection. It must not precede the rejection. If an expired reminder prevents a new rejection, edit or remove that reminder first.
+- Enter **Months after rejection** (1–120) to calculate eligibility. Calendar months clamp to the last day of the target month. Editing the eligibility date directly switches back to manual.
+- Change the stage to an active stage to reopen the same attempt. Confirm to remove its current rejection date and any calculated hold. Manual dates and stage history stay intact.
+- For a different opening, choose **New application here** on a rejected or closed attempt. The draft starts at Saved and copies only the company. Normal duplicate checks still apply, including distinct posting URLs for identical company and title pairs.
+
+Migration 008 treats pre-existing eligibility dates as manual. An older active application with a rejection date needs an explicit choice in details. Imported records have no inferred rejection date. Legacy JSONB and portable job arrays only carry stage and eligibility. Use a full database backup for lifecycle metadata.
+
+Row writes accept X-Local-Offset in minutes east of UTC (−720 to 840, UTC by default). Confirm reopening with X-Confirm-Reopen set to yes and the current If-Match version. Tracking writes include nullable cooldownMonths. When set, the server verifies the calculated date. Stage changes, event history, version and board revision commit together. History records the transition time separately from the reported rejection date.
+
 ## HTTP contract
 
 - GET /api/v1/applications supports optional stage, search, offset and limit. The response contains revision and items. PostgreSQL applies literal case-insensitive substring search across company, title and notes, then pages newest position first. Case folding follows the database locale.

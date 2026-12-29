@@ -63,6 +63,7 @@ try {
   await page.getByLabel('Follow-up action').fill('Send thanks')
   await page.getByLabel('Follow-up date').fill('2024-03-01')
   await page.getByLabel('Rejection date').fill('2024-08-31')
+  await page.getByText(/Saving will change the stage from Interview to Rejected/).waitFor()
   await page.getByLabel('Months after rejection').fill('6')
   await page.getByLabel('Scope').selectOption('role')
   await button('Save details').click()
@@ -70,6 +71,8 @@ try {
   const summary = await (
     await fetch(origin + '/api/board', { headers: { 'X-Shortlist-View': 'dashboard' } })
   ).json()
+  assert.equal(await stage.inputValue(), 'Rejected')
+  assert.equal(summary.items[0].cooldownMonths, 6)
   assert.equal(summary.items[0].rounds[0].notes, undefined)
   assert.equal(summary.items[0].rounds[0].followUp, 'Send thanks')
   assert.equal(reads.length, 1)
@@ -97,6 +100,10 @@ try {
   })
   assert.equal(other.status, 201)
   const before = reads.length
+  page.once('dialog', (d) => d.dismiss())
+  await stage.selectOption('Applied')
+  assert.equal(await stage.inputValue(), 'Rejected')
+  page.once('dialog', (d) => d.accept())
   await stage.selectOption('Applied')
   await button('Edit Engineer at Other tab').waitFor()
   assert.equal(reads.length, before + 1)
@@ -109,6 +116,22 @@ try {
     ).status,
     204,
   )
+  // Simulate a pre-migration rejection date on an active record without changing the database.
+  const current = await (await fetch(path + '/' + row.id)).json()
+  assert.equal(current.rejected, null)
+  assert.equal(current.job.until, '')
+  await page.route(
+    path + '/' + row.id,
+    (route) => route.fulfill({ json: { ...current, rejected: '2024-06-15' } }),
+    { times: 1 },
+  )
+  await button('Details for Engineer at Example Labs').click()
+  await page.getByText(/This older record has a rejection date/).waitFor()
+  assert.equal(await button('Save details').isDisabled(), true)
+  await button('Use Rejected').click()
+  assert.equal(await page.getByLabel('Rejection date').inputValue(), '2024-06-15')
+  await button('Cancel').click()
+  await button('Discard changes').click()
   await button('Edit Engineer at Example Labs').click()
   await page.locator('#notes').fill('Unsubmitted draft')
   const result = await fetch(path + '/' + row.id, {

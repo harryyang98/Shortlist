@@ -22,6 +22,7 @@ export type Round = {
   due: string | null
 }
 export type Plan = {
+  cooldownMonths: number | null
   resumeId: string | null
   rejected: string | null
   roleOnly: boolean
@@ -29,6 +30,7 @@ export type Plan = {
   until: string | null
 }
 export type ApplicationRow = {
+  cooldownMonths?: number | null
   resumeId?: string | null
   rejected: string | null
   roleOnly: boolean
@@ -38,7 +40,7 @@ export type ApplicationRow = {
   job: Job
   createdAt: string
   updatedAt: string
-  history: Array<{ stage: string; at: string | null }>
+  history: Array<{ stage: string; at: string | null; rejectionDate?: string | null }>
 }
 export type Board = { revision: string; jobs: Job[]; items?: ApplicationRow[] }
 

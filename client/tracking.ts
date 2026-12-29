@@ -1,21 +1,59 @@
-import type { ApplicationRow, Job } from './rules.ts'
+import type { ApplicationRow, Job, Plan } from './rules.ts'
 
-export function exampleRow(job: Job, previous?: ApplicationRow, seed = false): ApplicationRow {
+export function reopening(row: ApplicationRow, stage: string) {
+  return (
+    row.job.stage !== stage &&
+    stage !== 'Rejected' &&
+    stage !== 'Closed' &&
+    (row.job.stage === 'Rejected' || !!row.rejected)
+  )
+}
+export function plannedStage(row: ApplicationRow, plan: Plan) {
+  if (!plan.rejected || (row.job.stage === 'Closed' && row.rejected)) return row.job.stage
+  return 'Rejected'
+}
+export function exampleRow(
+  job: Job,
+  previous?: ApplicationRow,
+  seed = false,
+  today = '',
+  plan?: Plan,
+): ApplicationRow {
   const now = new Date().toISOString()
-  const history = previous?.history ?? []
+  const reopen = previous && reopening(previous, job.stage)
+  let months = previous?.job.until === job.until ? (previous.cooldownMonths ?? null) : null
+  if (reopen && months) {
+    job = { ...job, until: '' }
+    months = null
+  }
+  let rejected = reopen ? null : (previous?.rejected ?? null)
+  if (!seed && job.stage === 'Rejected' && previous?.job.stage !== 'Rejected') rejected ??= today
+  if (plan) {
+    job = { ...job, stage: plannedStage(previous!, plan), until: plan.until ?? '' }
+    rejected = plan.rejected
+    months = plan.cooldownMonths
+  }
+  if (rejected && job.until && job.until < rejected)
+    throw Error('Eligibility cannot precede rejection. Edit the reapply date first.')
+  const history = [...(previous?.history ?? [])]
+  if (plan?.rejected && previous?.job.stage === job.stage) {
+    const index = history.findLastIndex((h) => h.stage === 'Rejected')
+    if (index >= 0) history[index] = { ...history[index], rejectionDate: rejected }
+  }
   return {
     job,
     id: previous?.id ?? crypto.randomUUID(),
     version: (previous?.version ?? 0) + 1,
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,
-    rejected: previous?.rejected ?? null,
-    roleOnly: previous?.roleOnly ?? false,
-    rounds: previous?.rounds ?? [],
+    rejected,
+    cooldownMonths: months,
+    roleOnly: plan?.roleOnly ?? previous?.roleOnly ?? false,
+    rounds: plan?.rounds ?? previous?.rounds ?? [],
     history:
       previous?.job.stage === job.stage
         ? history
-        : [...history, { stage: job.stage, at: seed ? null : now }],
+        : [...history, { stage: job.stage, at: seed ? null : now, rejectionDate: rejected }],
   }
 }
 

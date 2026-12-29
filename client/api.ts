@@ -188,11 +188,24 @@ async function reconcile(
   return { revision, items, jobs: items.map((x) => x.job) }
 }
 
-export async function saveTracking(board: Board, row: ApplicationRow, plan: Plan) {
+function lifecycleHeaders(confirmed: boolean): Record<string, string> {
+  const headers: Record<string, string> = {
+    'X-Local-Offset': String(-new Date().getTimezoneOffset()),
+  }
+  if (confirmed) headers['X-Confirm-Reopen'] = 'yes'
+  return headers
+}
+export async function saveTracking(
+  board: Board,
+  row: ApplicationRow,
+  plan: Plan,
+  confirmed: boolean,
+) {
   const result = await exchange(collection + '/' + row.id + '/tracking', {
     method: 'PUT',
     headers: {
       ...dashboard,
+      ...lifecycleHeaders(confirmed),
       'Content-Type': 'application/json',
       'If-Match': '"' + row.version + '"',
     },
@@ -201,14 +214,18 @@ export async function saveTracking(board: Board, row: ApplicationRow, plan: Plan
   return reconcile(board, row.id, result)
 }
 
-export async function saveRows(board: Board, next: Job[], index: number | null) {
+export async function saveRows(board: Board, next: Job[], index: number | null, confirmed = false) {
   const items = board.items!
   const importing = index === null && next.length > items.length
   const adding = index === -1
   const deleting = next.length < items.length
   const i = index ?? next.findIndex((j, i) => j !== board.jobs[i])
   const row = items[i]
-  const headers: Record<string, string> = { ...dashboard, 'Content-Type': 'application/json' }
+  const headers: Record<string, string> = {
+    ...dashboard,
+    ...lifecycleHeaders(confirmed),
+    'Content-Type': 'application/json',
+  }
   if (!importing && !adding) {
     if (!row) throw Error('Missing application version.')
     headers['If-Match'] = '"' + row.version + '"'

@@ -1,7 +1,8 @@
 import { ResumePanel } from './ResumePanel.tsx'
 import { useState, useLayoutEffect, useRef, useEffect } from 'react'
 import type { ApplicationRow, Plan, Round } from './rules.ts'
-import { afterMonths } from './tracking.ts'
+import { useLocalDay } from './useLocalDay.ts'
+import { afterMonths, plannedStage } from './tracking.ts'
 import { EditorConfirmation } from './EditorConfirmation.tsx'
 
 const kinds = [
@@ -26,21 +27,24 @@ const empty: Round = {
 }
 
 export function Details({
+  reapply,
   libraryChanged,
   personal,
   row,
   close,
   save,
 }: {
+  reapply: () => void
   libraryChanged: () => void
   personal: boolean
   row: ApplicationRow
   close: () => void
-  save: (plan: Plan) => Promise<void>
+  save: (plan: Plan, confirmed: boolean) => Promise<void>
 }) {
   const { job } = row
   const ref = useRef<HTMLDialogElement>(null)
   const initial = {
+    cooldownMonths: row.cooldownMonths ?? null,
     resumeId: row.resumeId ?? null,
     rejected: row.rejected,
     roleOnly: row.roleOnly,
@@ -48,11 +52,16 @@ export function Details({
     rounds: row.rounds,
   }
   const [plan, set] = useState<Plan>(initial)
+  const today = useLocalDay()
+  const nextStage = plannedStage(row, plan)
+  const conflict = !!row.rejected && job.stage !== 'Rejected' && job.stage !== 'Closed'
+  const [resolution, resolve] = useState<'reject' | 'clear' | null>(null)
+  const resolved = resolution !== null
   const [confirm, ask] = useState(false)
   const [error, warn] = useState('')
   const [busy, lock] = useState(false)
   const [resumeDirty, draft] = useState(false)
-  const changed = JSON.stringify(plan) !== JSON.stringify(initial)
+  const changed = (conflict && resolved) || JSON.stringify(plan) !== JSON.stringify(initial)
   const dirty = changed || resumeDirty
   function cancel() {
     if (!busy) {
@@ -91,6 +100,11 @@ export function Details({
             <h2>{job.role}</h2>
             <p>{job.company}</p>
           </div>
+          {(job.stage === 'Rejected' || job.stage === 'Closed') && (
+            <button type="button" disabled={busy || dirty} onClick={reapply}>
+              New application here
+            </button>
+          )}
           <button disabled={busy} onClick={cancel}>
             Close
           </button>
@@ -99,7 +113,13 @@ export function Details({
           {row.history.map((h, i) => (
             <div key={i}>
               <b>{h.stage}</b>
-              <p>{h.at ? new Date(h.at).toLocaleDateString() : 'Date unknown'}</p>
+              <p>
+                {h.stage === 'Rejected' && h.rejectionDate
+                  ? h.rejectionDate
+                  : h.at
+                    ? new Date(h.at).toLocaleDateString()
+                    : 'Date unknown'}
+              </p>
             </div>
           ))}
         </section>
@@ -122,11 +142,19 @@ export function Details({
         <form
           onSubmit={async (e) => {
             e.preventDefault()
-            if (busy || resumeDirty) return
+            if (busy || resumeDirty || (conflict && !resolved)) return
+            const clearing = !!row.rejected && !plan.rejected
+            if (
+              clearing &&
+              !window.confirm(
+                'Clear this rejection date and keep the current stage? Manual eligibility dates will be kept.',
+              )
+            )
+              return
             lock(true)
             warn('')
             try {
-              await save(plan)
+              await save(plan, clearing)
               close()
             } catch (err) {
               warn((err as Error).message)
@@ -225,14 +253,68 @@ export function Details({
               </fieldset>
             ))}
             <h3>Reapplication</h3>
-            <p>Set a reminder based on the employer’s guidance. You can still apply earlier.</p>
+            {conflict && !resolved && (
+              <div role="alert">
+                <p>
+                  This older record has a rejection date but is still {job.stage}. Choose how to
+                  resolve it before saving.
+                </p>
+                <button type="button" onClick={() => resolve('reject')}>
+                  Use Rejected
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resolve('clear')
+                    set({
+                      ...plan,
+                      rejected: null,
+                      until: plan.cooldownMonths ? null : plan.until,
+                      cooldownMonths: null,
+                    })
+                  }}
+                >
+                  Keep {job.stage} and clear date
+                </button>
+              </div>
+            )}
+            {nextStage !== job.stage && (!conflict || resolved) && (
+              <p role="status" className="alert">
+                Saving will change the stage from {job.stage} to Rejected.
+              </p>
+            )}
+            {job.stage === 'Rejected' && !row.rejected && (
+              <p>Original rejection date unknown. Enter it if available.</p>
+            )}
+            {job.stage === 'Rejected' && (
+              <p>To reopen this application, change its stage on the board.</p>
+            )}
+            <p>
+              {plan.cooldownMonths
+                ? 'Calculated from rejection. Reopening clears this cooldown.'
+                : 'Eligibility can be set independently. Manual dates survive reopening.'}
+            </p>
             <div className="pair">
               <label>
                 Rejection date
                 <input
                   type="date"
+                  max={today}
+                  required={!!row.rejected && resolution !== 'clear'}
                   value={plan.rejected ?? ''}
-                  onChange={(e) => set({ ...plan, rejected: e.target.value || null })}
+                  onChange={(e) => {
+                    const rejected = e.target.value || null
+                    set({
+                      ...plan,
+                      rejected,
+                      until: plan.cooldownMonths
+                        ? rejected
+                          ? afterMonths(rejected, plan.cooldownMonths)
+                          : null
+                        : plan.until,
+                      cooldownMonths: rejected ? plan.cooldownMonths : null,
+                    })
+                  }}
                 />
               </label>
               <label>
@@ -241,7 +323,9 @@ export function Details({
                   type="date"
                   min={plan.rejected ?? undefined}
                   value={plan.until ?? ''}
-                  onChange={(e) => set({ ...plan, until: e.target.value || null })}
+                  onChange={(e) =>
+                    set({ ...plan, until: e.target.value || null, cooldownMonths: null })
+                  }
                 />
               </label>
             </div>
@@ -264,10 +348,12 @@ export function Details({
                     min={1}
                     max={120}
                     placeholder="Optional"
+                    value={plan.cooldownMonths ?? ''}
                     onChange={(e) => {
                       const n = e.target.valueAsNumber
-                      if (plan.rejected && Number.isInteger(n) && n > 0 && n <= 120)
-                        set({ ...plan, until: afterMonths(plan.rejected, n) })
+                      if (!e.target.value) set({ ...plan, cooldownMonths: null, until: null })
+                      else if (plan.rejected && Number.isInteger(n) && n > 0 && n <= 120)
+                        set({ ...plan, cooldownMonths: n, until: afterMonths(plan.rejected, n) })
                     }}
                   />
                 </label>
@@ -286,7 +372,10 @@ export function Details({
             <button type="button" disabled={busy} onClick={cancel}>
               Cancel
             </button>
-            <button className="primary" disabled={busy || !changed || resumeDirty}>
+            <button
+              className="primary"
+              disabled={busy || !changed || resumeDirty || (conflict && !resolved)}
+            >
               Save details
             </button>
           </footer>

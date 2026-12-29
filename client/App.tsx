@@ -3,7 +3,7 @@ import { AccessRequired, privateAccount, sessionEnded, setAccessKey as setAccess
 import { Discovery } from './Discovery.tsx'
 import { Details } from './Details.tsx'
 import { Insights } from './Insights.tsx'
-import { exampleRow } from './tracking.ts'
+import { exampleRow, reopening } from './tracking.ts'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -101,6 +101,22 @@ function App({ expired = false }: { expired?: boolean }) {
 
   async function save(next: Job[], message = '') {
     if (busy) return
+    let confirmed = false
+    if (items && next.length === jobs.length) {
+      const i = next.findIndex((j, i) => j !== jobs[i])
+      const row = items[i]
+      if (row && reopening(row, next[i].stage)) {
+        const clear = row.cooldownMonths && next[i].until === row.job.until
+        confirmed = window.confirm(
+          'Reopen this application? The current rejection date will be cleared. ' +
+            (clear
+              ? 'The calculated cooldown will also be cleared. '
+              : 'Manual eligibility dates are kept. ') +
+            'Stage history will be preserved.',
+        )
+        if (!confirmed) return Error('Reopening cancelled.')
+      }
+    }
     say('')
     lock(true)
     try {
@@ -114,6 +130,7 @@ function App({ expired = false }: { expired?: boolean }) {
               j,
               next.length === examples.length ? examples[i] : undefined,
               preview !== null,
+              today,
             )
           }),
         )
@@ -122,7 +139,7 @@ function App({ expired = false }: { expired?: boolean }) {
         setSnapshot({
           kind: 'ready',
           board: board.items
-            ? await saveRows(board, next, editing)
+            ? await saveRows(board, next, editing, confirmed)
             : await storeBoard(board.revision, next),
         })
       }
@@ -460,17 +477,24 @@ function App({ expired = false }: { expired?: boolean }) {
           libraryChanged={() => invalidateLibrary((n) => n + 1)}
           personal={!publicDemo && !demo}
           row={detail}
+          reapply={() => {
+            showDetail(null)
+            suggest({ ...blank, company: detail.job.company })
+            edit(-1)
+          }}
           close={() => showDetail(null)}
-          save={async (plan) => {
+          save={async (plan, confirmed) => {
             const row = detail
             if (publicDemo || demo) {
-              update(
-                examples.map((x) =>
-                  x === row ? { ...x, ...plan, job: { ...x.job, until: plan.until ?? '' } } : x,
-                ),
-              )
+              const saved = exampleRow(row.job, row, false, today, plan)
+              const next = examples.map((x) => (x === row ? saved : x))
+              checkSize(next.map((x) => x.job))
+              update(next)
             } else {
-              setSnapshot({ kind: 'ready', board: await saveTracking(board!, row, plan) })
+              setSnapshot({
+                kind: 'ready',
+                board: await saveTracking(board!, row, plan, confirmed),
+              })
             }
             say('Details saved')
           }}
