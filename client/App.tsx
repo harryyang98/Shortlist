@@ -7,6 +7,7 @@ import { exampleRow } from './tracking.ts'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  type ApplicationRow,
   type Job,
   checkSize,
   blank,
@@ -15,7 +16,6 @@ import {
   hits,
   limits,
   cooldowns,
-  eligible,
 } from './rules.ts'
 import type { BoardRead } from './boardRead.ts'
 import { ImportPreview } from './ImportPreview.tsx'
@@ -25,8 +25,9 @@ import { BoardRecovery } from './Recovery.tsx'
 import { sample } from './sample.ts'
 import { useLocalDay } from './useLocalDay.ts'
 import { Editor } from './Editor.tsx'
-import { Overview, colors } from './Overview.tsx'
-import { loadBoard, storeBoard, saveRows, exchange, reloadRows } from './api.ts'
+import { ApplicationList } from './ApplicationList.tsx'
+import { Overview } from './Overview.tsx'
+import { loadBoard, storeBoard, saveRows, loadDetails, saveTracking, reloadRows } from './api.ts'
 declare const SHORTLIST_DEMO: boolean
 const publicDemo = SHORTLIST_DEMO
 
@@ -35,7 +36,7 @@ function App({ expired = false }: { expired?: boolean }) {
   const [demo, mode] = useState(true)
   const [examples, update] = useState(() => sample.map((j) => exampleRow(j, undefined, true)))
   const [libraryRevision, invalidateLibrary] = useState(0)
-  const [detail, showDetail] = useState<number | null>(null)
+  const [detail, showDetail] = useState<ApplicationRow | null>(null)
   const [company, byCompany] = useState('')
   const [snapshot, setSnapshot] = useState<BoardRead | null>(null)
   const board = snapshot && snapshot.kind !== 'readonly' ? snapshot.board : null
@@ -141,6 +142,35 @@ function App({ expired = false }: { expired?: boolean }) {
     }
   }
 
+  async function openDetails(i: number) {
+    const row = items?.[i]
+    if (!row || busy) return
+    if (demo) return showDetail(row)
+    lock(true)
+    try {
+      showDetail(await loadDetails(row))
+    } catch (e) {
+      say((e as Error).message)
+    } finally {
+      lock(false)
+    }
+  }
+  async function exportHistory() {
+    lock(true)
+    try {
+      const { revision, items } = await reloadRows()
+      downloadJson(
+        new Blob([JSON.stringify({ format: 'shortlist-archive-v1', revision, items })], {
+          type: 'application/json',
+        }),
+        'shortlist-history.json',
+      )
+    } catch (e) {
+      say((e as Error).message)
+    } finally {
+      lock(false)
+    }
+  }
   function backup() {
     downloadJson(new Blob([JSON.stringify(jobs)], { type: 'application/json' }), 'shortlist.json')
   }
@@ -363,99 +393,26 @@ function App({ expired = false }: { expired?: boolean }) {
                   : 'Add your first job or import a Shortlist JSON backup.'}
             </p>
           )}
-          {visible.map(({ j, i }) => {
-            const until = eligible(dates, j)
-            const row = items?.[i]
-            const due =
-              row?.rounds?.filter((r) => r.due && r.due <= today && r.status !== 'Cancelled') ?? []
-            return (
-              <div className="row" key={i}>
-                <div className="company">
-                  <b style={{ color: colors[i % 4] }}>{j.company.slice(0, 2).toUpperCase()}</b>
-                  <div>
-                    {row ? (
-                      <button
-                        className="job-title"
-                        onClick={() => showDetail(i)}
-                        disabled={busy}
-                        aria-label={'Details for ' + j.role + ' at ' + j.company}
-                      >
-                        {j.role}
-                      </button>
-                    ) : (
-                      <strong>{j.role}</strong>
-                    )}
-                    <br />
-                    {j.url ? (
-                      <a href={j.url} target="_blank" rel="noopener noreferrer">
-                        {j.company} ↗
-                      </a>
-                    ) : (
-                      j.company
-                    )}
-                    {until && <div className="alert">Reapply from {until}</div>}
-                    {!until && j.until && j.until <= today && (
-                      <div className="due">Eligible to reapply</div>
-                    )}
-                    {due.map((r, k) => (
-                      <div className="alert" key={k}>
-                        Follow up · {r.due} {r.followUp}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="tags">
-                  {skills[i].slice(0, 3).map((s) => (
-                    <span key={s}>{s}</span>
-                  ))}
-                </div>
-                <select
-                  disabled={busy}
-                  aria-label={j.company + ' stage'}
-                  value={j.stage}
-                  style={{ borderLeft: '4px solid ' + colors[stages.indexOf(j.stage)] }}
-                  onChange={(e) =>
-                    save(jobs.map((x) => (x === j ? { ...j, stage: e.target.value } : x)))
-                  }
-                >
-                  {stages.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-                <button
-                  aria-label={'Edit ' + j.role + ' at ' + j.company}
-                  disabled={busy}
-                  onClick={(event) => {
-                    trigger.current = event.currentTarget
-                    say('')
-                    edit(i)
-                  }}
-                >
-                  Edit
-                </button>
-              </div>
-            )
-          })}
+          <ApplicationList
+            visible={visible}
+            jobs={jobs}
+            items={items}
+            skills={skills}
+            dates={dates}
+            today={today}
+            busy={busy}
+            save={save}
+            openDetails={openDetails}
+            edit={(i, button) => {
+              trigger.current = button
+              say('')
+              edit(i)
+            }}
+          />
           {!publicDemo && (
             <footer>
               {!demo && board?.items && (
-                <button
-                  onClick={() =>
-                    downloadJson(
-                      new Blob(
-                        [
-                          JSON.stringify({
-                            format: 'shortlist-archive-v1',
-                            revision: board.revision,
-                            items: board.items,
-                          }),
-                        ],
-                        { type: 'application/json' },
-                      ),
-                      'shortlist-history.json',
-                    )
-                  }
-                >
+                <button disabled={busy} onClick={exportHistory}>
                   Export with history
                 </button>
               )}
@@ -498,14 +455,14 @@ function App({ expired = false }: { expired?: boolean }) {
           }}
         />
       )}
-      {detail !== null && items?.[detail] && (
+      {detail !== null && (
         <Details
           libraryChanged={() => invalidateLibrary((n) => n + 1)}
           personal={!publicDemo && !demo}
-          row={items[detail]}
+          row={detail}
           close={() => showDetail(null)}
           save={async (plan) => {
-            const row = items[detail]
+            const row = detail
             if (publicDemo || demo) {
               update(
                 examples.map((x) =>
@@ -513,15 +470,7 @@ function App({ expired = false }: { expired?: boolean }) {
                 ),
               )
             } else {
-              await exchange('/api/v1/applications/' + row.id + '/tracking', {
-                method: 'PUT',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'If-Match': '"' + row.version + '"',
-                },
-                body: JSON.stringify(plan),
-              })
-              setSnapshot({ kind: 'ready', board: await reloadRows() })
+              setSnapshot({ kind: 'ready', board: await saveTracking(board!, row, plan) })
             }
             say('Details saved')
           }}

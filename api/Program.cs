@@ -95,6 +95,11 @@ app.MapGet("/api/board", async (HttpResponse response, BoardStore store, Workspa
 {
     if (testing) response.Headers["X-Shortlist-Disposable"] = "1";
     if (!rows) return await store.Read(ct);
+    if (response.HttpContext.Request.Headers["X-Shortlist-View"] == "dashboard")
+    {
+        response.Headers["X-Shortlist-Storage"] = "dashboard";
+        return (object)await Applications.List(workspace.Db, ct, new(Dashboard: true));
+    }
     response.Headers["X-Shortlist-Storage"] = "relational";
     var snapshot = await Applications.List(workspace.Db, ct);
     return new Board(snapshot.Revision, snapshot.Items.Select(x => x.Job).ToArray());

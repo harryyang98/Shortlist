@@ -1,0 +1,102 @@
+import { eligible, stages, type ApplicationRow, type Job } from './rules.ts'
+import { colors } from './Overview.tsx'
+export function ApplicationList({
+  visible,
+  jobs,
+  items,
+  skills,
+  dates,
+  today,
+  busy,
+  save,
+  edit,
+  openDetails,
+}: {
+  visible: { j: Job; i: number }[]
+  jobs: Job[]
+  items?: ApplicationRow[]
+  skills: string[][]
+  dates: ReadonlyMap<string, string>
+  today: string
+  busy: boolean
+  save: (jobs: Job[]) => void
+  edit: (index: number, button: HTMLButtonElement) => void
+  openDetails: (index: number) => void
+}) {
+  return (
+    <>
+      {' '}
+      {visible.map(({ j, i }) => {
+        const until = eligible(dates, j)
+        const row = items?.[i]
+        const due =
+          row?.rounds?.filter((r) => r.due && r.due <= today && r.status !== 'Cancelled') ?? []
+        return (
+          <div className="row" key={row?.id ?? i}>
+            <div className="company">
+              <b style={{ color: colors[i % 4] }}>{j.company.slice(0, 2).toUpperCase()}</b>
+              <div>
+                {row ? (
+                  <button
+                    className="job-title"
+                    onClick={() => openDetails(i)}
+                    disabled={busy}
+                    aria-label={'Details for ' + j.role + ' at ' + j.company}
+                  >
+                    {j.role}
+                  </button>
+                ) : (
+                  <strong>{j.role}</strong>
+                )}
+                <br />
+                {j.url ? (
+                  <a href={j.url} target="_blank" rel="noopener noreferrer">
+                    {j.company} ↗
+                  </a>
+                ) : (
+                  j.company
+                )}
+                {until && <div className="alert">Reapply from {until}</div>}
+                {!until && j.until && j.until <= today && (
+                  <div className="due">Eligible to reapply</div>
+                )}
+                {due.map((r, k) => (
+                  <div className="alert" key={k}>
+                    Follow up · {r.due} {r.followUp}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="tags">
+              {skills[i].slice(0, 3).map((s) => (
+                <span key={s}>{s}</span>
+              ))}
+            </div>
+            <select
+              disabled={busy}
+              aria-label={j.company + ' stage'}
+              value={j.stage}
+              style={{ borderLeft: '4px solid ' + colors[stages.indexOf(j.stage)] }}
+              onChange={(e) =>
+                save(jobs.map((x) => (x === j ? { ...j, stage: e.target.value } : x)))
+              }
+            >
+              {stages.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            <button
+              aria-label={'Edit ' + j.role + ' at ' + j.company}
+              disabled={busy}
+              onClick={(event) => {
+                edit(i, event.currentTarget)
+              }}
+            >
+              Edit
+            </button>
+          </div>
+        )
+      })}
+    </>
+  )
+}

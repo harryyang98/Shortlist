@@ -74,7 +74,7 @@ If the response is malformed or contains unsupported fields, only download and r
 
 ## Optional relational storage
 
-See the [cutover and rollback guide](docs/relational.md) before enabling per-application edits and history. The default personal board stays on JSONB until explicitly converted.
+See the [cutover and rollback guide](docs/relational.md) before enabling per-application edits and history. The default personal board stays on JSONB until explicitly converted. [Private accounts](docs/private-accounts.md) require a fresh relational installation. See [performance measurements and limitations](docs/reliability.md).
 
 ## Architecture and limits
 

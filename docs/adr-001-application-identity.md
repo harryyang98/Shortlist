@@ -1,6 +1,6 @@
 # ADR 001 — Application identity and a reversible PostgreSQL migration
 
-**Proposed for review.** The current API continues to read and write the single JSONB board. This decision record and the [synthetic rehearsal](../tests/relational-rehearsal.sql) introduce no persistent schema or data changes.
+**Historical proposal.** The default remains a JSONB board. See [relational storage](relational.md) for the implemented API and supported installation modes. This decision record and the [synthetic rehearsal](../tests/relational-rehearsal.sql) introduce no persistent schema or data changes.
 
 ## Problem and evidence
 
