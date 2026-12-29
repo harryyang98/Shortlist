@@ -37,6 +37,14 @@ jobs:
         run: node tests/migration/restore.mjs
       - run: npm run test:integration
       - run: npm run browser
+      - name: Convert a disposable board and verify per-application writes
+        run: |
+          node tests/rows.mjs seed
+          docker compose stop app
+          docker compose up -d --build rows
+          export TEST_ORIGIN=http://127.0.0.1:5189
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS "$TEST_ORIGIN/health"
+          node tests/rows.mjs verify
       - if: failure()
         run: docker compose logs
       - if: always()

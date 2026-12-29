@@ -15,3 +15,4 @@ api/**
 !tests/migration/*.csproj
 !tests/migration/*.sql
 !tests/migration/Dockerfile
+!api/*.sql
