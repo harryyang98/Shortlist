@@ -2,6 +2,7 @@
 # Disposable GitHub-hosted runner only. All rclone operations use a local filesystem.
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]
+systemd-analyze verify ops/shortlist-backup.service ops/shortlist-backup.timer
 umask 077
 tmp=$(mktemp -d "$RUNNER_TEMP/shortlist.XXXXXXXX")
 export RCLONE_CONFIG="$tmp/rclone.conf" RESTIC_PASSWORD_FILE="$tmp/pass"

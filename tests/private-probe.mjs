@@ -37,7 +37,7 @@ if (process.argv[2] === 'seed') {
   await call(alpha, 'resumes', { name: 'Private draft', body: 'Synthetic recovery text' })
 } else await call(key(process.argv[3]), 'applications', undefined, 401)
 assert.deepEqual(
-  (await call(alpha, 'applications')).items.map((x) => x.company),
+  (await call(alpha, 'applications')).items.map((x) => x.job.company),
   ['Synthetic'],
 )
 assert.deepEqual(
