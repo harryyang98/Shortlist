@@ -1,9 +1,14 @@
 import { useState } from 'react'
 import { exchange } from './api.ts'
-import { localMatch, type Finding } from './match.ts'
+import { localMatch, requiredGaps, type Finding } from './match.ts'
 
 type Version = { id: string; name: string; body: string; version: number }
-type Library = { versions: Version[]; provider: 'local' | 'mock' | 'openai' }
+type Budget = { month: string; usedMicros: number; limitMicros: number; reserveMicros: number }
+type Library = {
+  budget?: Budget | null
+  versions: Version[]
+  provider: 'local' | 'mock' | 'openai'
+}
 const path = '/api/v1/resumes'
 async function request<T>(suffix = '', options?: RequestInit): Promise<T> {
   const { bytes } = await exchange(path + suffix, options)
@@ -74,7 +79,9 @@ export function ResumePanel({
   const version = library.versions.find((v) => v.id === id)
   const modified = text !== (version?.body ?? '') || name !== (version?.name ?? '')
   const external = personal && library.provider === 'openai'
+  const budget = library.budget
   const canAnalyze = !!text.trim() && !!review.trim()
+  const gaps = requiredGaps(findings ?? [])
   const found = findings?.filter((f) => f.quote).length
   return (
     <details
@@ -234,6 +241,15 @@ export function ResumePanel({
         </button>
         {personal && library.provider !== 'local' && (
           <div className="remote">
+            {budget && (
+              <p role="status">
+                {external ? 'OpenAI' : 'Simulated'} budget · {budget.month.slice(0, 7)} UTC · $
+                {(budget.usedMicros / 1e6).toFixed(4)} of ${(budget.limitMicros / 1e6).toFixed(2)}{' '}
+                USD including pending holds. Cached results are free for up to one hour.
+                {budget.usedMicros + budget.reserveMicros > budget.limitMicros &&
+                  ' Insufficient reserve for new analyses. Use a cached result or compare locally.'}
+              </p>
+            )}
             {external && (
               <label>
                 <input
@@ -255,7 +271,11 @@ export function ResumePanel({
                   show(null)
                   if (review.length > 20000 || text.length > 20000)
                     throw Error('Reduce each field to 20,000 characters for this analysis.')
-                  const result = await request<{ findings: Finding[] }>(
+                  const result = await request<{
+                    findings: Finding[]
+                    budget: Budget
+                    cached: boolean
+                  }>(
                     '/match',
                     post({
                       provider: library.provider,
@@ -264,8 +284,12 @@ export function ResumePanel({
                       consent: !external || consent,
                     }),
                   )
+                  load({ ...library, budget: result.budget })
                   show(result.findings)
-                  setSource(external ? 'OpenAI evidence review' : 'Mock evidence review')
+                  setSource(
+                    (external ? 'OpenAI evidence review' : 'Mock evidence review') +
+                      (result.cached ? ' · Cached' : ''),
+                  )
                 })
               }
             >
@@ -289,6 +313,11 @@ export function ResumePanel({
                 {found} of {findings.length} items have possible evidence. Check the quotes for
                 context. This is not a hiring prediction.
               </p>
+              {gaps.length > 0 && (
+                <p>
+                  <strong>Review required gaps first</strong> · {gaps.join(' · ')}
+                </p>
+              )}
               {findings.map((f, i) => (
                 <div key={i}>
                   <b>{f.category}</b>

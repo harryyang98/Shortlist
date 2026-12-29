@@ -46,8 +46,16 @@ jobs:
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS "$TEST_ORIGIN/health"
           node tests/rows.mjs verify
           node tests/rows-browser.mjs
-          docker compose stop rows
           db() { docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U shortlist -d shortlist_test "$@"; }
+          db -c "UPDATE shortlist.match_budget SET used_micros=4686500 WHERE provider='mock'"
+          node tests/match-budget.mjs
+          docker compose restart rows
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS "$TEST_ORIGIN/health"
+          node tests/match-budget.mjs restart
+          TEST_MATCH_PROVIDER=openai docker compose up -d --no-deps rows
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS "$TEST_ORIGIN/health"
+          node tests/match-budget.mjs disabled
+          docker compose stop rows
           revision=$(db -Atc "SELECT revision FROM shortlist.state")
           if db -c "SET shortlist.expected_revision='00000000-0000-0000-0000-000000000000'" -f - < database/project-legacy.sql; then exit 1; fi
           db -c "SET shortlist.expected_revision='$revision'" -f - < database/project-legacy.sql

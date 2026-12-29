@@ -23,7 +23,10 @@ static class Resumes
             await using var cmd = source.CreateCommand("SELECT id,name,version,body,created_at FROM shortlist.resumes ORDER BY created_at DESC");
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct)) versions.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetInt32(2), reader.GetString(3), reader.GetDateTime(4)));
-            return Results.Ok(new { versions, provider = Matching.ProviderFor(app.Configuration, app.Environment) });
+            await reader.CloseAsync();
+            var provider = Matching.ProviderFor(app.Configuration, app.Environment);
+            var budget = provider == "local" ? null : await MatchBudget.Read(source, provider, ct);
+            return Results.Ok(new { versions, provider, budget });
         });
         group.MapPost("/", async (ResumeInput input, NpgsqlDataSource source, CancellationToken ct) =>
         {
@@ -48,7 +51,12 @@ static class Resumes
         {
             await using var cmd = source.CreateCommand("DELETE FROM shortlist.resumes WHERE id=$1");
             cmd.Parameters.AddWithValue(id);
-            try { return await cmd.ExecuteNonQueryAsync(ct) == 1 ? Results.NoContent() : Results.NotFound(); }
+            try
+            {
+                if (await cmd.ExecuteNonQueryAsync(ct) != 1) return Results.NotFound();
+                Matching.ClearCache();
+                return Results.NoContent();
+            }
             catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.ForeignKeyViolation) { return Results.Conflict(); }
         });
         group.MapPost("/extract/{kind}", Extract);
