@@ -21,6 +21,14 @@ try {
   await checkFavicon(page)
   await page.getByText('Next seven days', { exact: false }).waitFor()
   await page.locator('.today').getByRole('button', { name: 'Details' }).first().click()
+  await page.getByText('Interview prep and debrief').click()
+  await page.getByLabel('Interview notes').fill('Original')
+  await page.getByText('Add to notes', { exact: true }).first().click()
+  await page.getByText('Add debrief template').click()
+  assert.match(
+    await page.getByLabel('Interview notes').inputValue(),
+    /Original[\s\S]+Answer:[\s\S]+Debrief/,
+  )
   await page.getByText('Mark done', { exact: true }).click()
   await page.getByText('+ Add task', { exact: true }).click()
   await page.getByLabel('Task title').fill('Prepare notes')

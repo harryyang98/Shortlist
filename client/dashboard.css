@@ -309,3 +309,5 @@ article form fieldset{border:none;min-width:0;padding:0}article form fieldset>bu
 .breakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}.breakdown>div{background:#f5f8fa;padding:16px;border-radius:12px;overflow-wrap:anywhere}
 
 .draft-assistant{padding:14px;background:#edf6f3;border-radius:12px;margin-top:16px}.draft-assistant summary{cursor:pointer;font-weight:600;color:#175f54}.draft-assistant input[type=checkbox]{width:auto}.draft-assistant button{margin:12px 6px 0 0}
+
+.prep{background:#eef6f3;padding:12px;border-radius:10px;margin:12px 0}.prep>div{padding:10px 0;border-bottom:1px solid #d5e4df}.prep button{margin-top:6px}

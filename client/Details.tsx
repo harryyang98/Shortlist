@@ -1,3 +1,4 @@
+import { InterviewPrep } from './InterviewPrep.tsx'
 import { Tasks, TaskActions } from './Tasks.tsx'
 import { kindOf } from './stages.ts'
 import { useStageName } from './StageOptions.tsx'
@@ -240,6 +241,7 @@ export function Details({
                     />
                   </label>
                 </div>
+                <InterviewPrep round={r} jd={job.jd} edit={(notes) => update(i, { notes })} />
                 <label>
                   Interview notes
                   <textarea
