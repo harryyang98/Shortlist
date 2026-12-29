@@ -1,5 +1,5 @@
 import { dayOf, postingKey } from './openingGroups.ts'
-import { blank, eligible, hits, norm, type Job, type ApplicationRow } from './rules.ts'
+import { blank, cooldowns, eligible, hits, norm, type Job, type ApplicationRow } from './rules.ts'
 export type Listing = {
   manualId?: string
   others?: Listing[]
@@ -126,9 +126,42 @@ export function reminders(
   const add = (kind: string, line: string) => {
     if (p.alerts.includes(kind)) notes.push(kind + ' · ' + line)
   }
-  for (const { job, rounds } of items) {
-    if (job.until && job.until <= today && job.until >= date(-6))
-      add('Cooldowns', job.company + ' · eligible since ' + job.until)
+  const dates = cooldowns(
+    items.map((item) => item.job),
+    '',
+    items,
+  )
+  const announced = new Set<string>()
+  const exceptions = new Set(
+    [...dates]
+      .filter(([key, until]) => key.includes('\n') && until > today)
+      .map(([key]) => key.split('\n')[0]),
+  )
+  for (const { job, rounds, roleOnly } of items) {
+    const company = norm(job.company)
+    const key = roleOnly ? company + '\n' + norm(job.role) : company
+    const until = roleOnly ? eligible(dates, job) : dates.get(company)
+    if (
+      until &&
+      until <= today &&
+      until >= date(-6) &&
+      !announced.has(key) &&
+      (!roleOnly || until > (dates.get(company) ?? ''))
+    ) {
+      announced.add(key)
+      const scope = roleOnly
+        ? ' · ' + job.role
+        : exceptions.has(company)
+          ? ' · company hold ended, role restrictions remain'
+          : ''
+      add(
+        'Cooldowns',
+        job.company +
+          scope +
+          (exceptions.has(company) && !roleOnly ? ' · ' : ' · eligible since ') +
+          until,
+      )
+    }
     for (const r of rounds) {
       if (r.status === 'Cancelled') continue
       if (soon(r.date) && r.status === 'Scheduled') add('Interviews', job.company + ' · ' + r.date)

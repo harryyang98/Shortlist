@@ -47,6 +47,7 @@ async function get<T>(url: string): Promise<T> {
   return JSON.parse(new TextDecoder().decode(bytes))
 }
 export function Discovery({
+  libraryRevision,
   demo,
   items,
   today,
@@ -54,6 +55,7 @@ export function Discovery({
   review,
   busy,
 }: {
+  libraryRevision: number
   demo: boolean
   items: ApplicationRow[]
   today: string
@@ -72,11 +74,38 @@ export function Discovery({
       return defaults
     }
   })
-  const [resume, choose] = useState('')
+  const [selected, choose] = useState('')
   const [versions, load] = useState<{ id: string; name: string; version: number; body: string }[]>(
     [],
   )
   const [revision, reload] = useState(0)
+
+  const [requested, requestLibrary] = useState(false)
+  const [loadedAt, markLoaded] = useState('')
+  const stamp = libraryRevision + ':' + revision
+  const resume = loadedAt === stamp && versions.some((v) => v.id === selected) ? selected : ''
+  useEffect(() => {
+    if (demo || (!requested && !libraryRevision)) return
+    let active = true
+    get<{ versions: typeof versions }>('resumes')
+      .then(({ versions: list }) => {
+        if (!active) return
+        load(list)
+        markLoaded(stamp)
+        choose((old) => (list.some((v) => v.id === old) ? old : ''))
+        if (!list.length && requested) warn('Save a resume in application details first.')
+      })
+      .catch(() => {
+        if (active) {
+          load([])
+          choose('')
+          warn('Could not load resumes.')
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [demo, requested, libraryRevision, stamp])
   const [daily, toggle] = useState(false)
   const [saveMessage, notify] = useState('')
   const restored = useRef(false)
@@ -97,9 +126,7 @@ export function Discovery({
               if (value.ranking) {
                 set(value.ranking.preferences)
                 if (value.ranking.resumeId) {
-                  const { versions: list } = await get<{ versions: typeof versions }>('resumes')
-                  if (!active || current !== request) return
-                  load(list)
+                  requestLibrary(true)
                   choose(value.ranking.resumeId)
                 }
               }
@@ -237,14 +264,9 @@ export function Discovery({
               </label>
             ) : (
               <button
-                onClick={async () => {
-                  try {
-                    const r = await get<{ versions: typeof versions }>('resumes')
-                    load(r.versions)
-                    if (!r.versions.length) warn('Save a resume in application details first.')
-                  } catch {
-                    warn('Could not load resumes.')
-                  }
+                onClick={() => {
+                  if (requested) reload((n) => n + 1)
+                  requestLibrary(true)
                 }}
               >
                 Load resumes for local ranking
@@ -288,7 +310,7 @@ export function Discovery({
         </button>{' '}
         {!demo && (
           <button
-            disabled={!data || busy}
+            disabled={!data || busy || (!!selected && loadedAt !== stamp)}
             onClick={async () => {
               try {
                 await changeDiscovery('ranking', 'PUT', {
