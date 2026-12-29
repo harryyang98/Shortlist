@@ -1,0 +1,25 @@
+# Standalone test stack. Never attach the personal board volume.
+name: shortlist-tests
+services:
+  app:
+    build: .
+    ports: ["127.0.0.1:5188:8080"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Testing
+      DATABASE_URL: "Host=db;Database=shortlist_test;Username=shortlist;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: shortlist_test
+      POSTGRES_USER: shortlist
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shortlist -d shortlist_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

@@ -11,6 +11,10 @@ function fixture(t) {
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   for (const path of ['client/nested', 'integration/nested'])
     mkdirSync(join(cwd, 'tests', path), { recursive: true })
+  writeFileSync(
+    join(cwd, 'fixture.mjs'),
+    `globalThis.fetch=async()=>Response.json({revision:"fixture",jobs:[]},{headers:{"X-Shortlist-Disposable":"1"}})`,
+  )
   return {
     add(path, body) {
       writeFileSync(join(cwd, 'tests', path), "import test from 'node:test'\n" + body)
@@ -20,7 +24,7 @@ function fixture(t) {
       delete env.NODE_TEST_CONTEXT
       const result = spawnSync(
         process.execPath,
-        [fileURLToPath(new URL('./run.mjs', import.meta.url)), suite],
+        ['--import', './fixture.mjs', fileURLToPath(new URL('./run.mjs', import.meta.url)), suite],
         { cwd, env, encoding: 'utf8', timeout: 15000 },
       )
       if (result.error) throw result.error
