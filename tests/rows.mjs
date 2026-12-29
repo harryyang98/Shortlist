@@ -1,3 +1,4 @@
+import { checkLifecycle } from './lifecycle.mjs'
 import assert from 'node:assert/strict'
 import { disposableOrigin } from './disposable.mjs'
 import { valid, job } from './cases.mjs'
@@ -125,5 +126,6 @@ if (process.argv[2] === 'projected') {
   assert.equal((await send(origin + location, 'DELETE', undefined, tag)).status, 204)
   assert.equal((await fetch(origin + location)).status, 404)
   await disposableOrigin()
+  await checkLifecycle()
   console.log('Migration, atomic imports, independent edits, conflicts, history and CRUD passed.')
 }

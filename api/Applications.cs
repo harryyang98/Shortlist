@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Npgsql;
 
-record ApplicationRow(Guid Id, long Version, Job Job, DateTime CreatedAt, DateTime UpdatedAt, JsonElement History, DateOnly? Rejected, bool RoleOnly, JsonElement Rounds, Guid? ResumeId);
+record ApplicationRow(Guid Id, long Version, Job Job, DateTime CreatedAt, DateTime UpdatedAt, JsonElement History, DateOnly? Rejected, bool RoleOnly, JsonElement Rounds, Guid? ResumeId, int? CooldownMonths);
 record ApplicationList(Guid Revision, ApplicationRow[] Items);
 record ImportRequest(Guid Revision, Job[] Jobs);
 
@@ -12,10 +12,10 @@ static class Applications
         query ??= new();
         // Cohort metrics need the first dated submission and last dated occurrence of each later stage.
         var history = query.Dashboard ? """
-            (SELECT DISTINCT ON (stage) stage, occurred_at, version FROM shortlist.history
+            (SELECT DISTINCT ON (stage) stage, occurred_at, version, rejection_date FROM shortlist.history
              WHERE application_id=a.id ORDER BY stage, occurred_at IS NULL,
              CASE WHEN stage='Applied' THEN version ELSE -version END)
-            """ : "(SELECT stage,occurred_at,version FROM shortlist.history WHERE application_id=a.id)";
+            """ : "(SELECT stage,occurred_at,version,rejection_date FROM shortlist.history WHERE application_id=a.id)";
         var details = query.Dashboard ? "" : "'notes',i.notes,'outcome',i.outcome,";
         await using var command = new NpgsqlCommand($"""
             WITH page AS MATERIALIZED (
@@ -26,11 +26,11 @@ static class Applications
             )
             SELECT a.id,a.version,a.name,a.role,a.url,a.stage,coalesce(to_char(a.reapply_on,'YYYY-MM-DD'),''),
                    a.jd,a.notes,a.created_at,a.updated_at,
-                   (SELECT jsonb_agg(jsonb_build_object('stage',h.stage,'at',h.occurred_at) ORDER BY h.version)
+                   (SELECT jsonb_agg(jsonb_build_object('stage',h.stage,'at',h.occurred_at,'rejectionDate',h.rejection_date) ORDER BY h.version)
                     FROM {history} h)::text,a.rejected_on,a.role_only,
                    coalesce((SELECT jsonb_agg(jsonb_build_object('kind',i.kind,'date',i.scheduled_on,'status',i.status,
                      {details}'followUp',i.follow_up,'due',i.due_on) ORDER BY i.round)
-                   FROM shortlist.interviews i WHERE i.application_id=a.id),'[]')::text,a.resume_id
+                   FROM shortlist.interviews i WHERE i.application_id=a.id),'[]')::text,a.resume_id,a.cooldown_months
             FROM page a ORDER BY a.position DESC
             """, db);
         command.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, (object?)id ?? DBNull.Value);
@@ -44,7 +44,7 @@ static class Applications
             rows.Add(new(reader.GetGuid(0), reader.GetInt64(1),
                 new(reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetString(5),
                     reader.GetString(6), reader.GetString(7), reader.GetString(8)),
-                reader.GetDateTime(9), reader.GetDateTime(10), JsonSerializer.Deserialize<JsonElement>(reader.GetString(11)), reader.IsDBNull(12) ? null : reader.GetFieldValue<DateOnly>(12), reader.GetBoolean(13), JsonSerializer.Deserialize<JsonElement>(reader.GetString(14)), reader.IsDBNull(15) ? null : reader.GetGuid(15)));
+                reader.GetDateTime(9), reader.GetDateTime(10), JsonSerializer.Deserialize<JsonElement>(reader.GetString(11)), reader.IsDBNull(12) ? null : reader.GetFieldValue<DateOnly>(12), reader.GetBoolean(13), JsonSerializer.Deserialize<JsonElement>(reader.GetString(14)), reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetInt32(16)));
         return rows.ToArray();
     }
 
@@ -85,22 +85,22 @@ static class Applications
 
     // Existing descriptions and notes are immutable on other rows. Only their escaped
     // byte counts participate in validation. PostgreSQL to_json includes two quotes per string.
-    internal record ValidationRow(Guid Id, long Version, DateOnly? Rejected, Job Job, int TextBytes);
+    internal record ValidationRow(Guid Id, long Version, DateOnly? Rejected, Job Job, int TextBytes, int? CooldownMonths);
 
-    internal static async Task<List<ValidationRow>> ValidationRows(NpgsqlConnection db, CancellationToken ct, Guid? deleting = null)
+    internal static async Task<List<ValidationRow>> ValidationRows(NpgsqlConnection db, CancellationToken ct, Guid? onlyId = null)
     {
         await using var cmd = new NpgsqlCommand("""
             SELECT a.id,a.version,a.rejected_on,c.name,a.role,a.url,a.stage,coalesce(to_char(a.reapply_on,'YYYY-MM-DD'),''),
-                octet_length(to_json(a.jd)::text)+octet_length(to_json(a.notes)::text)-4
+                octet_length(to_json(a.jd)::text)+octet_length(to_json(a.notes)::text)-4,a.cooldown_months
             FROM shortlist.applications a JOIN shortlist.companies c ON c.id=a.company_id
             WHERE $1::uuid IS NULL OR a.id=$1
             """, db);
-        cmd.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, (object?)deleting ?? DBNull.Value);
+        cmd.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, (object?)onlyId ?? DBNull.Value);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         var result = new List<ValidationRow>();
         while (await reader.ReadAsync(ct))
             result.Add(new(reader.GetGuid(0), reader.GetInt64(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateOnly>(2),
-                new(reader.GetString(3),reader.GetString(4),reader.GetString(5),reader.GetString(6),reader.GetString(7),"",""),reader.GetInt32(8)));
+                new(reader.GetString(3),reader.GetString(4),reader.GetString(5),reader.GetString(6),reader.GetString(7),"",""),reader.GetInt32(8), reader.IsDBNull(9) ? null : reader.GetInt32(9)));
         return result;
     }
 
@@ -125,10 +125,34 @@ static class Applications
             if (ctx.Request.Headers.IfMatch.Count == 0) return Results.Problem(statusCode: 428, title: "If-Match required.");
             if (ctx.Request.Headers.IfMatch.ToString() != Tag(old.Version)) return Results.StatusCode(412);
         }
-        if (old?.Rejected is DateOnly rejection && incoming.Length == 1 &&
-            DateOnly.TryParseExact(incoming[0].Until, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out var until) && until < rejection)
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["jobs[0].until"] = ["Eligibility cannot precede rejection."] });
+        var today = Lifecycle.Today(ctx.Request);
+        var rejected = old?.Rejected;
+        var months = old?.CooldownMonths;
+        if (!importRevision.HasValue && incoming.Length == 1 && incoming[0] is { } edit)
+        {
+            if (edit.Until != old?.Job.Until) months = null;
+            if (edit.Stage != old?.Job.Stage)
+            {
+                if (edit.Stage == "Rejected")
+                {
+                    rejected ??= today;
+                    if (rejected > today)
+                        return Results.ValidationProblem(new Dictionary<string, string[]> { ["jobs[0].stage"] = ["Correct the future rejection date in details first."] });
+                }
+                else if (edit.Stage != "Closed" && (rejected.HasValue || old?.Job.Stage == "Rejected"))
+                {
+                    if (!Lifecycle.Confirmed(ctx.Request))
+                        return Results.ValidationProblem(new Dictionary<string, string[]> { ["jobs[0].stage"] = ["Confirm reopening this application."] });
+                    rejected = null;
+                    if (months.HasValue) incoming[0] = edit with { Until = "" };
+                    months = null;
+                }
+            }
+            if (rejected.HasValue && incoming[0].Until != "" &&
+                DateOnly.TryParseExact(incoming[0].Until, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var until) && until < rejected)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["jobs[0].until"] = ["Eligibility cannot precede rejection. Edit the reapply date first."] });
+        }
         var next = new Board(Guid.NewGuid(), incoming.Concat(rows.Where(r => r.Id != id).Select(r => r.Job)).ToArray());
         if (BoardValidation.Check(next) is { } error)
             return Results.ValidationProblem(new Dictionary<string, string[]> { { error.Field, [error.Message] } });
@@ -145,30 +169,22 @@ static class Applications
         foreach (var job in incoming.Reverse())
         {
             var sql = old == null ? """
-                INSERT INTO shortlist.applications(company_id,role,url,stage,reapply_on,jd,notes)
-                VALUES ((SELECT id FROM shortlist.companies WHERE name=$1),$2,$3,$4,nullif($5,'')::date,$6,$7)
+                INSERT INTO shortlist.applications(company_id,role,url,stage,reapply_on,jd,notes,rejected_on,cooldown_months)
+                VALUES ((SELECT id FROM shortlist.companies WHERE name=$1),$2,$3,$4,nullif($5,'')::date,$6,$7,$8,$9)
                 """ : """
                 UPDATE shortlist.applications SET company_id=(SELECT id FROM shortlist.companies WHERE name=$1),
-                role=$2,url=$3,stage=$4,reapply_on=nullif($5,'')::date,jd=$6,notes=$7,
-                updated_at=clock_timestamp(),version=version+1 WHERE id=$8
+                role=$2,url=$3,stage=$4,reapply_on=nullif($5,'')::date,jd=$6,notes=$7,rejected_on=$8,cooldown_months=$9,
+                updated_at=clock_timestamp(),version=version+1 WHERE id=$10
                 """;
             await using var company = new NpgsqlCommand("INSERT INTO shortlist.companies(name) VALUES($1) ON CONFLICT DO NOTHING", db);
             company.Parameters.AddWithValue(job.Company);
             await company.ExecuteNonQueryAsync(ct);
             await using var save = new NpgsqlCommand(sql + " RETURNING id", db);
             foreach (var value in new[] { job.Company, job.Role, job.Url, job.Stage, job.Until, job.Jd, job.Notes }) save.Parameters.AddWithValue(value);
+            Lifecycle.BindDates(save, rejected, months);
             if (old != null) save.Parameters.AddWithValue(old.Id);
             created = (Guid)(await save.ExecuteScalarAsync(ct))!;
-            if (job.Stage != old?.Job.Stage)
-            {
-                await using var history = new NpgsqlCommand("""
-                    INSERT INTO shortlist.history(application_id,version,stage,occurred_at)
-                    SELECT id,version,stage,CASE WHEN $2 THEN NULL ELSE clock_timestamp() END FROM shortlist.applications WHERE id=$1
-                    """, db);
-                history.Parameters.AddWithValue(created.Value);
-                history.Parameters.AddWithValue(importRevision.HasValue);
-                await history.ExecuteNonQueryAsync(ct);
-            }
+            if (job.Stage != old?.Job.Stage) await Lifecycle.Record(db, created.Value, importRevision.HasValue, ct);
         }
         await using var bump = new NpgsqlCommand("UPDATE shortlist.state SET revision=$1", db);
         bump.Parameters.AddWithValue(next.Revision);

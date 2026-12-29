@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { afterMonths, cohort } from '../client/tracking.ts'
+import { afterMonths, cohort, exampleRow, reopening, plannedStage } from '../client/tracking.ts'
 import { eligible, cooldowns } from '../client/rules.ts'
 import { job } from './cases.mjs'
 
@@ -25,4 +25,32 @@ test('submission cohorts exclude unknown dates and count repeat interviews once'
     metrics: { Interview: 1, Offer: 0, Rejected: 0 },
   })
   assert.equal(cohort(rows, '2026-03-05', '').submitted, 0)
+})
+
+test('rejection, closing and reopening preserve history and only remove calculated holds', () => {
+  const today = '2026-05-01'
+  const first = exampleRow({ ...job, stage: 'Applied', until: '' })
+  const denied = exampleRow({ ...first.job, stage: 'Rejected' }, first, false, today)
+  assert.equal(denied.rejected, today)
+  const plan = { rejected: '2024-08-31', until: '2025-02-28', cooldownMonths: 6, rounds: [] }
+  assert.equal(plannedStage(first, plan), 'Rejected')
+  const dated = exampleRow(denied.job, denied, false, today, plan)
+  const closed = exampleRow({ ...dated.job, stage: 'Closed' }, dated, false, today)
+  assert.equal(plannedStage(closed, plan), 'Closed')
+  assert.equal(closed.rejected, plan.rejected)
+  assert.equal(closed.job.until, plan.until)
+  assert.ok(reopening(closed, 'Interview'))
+  const active = exampleRow({ ...closed.job, stage: 'Interview' }, closed, false, today)
+  assert.equal(active.rejected, null)
+  assert.equal(active.job.until, '')
+  assert.equal(active.history[1].rejectionDate, plan.rejected)
+  const manual = exampleRow(
+    { ...closed.job, stage: 'Interview', until: '2027-02-01' },
+    closed,
+    false,
+    today,
+  )
+  assert.equal(manual.job.until, '2027-02-01')
+  assert.equal(manual.cooldownMonths, null)
+  assert.equal(exampleRow(denied.job, undefined, true).rejected, null)
 })
