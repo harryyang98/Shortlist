@@ -1,3 +1,4 @@
+import { InterviewReport } from './InterviewReport.tsx'
 import { useLocalDay } from './useLocalDay.ts'
 import { milestones } from './outcomes.ts'
 import { submission } from './tracking.ts'
@@ -36,7 +37,7 @@ export function Breakdown({
     </div>
   )
 }
-export function ResumeOutcomes({ demo, ...props }: Props & { demo: boolean }) {
+export function InterviewOutcomes({ demo, ...props }: Props & { demo: boolean }) {
   const [labels, set] = useState<Record<string, string> | null>(
     demo ? { backend: 'Backend · v1', fullstack: 'Full stack · v2' } : null,
   )
@@ -55,29 +56,11 @@ export function ResumeOutcomes({ demo, ...props }: Props & { demo: boolean }) {
       current = false
     }
   }, [demo])
+  if (!labels && !error) return <p>Loading resume versions…</p>
   return (
     <>
-      <h3>Resume performance</h3>
-      <p>
-        Latest confirmed submission copy where available, otherwise the linked version. Only records
-        without a copy change groups when relinked. Differences may reflect roles and timing. They
-        do not establish cause.
-      </p>
-      {labels ? (
-        <Breakdown
-          {...props}
-          group={(r) =>
-            r.packets?.some((p) => !p.voided)
-              ? (r.packets.findLast((p) => !p.voided)?.resume ?? 'No linked resume')
-              : (r.resumeId ?? 'No linked resume')
-          }
-          labels={labels}
-        />
-      ) : (
-        <p>
-          {error ? 'Version names unavailable. Reopen Outcomes to retry.' : 'Loading versions…'}
-        </p>
-      )}
+      {error && <p>Some resume names are unavailable. Reopen Outcomes to retry.</p>}
+      <InterviewReport {...props} labels={labels ?? {}} />
     </>
   )
 }

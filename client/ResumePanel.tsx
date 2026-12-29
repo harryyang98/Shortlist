@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { exchange } from './api.ts'
 import { localMatch, requiredGaps, type Finding } from './match.ts'
 
@@ -23,6 +23,9 @@ function post(data: unknown) {
 }
 
 export function ResumePanel({
+  report,
+  preload,
+  checking,
   libraryChanged,
   personal,
   posting,
@@ -31,6 +34,9 @@ export function ResumePanel({
   draft,
   working,
 }: {
+  report: (gaps: number | null) => void
+  preload: boolean
+  checking: boolean
   libraryChanged: () => void
   personal: boolean
   posting: string
@@ -51,6 +57,7 @@ export function ResumePanel({
   const [loaded, ready] = useState(false)
   const [review, setReview] = useState(posting)
   function edit(body: string, dirty = true) {
+    if (!personal) report(null)
     change(body)
     draft(dirty && (body !== (version?.body ?? '') || name !== (version?.name ?? '')))
     allow(false)
@@ -84,24 +91,45 @@ export function ResumePanel({
   const budget = library.budget
   const canAnalyze = !!text.trim() && !!review.trim()
   const gaps = requiredGaps(findings ?? [])
+  const savedTexts = review === posting && text === version?.body
+  // Compare the saved texts locally. Do not send either to a model on open.
+  useEffect(() => {
+    if (!personal) return
+    const matches = version && posting.trim() ? localMatch(posting, version.body) : null
+    report(matches ? requiredGaps(matches).length : null)
+    if (matches && savedTexts) {
+      show(matches)
+      setSource('Local skill comparison')
+    }
+  }, [version, posting, personal, report, savedTexts])
+  const [opened, open] = useState(false)
+  useEffect(() => {
+    if (!personal || loaded || (!opened && !preload)) return
+    let active = true
+    request<Library>()
+      .then((data) => {
+        if (!active) return
+        load(data)
+        const current = data.versions.find((v) => v.id === id)
+        label(current?.name ?? '')
+        change(current?.body ?? '')
+        ready(true)
+        warn('')
+      })
+      .catch((e) => {
+        if (active) warn(e.message)
+      })
+    return () => {
+      active = false
+    }
+  }, [personal, loaded, opened, preload, id])
   const found = findings?.filter((f) => f.quote).length
   return (
-    <details
-      className="resume"
-      onToggle={(e) => {
-        if (e.currentTarget.open && personal && !loaded)
-          run(async () => {
-            const data = await request<Library>()
-            load(data)
-            choose(data, id)
-            ready(true)
-          })
-      }}
-    >
+    <details className="resume" onToggle={(e) => open(e.currentTarget.open)}>
       <summary>
         Resume &amp; job match{version ? ' · ' + version.name + ' v' + version.version : ''}
       </summary>
-      <fieldset disabled={busy || (personal && !loaded)}>
+      <fieldset disabled={busy || checking || (personal && !loaded)}>
         {personal ? (
           <>
             <p>
@@ -237,7 +265,9 @@ export function ResumePanel({
           type="button"
           disabled={!canAnalyze}
           onClick={() => {
-            show(localMatch(review, text))
+            const result = localMatch(review, text)
+            show(result)
+            if (!personal) report(review === posting ? requiredGaps(result).length : null)
             setSource('Local skill comparison')
           }}
         >
@@ -310,7 +340,7 @@ export function ResumePanel({
       )}
       {findings && (
         <section className="results">
-          <h3>{source}</h3>
+          <h3 tabIndex={-1}>{source}</h3>
           {findings.length ? (
             <>
               <p>

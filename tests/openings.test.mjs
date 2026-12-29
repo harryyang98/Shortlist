@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { defaults, alertTypes, historyIndex, recommend, reminders } from '../client/discovery.ts'
+import {
+  dailyMatches,
+  defaults,
+  alertTypes,
+  historyIndex,
+  recommend,
+  reminders,
+} from '../client/discovery.ts'
 const today = '2026-12-29'
 const listing = {
   source: 'Employer',
@@ -95,4 +102,45 @@ test('cooldown notifications use effective company and role dates once', () => {
     'Cooldowns · Example · eligible since ' + today,
   ])
   assert.match(notes(row(today), row('2027-02-01', true))[0], /role restrictions remain/)
+})
+
+test('required skill evidence is weighted once, and scoring is auditable', () => {
+  const row = {
+    ...listing,
+    opening: { ...listing.opening, description: 'Required: React and SQL.\nPreferred: AWS' },
+  }
+  const m = recommend(row, defaults, historyIndex([], 'React AWS'), new Map(), today)
+  assert.equal(
+    m.score,
+    m.factors.reduce((n, f) => n + f.points, 0),
+  )
+  assert.ok(m.reasons.includes('Required skills on resume · React'))
+  assert.ok(m.reasons.includes('Resume · AWS'))
+  assert.ok(m.warnings.includes('Check resume evidence · SQL'))
+  assert.equal(rank({ ...defaults, roles: 'End' }).reasons.includes('Target role'), false)
+})
+test('expired openings and possible reposts stay out of picks and alerts', () => {
+  const prefs = { ...defaults, alerts: ['New matches'] }
+  const description = 'Build and maintain PostgreSQL systems for our shipping team. '.repeat(3)
+  const row = { ...listing, opening: { ...listing.opening, description } }
+  const m = recommend(
+    row,
+    prefs,
+    historyIndex([{ ...rank().job, url: 'https://example.com/old', jd: description }], ''),
+    new Map(),
+    today,
+  )
+  assert.equal(m.possibleCopy, 0)
+  assert.equal(m.tracked, false)
+  const expired = recommend(
+    { ...listing, opening: { ...listing.opening, expires: '2026-12-28' } },
+    prefs,
+    historyIndex([], ''),
+    new Map(),
+    today,
+  )
+  assert.equal(expired.expired, true)
+  assert.deepEqual(dailyMatches([m, expired], today), [])
+  assert.deepEqual(reminders([], [m, expired], prefs, today), [])
+  assert.equal(dailyMatches([rank()], today).length, 1)
 })

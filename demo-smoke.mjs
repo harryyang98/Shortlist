@@ -34,6 +34,29 @@ try {
   await page.getByRole('heading', { name: /Next seven days/ }).waitFor()
   await page.keyboard.press('Control+k')
   const find = page.getByLabel('Company, role or page')
+  await find.fill('Orbit Example')
+  await find.press('Enter')
+  const checklist = page.locator('.readiness')
+  await checklist.getByText('Compare resume with posting').click()
+  await page.getByLabel('Resume text').fill('Built Python pipelines for daily order reports.')
+  await page.getByRole('button', { name: 'Compare locally' }).click()
+  await checklist.getByText('2 of 7 done').waitFor()
+  await checklist.getByLabel('Skip Review cover letter').click()
+  await checklist.getByLabel('Mark done · Review supporting evidence').click()
+  await checklist.getByText('3 of 6 done').waitFor()
+  await checklist.getByText('Review tailored resume').click()
+  await page.getByRole('button', { name: 'Back to checklist · Orbit Example' }).click()
+  await checklist.getByText('3 of 6 done').waitFor()
+  await checklist.getByLabel('Restore Review cover letter').click()
+  await checklist.getByText('3 of 7 done').waitFor()
+  await checklist.getByText('Record submission date').click()
+  assert.equal(
+    await page.locator('input[name=submitted]').evaluate((el) => el === document.activeElement),
+    true,
+  )
+  await page.locator('.detail').getByRole('button', { name: 'Close', exact: true }).click()
+  await navigate(page, 'Today')
+  await page.keyboard.press('Control+k')
   await find.fill('Pine Systems')
   await find.press('Enter')
   await page.locator('.detail h2').getByText('Software Engineer II').waitFor()
@@ -178,14 +201,41 @@ try {
   await docs.getByLabel('Document text').fill('Sample resume')
   await docs.getByText('Preview', { exact: true }).click()
   assert.equal(await docs.locator('.paper-preview section:visible').innerText(), 'Sample resume')
+  await docs.getByLabel('Document style').selectOption('Classic')
+  await docs.getByLabel('Paper size').selectOption('A4')
+  assert.equal(
+    await docs.locator('.paper-preview section:visible').getAttribute('data-template'),
+    'Classic',
+  )
   await page.emulateMedia({ media: 'print' })
   await page.evaluate(() => {
     window.print = () => {
       window.printCapture = document.body.innerText.trim()
+      window.capturedSheet = document.querySelector('.print-copy').cloneNode(true)
     }
   })
   await docs.getByRole('button', { name: 'Print or save PDF' }).click()
   assert.equal(await page.evaluate(() => window.printCapture), 'Sample resume')
+  assert.equal(await page.locator('.print-copy').count(), 0)
+  await page.evaluate(() => document.body.append(window.capturedSheet))
+  assert.equal(
+    await page.locator('.print-copy .document-sheet').getAttribute('data-template'),
+    'Classic',
+  )
+  const pdf = await page.pdf({ preferCSSPageSize: true })
+  assert.match(pdf.toString('latin1'), /\/MediaBox\s*\[0 0 59[45](?:\.\d+)? 84[12]/)
+  await page.evaluate(() => window.capturedSheet.remove())
+  await docs.getByLabel('Document style').selectOption('Compact')
+  await docs.getByLabel('Paper size').selectOption('Letter')
+  await docs.getByRole('button', { name: 'Print or save PDF' }).click()
+  await page.evaluate(() => document.body.append(window.capturedSheet))
+  assert.equal(
+    await page.locator('.print-copy .document-sheet').getAttribute('data-template'),
+    'Compact',
+  )
+  const usLetter = await page.pdf({ preferCSSPageSize: true })
+  assert.match(usLetter.toString('latin1'), /\/MediaBox\s*\[0 0 612 792/)
+  await page.evaluate(() => window.capturedSheet.remove())
   await page.emulateMedia({ media: 'screen' })
   await docs.getByText('Edit', { exact: true }).click()
   await docs.getByText('Save new version').click()
@@ -255,6 +305,13 @@ try {
   assert.equal(await page.locator('input[type=file]').count(), 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)
   await navigate(page, 'Discover')
+  await page.getByLabel('Sort openings').selectOption('Closing soon')
+  await page.locator('.match-score summary').first().click()
+  await page
+    .getByText(/Daily picks need at least/)
+    .first()
+    .waitFor()
+  await page.getByLabel('Sort openings').selectOption('Recommended')
   await page.getByLabel('Find openings').fill('Birch')
   assert.equal(await page.locator('.opening').count(), 1)
   await page.getByLabel('Filter openings by work arrangement').selectOption('Hybrid')
@@ -292,7 +349,20 @@ try {
   await page.getByText(/9 submissions in range/).waitFor()
   await page.getByLabel('Compare by').selectOption('Posting site')
   await page.getByText('Unknown site', { exact: true }).waitFor()
-  await page.getByText('Backend · v1', { exact: true }).waitFor()
+  await page.getByText('Backend · v1', { exact: true }).click()
+  const report = page.locator('.interview-report')
+  await report.locator('details[open] time').first().waitFor()
+  await report.getByLabel('Interview rates by').selectOption('Posting skill')
+  await report.getByText('React', { exact: true }).click()
+  await report
+    .locator('details[open]')
+    .getByText(/Other submissions reached/)
+    .waitFor()
+  await report.getByLabel('Groups of 5 or more').check()
+  assert.equal(await report.getByText('Small sample', { exact: true }).count(), 0)
+  await report.getByLabel('Groups of 5 or more').uncheck()
+  await report.getByLabel('Interview rates by').selectOption('Cover letter')
+  await report.getByText('No submission copy', { exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Submission outcomes' }).waitFor()
   assert.equal(await rows.count(), 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)

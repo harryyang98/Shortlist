@@ -1,3 +1,4 @@
+import { ReadyToApply } from './ReadyToApply.tsx'
 import { LinkedRecords } from './LinkedRecords.tsx'
 import { CommunicationLog } from './CommunicationLog.tsx'
 import { planFor } from './actions.ts'
@@ -38,6 +39,9 @@ const empty: Round = {
 }
 
 export function Details({
+  demoMatch,
+  documents,
+  check,
   attempts,
   visit,
   focusEvent,
@@ -50,6 +54,9 @@ export function Details({
   save,
 }: {
   focusEvent?: import('./agenda.ts').EventItem
+  demoMatch?: (count: number | null) => void
+  documents: (hash: string) => void
+  check: (next: import('./rules.ts').Readiness) => Promise<void>
   attempts: ApplicationRow[]
   visit: (id: string) => void
   editJob: () => void
@@ -89,11 +96,24 @@ export function Details({
   const [confirm, ask] = useState(false)
   const [error, warn] = useState('')
   const [busy, lock] = useState(false)
+  const [expanded, expand] = useState(kind === 'Saved' && !focusEvent)
+  const [gaps, report] = useState<number | null>(null)
+  const [checking, saving] = useState(false)
   const [resumeDirty, draft] = useState(false)
   const changed = (conflict && resolved) || JSON.stringify(plan) !== JSON.stringify(initial)
   const dirty = changed || resumeDirty
+  const blocked = busy || checking
+  function jump(selector: string) {
+    const el =
+      ref.current?.querySelector<HTMLElement>(selector) ??
+      ref.current?.querySelector<HTMLElement>('.resume summary')
+    const panel = el?.closest('details')
+    if (panel) panel.open = true
+    el?.scrollIntoView({ block: 'center' })
+    el?.focus({ preventScroll: true })
+  }
   function cancel() {
-    if (!busy) {
+    if (!blocked) {
       if (dirty) ask(true)
       else close()
     }
@@ -130,14 +150,14 @@ export function Details({
             <p>{job.company}</p>
           </div>
           {(kind === 'Rejected' || kind === 'Closed') && (
-            <button type="button" disabled={busy || dirty} onClick={reapply}>
+            <button type="button" disabled={blocked || dirty} onClick={reapply}>
               New application here
             </button>
           )}
-          <button disabled={busy || dirty} onClick={editJob}>
+          <button disabled={blocked || dirty} onClick={editJob}>
             Edit job
           </button>
-          <button disabled={busy} onClick={cancel}>
+          <button disabled={blocked} onClick={cancel}>
             Close
           </button>
         </header>
@@ -146,8 +166,8 @@ export function Details({
             <button
               key={label}
               type="button"
-              onClick={() => {
-                const el = ref.current?.querySelector<HTMLElement>(
+              onClick={() =>
+                jump(
                   [
                     '.resume summary',
                     'input[name=submitted]',
@@ -156,16 +176,33 @@ export function Details({
                     '#reapply-heading',
                   ][i],
                 )
-                if (i === 0 && el?.parentElement instanceof HTMLDetailsElement)
-                  el.parentElement.open = true
-                el?.scrollIntoView({ block: 'center' })
-                el?.focus({ preventScroll: true })
-              }}
+              }
             >
               {label}
             </button>
           ))}
         </div>
+        <ReadyToApply
+          row={row}
+          gaps={personal ? gaps : (row.demoGaps ?? null)}
+          saving={checking}
+          busy={blocked}
+          dirty={dirty}
+          editJob={editJob}
+          expanded={expanded}
+          toggle={() => expand(!expanded)}
+          changedResume={plan.resumeId !== initial.resumeId || resumeDirty}
+          check={async (next) => {
+            saving(true)
+            try {
+              await check(next)
+            } finally {
+              saving(false)
+            }
+          }}
+          jump={jump}
+          documents={documents}
+        />
         <section className="timeline">
           {row.history.map((h, i) => (
             <div key={i}>
@@ -181,20 +218,23 @@ export function Details({
           ))}
         </section>
         {attempts.map((a) => (
-          <button type="button" key={a.id} disabled={dirty || busy} onClick={() => visit(a.id)}>
+          <button type="button" key={a.id} disabled={dirty || blocked} onClick={() => visit(a.id)}>
             {a.id === row.priorApplication ? 'Previous application' : 'Later application'} ·{' '}
             {a.job.role} · {name(a.job.stage)}
           </button>
         ))}
-        <LinkedRecords row={row} close={close} dirty={dirty || busy} />
+        <LinkedRecords row={row} close={close} dirty={dirty || blocked} />
         {job.notes && <p className="copy">{job.notes}</p>}
         {job.jd && (
-          <details>
+          <details className="posting-text">
             <summary>Job description</summary>
             <p className="copy">{job.jd}</p>
           </details>
         )}
         <ResumePanel
+          report={demoMatch ?? report}
+          preload={expanded && !!initial.resumeId}
+          checking={checking}
           libraryChanged={libraryChanged}
           personal={personal}
           posting={job.jd}
@@ -206,7 +246,7 @@ export function Details({
         <form
           onSubmit={async (e) => {
             e.preventDefault()
-            if (busy || resumeDirty || (conflict && !resolved)) return
+            if (blocked || resumeDirty || (conflict && !resolved)) return
             if (plan.rounds.some((r) => r.status === 'Completed' && r.date > today)) {
               warn('Future interviews cannot be completed. Check the date or select Scheduled.')
               return
@@ -238,7 +278,7 @@ export function Details({
             }
           }}
         >
-          <fieldset disabled={busy}>
+          <fieldset disabled={blocked}>
             <h3>Submission</h3>
             <div className="pair submission-dates">
               <label>
@@ -541,12 +581,12 @@ export function Details({
             <p>Save a new resume version or reset the draft before saving details.</p>
           )}
           <footer>
-            <button type="button" disabled={busy} onClick={cancel}>
+            <button type="button" disabled={blocked} onClick={cancel}>
               Cancel
             </button>
             <button
               className="primary"
-              disabled={busy || !changed || resumeDirty || (conflict && !resolved)}
+              disabled={blocked || !changed || resumeDirty || (conflict && !resolved)}
             >
               Save details
             </button>

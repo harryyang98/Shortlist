@@ -18,10 +18,21 @@ function format(body: string, letter: boolean) {
   }
   return fragment
 }
-export function DocumentSheet({ body, letter }: { body: string; letter: boolean }) {
+export const defaultFormat = { template: 'Modern', paper: 'Letter' }
+type Format = typeof defaultFormat
+export function DocumentSheet({
+  body,
+  letter,
+  template,
+}: {
+  body: string
+  letter: boolean
+  template?: string
+}) {
   return (
     <section
       className="document-sheet"
+      data-template={template}
       ref={(node) => {
         if (node) node.replaceChildren(format(body, letter))
       }}
@@ -67,14 +78,21 @@ export function DocumentChanges({
   )
 }
 
-export function printDocuments(name: string, bodies: string[], letter?: boolean) {
+export function printDocuments(
+  name: string,
+  bodies: string[],
+  letter?: boolean,
+  settings = defaultFormat,
+) {
   const sheet = document.createElement('div')
   sheet.className = 'print-copy'
+  if (letter !== undefined) sheet.dataset.paper = settings.paper
   for (const body of bodies) {
     const article = document.createElement('section')
     if (letter === undefined) article.textContent = body
     else {
       article.className = 'document-sheet'
+      article.dataset.template = settings.template
       article.append(format(body, letter))
     }
     sheet.append(article)
@@ -90,10 +108,14 @@ export function printDocuments(name: string, bodies: string[], letter?: boolean)
   }
 }
 export function PrintDocument({
+  settings,
+  change,
   versions,
   draft,
   letter,
 }: {
+  settings: Format
+  change: (value: Format) => void
   versions: Doc[]
   draft: Doc
   letter: boolean
@@ -102,11 +124,34 @@ export function PrintDocument({
   const other = versions.find((v) => v.id === compare)
   return (
     <div className="paper-preview">
+      <div className="print-options">
+        <label>
+          Document style
+          <select
+            value={settings.template}
+            onChange={(e) => change({ ...settings, template: e.target.value })}
+          >
+            {['Modern', 'Classic', 'Compact'].map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Paper size
+          <select
+            value={settings.paper}
+            onChange={(e) => change({ ...settings, paper: e.target.value })}
+          >
+            <option value="Letter">US Letter</option>
+            <option>A4</option>
+          </select>
+        </label>
+      </div>
       <details>
         <summary>Compare versions & PDF settings</summary>
         <p>
           Review the text below. Choose Save as PDF in the print dialog and turn off browser headers
-          and footers. Only this document is printed.
+          and footers. Check page breaks in the print preview. Only this document is printed.
         </p>
         <label>
           Compare with
@@ -122,6 +167,7 @@ export function PrintDocument({
         {other && <DocumentChanges before={other.body} after={draft.body} letter={letter} />}
       </details>
       <DocumentSheet
+        template={settings.template}
         body={draft.body || 'Add text in Edit to preview this document.'}
         letter={letter}
       />
@@ -133,6 +179,7 @@ export function PrintDocument({
             [draft.name, letter ? 'CoverLetter' : 'Resume'].join('_'),
             [draft.body],
             letter,
+            settings,
           )
         }
       >

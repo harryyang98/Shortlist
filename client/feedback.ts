@@ -16,6 +16,9 @@ export function personalize(matches: Match[], feedback: Record<string, string>) 
     ranked: visible.sort(
       (a, b) =>
         Number(a.tracked) - Number(b.tracked) ||
+        Number(!!a.expired) - Number(!!b.expired) ||
+        Number(!!a.excluded) - Number(!!b.excluded) ||
+        Number(!!a.reviewRequired) - Number(!!b.reviewRequired) ||
         b.score - a.score ||
         Number(b.reasons.includes('Favorite')) - Number(a.reasons.includes('Favorite')),
     ),
