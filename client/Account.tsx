@@ -26,12 +26,26 @@ export function Account({ busy }: { busy: boolean }) {
         const { versions: letters } = JSON.parse(
           new TextDecoder().decode((await exchange('/api/v1/letters')).bytes),
         )
+        const career = JSON.parse(
+          new TextDecoder().decode((await exchange('/api/v1/career')).bytes),
+        )
         const discovery = await exchange('/api/v1/discovery')
         const { watches, jobs, ranking } = JSON.parse(new TextDecoder().decode(discovery.bytes))
         const imports = jobs.filter((item: { manualId?: string }) => item.manualId)
         downloadJson(
           new Blob(
-            [JSON.stringify({ board, stages, versions, letters, watches, imports, ranking })],
+            [
+              JSON.stringify({
+                board,
+                stages,
+                versions,
+                letters,
+                career,
+                watches,
+                imports,
+                ranking,
+              }),
+            ],
             {
               type: 'application/json',
             },

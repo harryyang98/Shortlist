@@ -1,3 +1,4 @@
+import { Career } from './Career.tsx'
 import { Documents } from './Documents.tsx'
 import { usePages } from './Pages.tsx'
 import { SkillInsights } from './SkillInsights.tsx'
@@ -415,38 +416,40 @@ function App({ expired = false }: { expired?: boolean }) {
         )}
         {!items && <SkillInsights open={page === 'skills'} today={today} jobs={jobs} />}
         {items && (
-          <Documents
-            key={demo ? 'docs' + demoRevision : 'docs-private'}
-            active={page === 'documents'}
-            items={items}
+          <Career
+            key={demo ? 'career' + demoRevision : 'private'}
             demo={demo}
-            revision={libraryRevision}
-            changed={() => invalidateLibrary((n) => n + 1)}
-          />
-        )}
-        {items && (
-          <Discovery
-            details={openDetails}
-            page={page}
-            libraryRevision={libraryRevision}
-            key={demo ? demoRevision : 'personal'}
-            demo={demo}
-            busy={busy}
-            items={items}
-            today={today}
-            dates={dates}
-            review={(job) => {
-              suggest(job)
-              edit(-1)
-            }}
-          />
-        )}
-        {items && (
-          <Insights
-            key={demo ? 'outcomes-' + demoRevision : 'outcomes-personal'}
-            active={page === 'outcomes'}
-            items={items}
-          />
+            profile={page === 'profile'}
+          >
+            <Documents
+              key={demo ? 'docs' + demoRevision : 'docs-private'}
+              active={page === 'documents'}
+              items={items}
+              demo={demo}
+              revision={libraryRevision}
+              changed={() => invalidateLibrary((n) => n + 1)}
+            />
+            <Discovery
+              details={openDetails}
+              page={page}
+              libraryRevision={libraryRevision}
+              key={demo ? demoRevision : 'personal'}
+              demo={demo}
+              busy={busy}
+              items={items}
+              today={today}
+              dates={dates}
+              review={(job) => {
+                suggest(job)
+                edit(-1)
+              }}
+            />
+            <Insights
+              key={demo ? 'outcomes-' + demoRevision : 'outcomes-personal'}
+              active={page === 'outcomes'}
+              items={items}
+            />
+          </Career>
         )}
         {page === 'applications' && (
           <article className="list">
