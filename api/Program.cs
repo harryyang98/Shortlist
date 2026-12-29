@@ -57,6 +57,7 @@ if (rows)
     app.MapWatchlist();
     app.MapApplications();
     app.MapResumes();
+    app.MapLetters();
     app.MapGet("/api/v1/discovery", Discovery.List);
 }
 StageSettings.Map(app, rows);

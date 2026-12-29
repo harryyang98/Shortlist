@@ -59,6 +59,9 @@ export async function checkResumes(page, origin) {
   assert.equal(items[0].resumeId, versions[0].id)
   assert.equal((await fetch(base + '/' + versions[0].id, { method: 'DELETE' })).status, 409)
 
+  await navigate(page, 'Documents')
+  await page.getByLabel('Saved versions').selectOption(versions[1].id)
+  assert.equal(await page.getByLabel('Document text').inputValue(), versions[1].body)
   await navigate(page, 'Discover')
   await page.getByText('Ranking preferences & reminders', { exact: true }).click()
   const ranking = page.getByLabel('Rank using saved skills')
@@ -86,5 +89,8 @@ export async function checkResumes(page, origin) {
   await navigate(page, 'Skills')
   assert.equal(await comparison.inputValue(), '')
   assert.equal(await insights.getByText(/On resume/).count(), 0)
+  await navigate(page, 'Documents')
+  await page.getByText('This version is no longer available.').waitFor()
+  assert.equal(await page.getByLabel('Document text').inputValue(), '')
   await navigate(page, 'Applications')
 }

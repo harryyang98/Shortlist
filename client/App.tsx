@@ -1,3 +1,4 @@
+import { Documents } from './Documents.tsx'
 import { usePages } from './Pages.tsx'
 import { SkillInsights } from './SkillInsights.tsx'
 import { StageContext, StageChoices } from './StageOptions.tsx'
@@ -413,6 +414,16 @@ function App({ expired = false }: { expired?: boolean }) {
           />
         )}
         {!items && <SkillInsights open={page === 'skills'} today={today} jobs={jobs} />}
+        {items && (
+          <Documents
+            key={demo ? 'docs' + demoRevision : 'docs-private'}
+            active={page === 'documents'}
+            items={items}
+            demo={demo}
+            revision={libraryRevision}
+            changed={() => invalidateLibrary((n) => n + 1)}
+          />
+        )}
         {items && (
           <Discovery
             details={openDetails}

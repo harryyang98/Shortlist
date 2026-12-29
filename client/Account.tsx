@@ -23,13 +23,19 @@ export function Account({ busy }: { busy: boolean }) {
         const { stages } = await stageSettings()
         const { bytes } = await exchange('/api/v1/resumes')
         const { versions } = JSON.parse(new TextDecoder().decode(bytes))
+        const { versions: letters } = JSON.parse(
+          new TextDecoder().decode((await exchange('/api/v1/letters')).bytes),
+        )
         const discovery = await exchange('/api/v1/discovery')
         const { watches, jobs, ranking } = JSON.parse(new TextDecoder().decode(discovery.bytes))
         const imports = jobs.filter((item: { manualId?: string }) => item.manualId)
         downloadJson(
-          new Blob([JSON.stringify({ board, stages, versions, watches, imports, ranking })], {
-            type: 'application/json',
-          }),
+          new Blob(
+            [JSON.stringify({ board, stages, versions, letters, watches, imports, ranking })],
+            {
+              type: 'application/json',
+            },
+          ),
           'shortlist-private.json',
         )
         say('Export contains personal data in plain text. Store it securely.')

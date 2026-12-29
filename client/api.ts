@@ -62,6 +62,12 @@ export async function exchange(path: string, options: RequestInit = {}) {
   }
   if (response.status === 401)
     throw new AccessRequired('Enter your private access key to open this board.')
+  if (path.startsWith('/api/v1/letters') && !response.ok)
+    throw Error(
+      response.status === 409
+        ? 'Check the selected application and the 50 letter limit.'
+        : 'Cover letter request failed. Check your input and retry.',
+    )
   if (path.startsWith('/api/v1/resumes') && !response.ok) {
     if (response.status === 402)
       throw Error(
