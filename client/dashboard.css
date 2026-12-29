@@ -164,3 +164,12 @@ article,dialog{padding:16px}
 .filters{flex-wrap:wrap}
 .filters select{max-width:180px}
 @media(max-width:600px){.filters input{order:-1;flex-basis:100%}.filters select{flex:1}.detail .pair{display:block}.detail>header{gap:6px}.insights{padding:14px}.metric{gap:6px;font-size:12px;grid-template-columns:68px 1fr auto}}
+
+.resume{padding:14px 16px;background:#f3f8f7;border:1px solid #dcebe6;border-radius:12px;margin:16px 0}
+.resume button{margin-top:10px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.remote{margin-top:14px;border-top:1px solid #c5dcd6}
+.remote input[type=checkbox]{width:auto}
+.results>div{border-left:3px solid #278373;padding:10px 14px;margin-top:10px;background:white;border-radius:6px}
+.results p{white-space:pre-wrap}
+.resume textarea{resize:vertical}

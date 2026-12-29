@@ -443,6 +443,7 @@ function App() {
       )}
       {detail !== null && items?.[detail] && (
         <Details
+          personal={!publicDemo && !demo}
           row={items[detail]}
           close={() => showDetail(null)}
           save={async (plan) => {

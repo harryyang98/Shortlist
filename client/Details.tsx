@@ -1,3 +1,4 @@
+import { ResumePanel } from './ResumePanel.tsx'
 import { useState, useLayoutEffect, useRef, useEffect } from 'react'
 import type { ApplicationRow, Plan, Round } from './rules.ts'
 import { afterMonths } from './tracking.ts'
@@ -25,10 +26,12 @@ const empty: Round = {
 }
 
 export function Details({
+  personal,
   row,
   close,
   save,
 }: {
+  personal: boolean
   row: ApplicationRow
   close: () => void
   save: (plan: Plan) => Promise<void>
@@ -36,6 +39,7 @@ export function Details({
   const { job } = row
   const ref = useRef<HTMLDialogElement>(null)
   const initial = {
+    resumeId: row.resumeId ?? null,
     rejected: row.rejected,
     roleOnly: row.roleOnly,
     until: job.until || null,
@@ -45,7 +49,9 @@ export function Details({
   const [confirm, ask] = useState(false)
   const [error, warn] = useState('')
   const [busy, lock] = useState(false)
-  const dirty = JSON.stringify(plan) !== JSON.stringify(initial)
+  const [resumeDirty, draft] = useState(false)
+  const changed = JSON.stringify(plan) !== JSON.stringify(initial)
+  const dirty = changed || resumeDirty
   function cancel() {
     if (!busy) {
       if (dirty) ask(true)
@@ -102,10 +108,18 @@ export function Details({
             <p className="copy">{job.jd}</p>
           </details>
         )}
+        <ResumePanel
+          personal={personal}
+          posting={job.jd}
+          id={plan.resumeId}
+          select={(id) => set((p) => ({ ...p, resumeId: id }))}
+          draft={draft}
+          working={lock}
+        />
         <form
           onSubmit={async (e) => {
             e.preventDefault()
-            if (busy) return
+            if (busy || resumeDirty) return
             lock(true)
             warn('')
             try {
@@ -262,11 +276,14 @@ export function Details({
               {error}
             </p>
           )}
+          {resumeDirty && (
+            <p>Save a new resume version or reset the draft before saving details.</p>
+          )}
           <footer>
             <button type="button" disabled={busy} onClick={cancel}>
               Cancel
             </button>
-            <button className="primary" disabled={busy || !dirty}>
+            <button className="primary" disabled={busy || !changed || resumeDirty}>
               Save details
             </button>
           </footer>

@@ -34,6 +34,18 @@ export async function exchange(path: string, options: RequestInit = {}) {
   } catch {
     throw Error('Server unreachable. Reload My board to check the latest version before retrying.')
   }
+  if (path.startsWith('/api/v1/resumes') && !response.ok) {
+    if (response.status === 409)
+      throw Error(
+        'Cannot change the library. Unlink a referenced version first or remove an unused version if you reached 50.',
+      )
+    if (response.status === 422)
+      throw Error('Text extraction failed. Try an unencrypted text document or paste the text.')
+    if (response.status === 429) throw Error('Another analysis is running. Try again shortly.')
+    throw Error(
+      'Resume request failed (' + response.status + '). Check the input or compare locally.',
+    )
+  }
   if (response.status === 412)
     throw Error('This application changed. Copy your edits and reload My board.')
   if (response.status === 409)
