@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { afterMonths, cohort, exampleRow, reopening, plannedStage } from '../client/tracking.ts'
-import { eligible, cooldowns } from '../client/rules.ts'
+import { eligible, cooldowns, recentEligibility } from '../client/rules.ts'
 import { job } from './cases.mjs'
 
 test('calendar months clamp to the final day and scope warnings by normalized role', () => {
@@ -53,4 +53,13 @@ test('rejection, closing and reopening preserve history and only remove calculat
   assert.equal(manual.job.until, '2027-02-01')
   assert.equal(manual.cooldownMonths, null)
   assert.equal(exampleRow(denied.job, undefined, true).rejected, null)
+})
+
+test('eligible reminders expire after seven calendar days and disappear on active stages', () => {
+  const show = (stage, until) => recentEligibility({ ...job, stage, until }, '2024-03-06')
+  assert.equal(show('Rejected', '2024-03-06'), true)
+  assert.equal(show('Closed', '2024-02-29'), true)
+  for (const date of ['', '2024-02-28', '2024-03-07']) assert.equal(show('Rejected', date), false)
+  for (const stage of ['Saved', 'Applied', 'Interview', 'Offer'])
+    assert.equal(show(stage, '2024-03-06'), false)
 })

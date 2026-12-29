@@ -58,7 +58,7 @@ test('cooldowns, tracked roles and opt-out suppress match notifications', () => 
 test('in-app digest and deadlines span year boundaries and skip cancelled interviews', () => {
   const items = [
     {
-      job: { company: 'Example', until: today },
+      job: { company: 'Example', stage: 'Rejected', until: today },
       rounds: [
         { date: '2027-01-01', status: 'Scheduled', due: today },
         { date: today, status: 'Cancelled', due: today },
@@ -78,11 +78,14 @@ test('in-app digest and deadlines span year boundaries and skip cancelled interv
 
 test('cooldown notifications use effective company and role dates once', () => {
   const row = (until, roleOnly = false, role = 'Developer') => ({
-    job: { company: 'Example', role, until },
+    job: { company: 'Example', stage: 'Closed', role, until },
     rounds: [],
     roleOnly,
   })
   const notes = (...rows) => reminders(rows, [], { ...defaults, alerts: ['Cooldowns'] }, today)
+  const active = row(today)
+  active.job.stage = 'Interview'
+  assert.deepEqual(notes(active), [])
   assert.deepEqual(notes(row(today), row('2027-02-01'), row(today, true)), [])
   assert.deepEqual(notes(row(today, true), row(today, true)), [
     'Cooldowns · Example · Developer · eligible since ' + today,

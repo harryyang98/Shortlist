@@ -144,6 +144,7 @@ article,dialog{padding:16px}
 .job-title{padding:0;border:none;color:#155d54;text-align:left;font-size:15px;font-weight:700;overflow-wrap:anywhere}
 .job-title:hover{text-decoration:underline}
 .due{color:#186c60}
+.due button{font-size:13px;padding:3px 7px;color:inherit}
 .insights{margin:0 0 20px;background:white;border:1px solid #e0e6ed;border-radius:16px;padding:18px 24px}
 .insights summary,.detail summary{font-weight:650;cursor:pointer;color:#175f54}
 .metric{display:grid;grid-template-columns:90px minmax(30px,1fr) auto;gap:14px;align-items:center;font-size:14px;margin-top:14px}

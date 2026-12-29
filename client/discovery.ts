@@ -1,5 +1,14 @@
 import { dayOf, postingKey } from './openingGroups.ts'
-import { blank, cooldowns, eligible, hits, norm, type Job, type ApplicationRow } from './rules.ts'
+import {
+  blank,
+  recentEligibility,
+  cooldowns,
+  eligible,
+  hits,
+  norm,
+  type Job,
+  type ApplicationRow,
+} from './rules.ts'
 export type Listing = {
   manualId?: string
   others?: Listing[]
@@ -143,8 +152,8 @@ export function reminders(
     const until = roleOnly ? eligible(dates, job) : dates.get(company)
     if (
       until &&
-      until <= today &&
-      until >= date(-6) &&
+      job.until === until &&
+      recentEligibility(job, today) &&
       !announced.has(key) &&
       (!roleOnly || until > (dates.get(company) ?? ''))
     ) {
