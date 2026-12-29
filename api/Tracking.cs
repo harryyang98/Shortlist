@@ -2,16 +2,29 @@ using Npgsql;
 using NpgsqlTypes;
 using System.Text.Json;
 
-record Interview(string Kind, DateOnly Date, string Status, string Notes, string Outcome, string FollowUp, DateOnly? Due, bool Done = false);
+record Meeting(Guid Id, string Time, string Zone, int Minutes, string Link, string Place, string Interviewer);
+record Interview(string Kind, DateOnly Date, string Status, string Notes, string Outcome, string FollowUp, DateOnly? Due, bool Done = false, Meeting? Meeting = null);
 record BoardTask(string Title, DateOnly Due, bool Done);
-record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId, int? CooldownMonths = null, BoardTask[]? Tasks = null, DateOnly? Submitted = null, bool SetSubmitted = false, DateOnly? Deadline = null, bool SetDeadline = false);
+record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId, int? CooldownMonths = null, BoardTask[]? Tasks = null, DateOnly? Submitted = null, bool SetSubmitted = false, DateOnly? Deadline = null, bool SetDeadline = false,string? Channel=null,string? ReferenceCode=null,string? Referral=null,bool Capture=false);
 
 static class Tracking
 {
+    static bool ValidMeeting(Meeting? m, DateOnly date)
+    {
+        if (m == null) return true;
+        if (m.Id == Guid.Empty || m.Minutes is < 1 or > 1440 || !Valid(m.Link, 1500) ||
+            !Valid(m.Interviewer, 120) || !Valid(m.Place, 250) || !Valid(m.Zone,100) || !Valid(m.Time,5)) return false;
+        if (m.Link != "" && (!Uri.TryCreate(m.Link, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.UserInfo != "")) return false;
+        if (m.Time == "") return true;
+        return TimeOnly.TryParseExact(m.Time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t)
+            && TimeZoneInfo.TryFindSystemTimeZoneById(m.Zone, out var zone) && !zone.IsInvalidTime(date.ToDateTime(t)) && !zone.IsAmbiguousTime(date.ToDateTime(t));
+    }
+
     static readonly string[] Types = ["Recruiter screen", "Online assessment", "Technical phone", "Coding", "System design", "Behavioral", "Hiring manager", "Final", "Other"];
 
     public static async Task<IResult> Save(Guid id, TrackingPlan plan, HttpContext context, Workspace workspace, CancellationToken ct)
     {
+        if (!Valid(plan.Channel??"",120)||!Valid(plan.ReferenceCode??"",120)||!Valid(plan.Referral??"",120)) return Results.BadRequest();
         if (plan.Submitted > Lifecycle.Today(context.Request) || plan.Submitted > plan.Rejected || plan.Submitted == DateOnly.MinValue)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["submitted"] = ["Check submission date."] });
         if (plan.Tasks is { Length: > 30 } || plan.Tasks?.Any(t => t == null || !Valid(t.Title, 200) ||
@@ -22,7 +35,7 @@ static class Tracking
                 plan.Rejected.Value.AddMonths(plan.CooldownMonths.Value) != plan.Until)))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["rejected"] = ["Check rejection date and calculated eligibility."] });
         if (plan.Until < plan.Rejected || plan.Rounds is not { Length: <= 30 } ||
-           plan.Rounds.Any(r => r == null || !Types.Contains(r.Kind) || r.Date == default ||
+           plan.Rounds.Any(r => r == null || !ValidMeeting(r.Meeting,r.Date) || !Types.Contains(r.Kind) || r.Date == default ||
            r.Status is not ("Scheduled" or "Completed" or "Cancelled") ||
            !Valid(r.Notes, 4000) || !Valid(r.Outcome, 500) || !Valid(r.FollowUp, 500)))
             return Results.ValidationProblem(new Dictionary<string, string[]> { { "tracking", ["Check interview fields and reapplication dates."] } });
@@ -53,7 +66,7 @@ static class Tracking
         await using var save = new NpgsqlCommand("""
             UPDATE shortlist.applications SET version=version+1, updated_at=clock_timestamp(),
                 rejected_on=$1, role_only=$2, reapply_on=$3, resume_id=$6, stage=$7, cooldown_months=$8, tasks=coalesce($9,tasks),
-                deadline=CASE WHEN $12 THEN $13 ELSE deadline END, submitted_on=CASE WHEN $10 THEN $11 ELSE submitted_on END
+                channel=coalesce($14,channel),reference_code=coalesce($15,reference_code),referral=coalesce($16,referral),deadline=CASE WHEN $12 THEN $13 ELSE deadline END, submitted_on=CASE WHEN $10 THEN $11 ELSE submitted_on END
             WHERE id=$4 AND '"'||version::text||'"'=$5
             """, db);
         save.Parameters.AddWithValue(NpgsqlDbType.Date, (object?)plan.Rejected ?? DBNull.Value);
@@ -69,8 +82,10 @@ static class Tracking
         save.Parameters.AddWithValue(NpgsqlDbType.Date, (object?)plan.Submitted ?? DBNull.Value);
         save.Parameters.AddWithValue(plan.SetDeadline);
         save.Parameters.AddWithValue(NpgsqlDbType.Date,(object?)plan.Deadline ?? DBNull.Value);
+        foreach(var s in new[]{plan.Channel,plan.ReferenceCode,plan.Referral}) save.Parameters.AddWithValue(NpgsqlDbType.Text,(object?)s??DBNull.Value);
         try { if (await save.ExecuteNonQueryAsync(ct) != 1) return Results.StatusCode(412); }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation) { return Results.Conflict(); }
+        if(plan.Capture || plan.Submitted.HasValue) await Packets.Capture(db,workspace,id,plan.Capture,ct);
         if (stage != old.Job.Stage) await Lifecycle.Record(db, id, false, ct);
         else if (plan.Rejected != old.Rejected && plan.Rejected.HasValue)
         {
@@ -86,13 +101,13 @@ static class Tracking
         remove.Parameters.AddWithValue(id);
         await remove.ExecuteNonQueryAsync(ct);
         await using var replace = new NpgsqlCommand("""
-            INSERT INTO shortlist.interviews(application_id,round,kind,scheduled_on,status,notes,outcome,follow_up,due_on,follow_up_done)
+            INSERT INTO shortlist.interviews(application_id,round,kind,scheduled_on,status,notes,outcome,follow_up,due_on,follow_up_done,meeting)
             SELECT $1,pos,value->>'Kind',(value->>'Date')::date,value->>'Status',value->>'Notes',
-                   value->>'Outcome',value->>'FollowUp',(value->>'Due')::date,(value->>'Done')::boolean
+                   value->>'Outcome',value->>'FollowUp',(value->>'Due')::date,(value->>'Done')::boolean,value->'Meeting'
             FROM jsonb_array_elements($2) WITH ORDINALITY AS rounds(value,pos)
             """, db);
         replace.Parameters.AddWithValue(id);
-        replace.Parameters.AddWithValue(NpgsqlDbType.Jsonb, JsonSerializer.Serialize(plan.Rounds));
+        replace.Parameters.AddWithValue(NpgsqlDbType.Jsonb, JsonSerializer.Serialize(plan.Rounds.Select(r=>new {r.Kind,r.Date,r.Status,r.Notes,r.Outcome,r.FollowUp,r.Due,r.Done,Meeting=JsonSerializer.SerializeToElement(r.Meeting,JsonSerializerOptions.Web)})));
         await replace.ExecuteNonQueryAsync(ct);
         var dashboard = context.Request.Headers["X-Shortlist-View"] == "dashboard";
         var result = dashboard ? (await Applications.Read(db, ct, id, new(Dashboard: true))).Single() : null;

@@ -10,7 +10,7 @@ const pages = [
   { id: 'outcomes', label: 'Outcomes', title: 'Submission outcomes' },
   { id: 'companies', label: 'Companies', title: 'Companies and referrals' },
   { id: 'offers', label: 'Offers', title: 'Offer comparison' },
-  { id: 'profile', label: 'Profile', title: 'My profile' },
+  { id: 'profile', label: 'Profile', title: 'Profile and settings' },
 ] as const
 export type Page = (typeof pages)[number]['id']
 

@@ -39,7 +39,9 @@ export function Tasks({
   return (
     <>
       <header>
-        <h3>Tasks</h3>
+        <h3 id="tasks-heading" tabIndex={-1}>
+          Tasks
+        </h3>
         <button
           type="button"
           disabled={tasks.length >= 30}

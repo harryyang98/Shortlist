@@ -187,6 +187,20 @@ export function Discovery({
     requestLibrary(true)
   }
   const career = useCareer()
+  const profile = career.data.profile?.values
+  function useProfileValues() {
+    if (!profile) return
+    change({
+      roles: profile.target?.trim() || p.roles,
+      location: profile.location?.trim() || p.location,
+      skills:
+        profile.skills
+          ?.split(/[\n,]/)
+          .map((s) => s.split('·')[0].trim())
+          .filter(Boolean)
+          .join(', ') || p.skills,
+    })
+  }
   const results = useMemo(() => {
     const body = versions.find((v) => v.id === resume)?.body ?? ''
     const history = historyIndex(jobs, body)
@@ -243,6 +257,22 @@ export function Discovery({
         ))}
         <details>
           <summary>Ranking preferences & reminders</summary>
+          <p>
+            Ranking uses the fields below and your selected resume. Profile changes never overwrite
+            these settings automatically.
+          </p>
+          {profile ? (
+            <>
+              <p>
+                Profile · {profile.target} · {profile.location}
+              </p>
+              <button disabled={career.busy} onClick={useProfileValues}>
+                Copy profile targets and skills
+              </button>
+            </>
+          ) : (
+            <a href="#profile">Set up a profile</a>
+          )}
           <p>
             {demo
               ? 'Temporary preferences.'

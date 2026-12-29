@@ -14,7 +14,17 @@ export const blank = {
 }
 export type Job = typeof blank
 export type BoardTask = { title: string; due: string; done: boolean }
+export type Meeting = {
+  id: string
+  time: string
+  zone: string
+  minutes: number
+  link: string
+  place: string
+  interviewer: string
+}
 export type Round = {
+  meeting?: Meeting | null
   done?: boolean
   kind: string
   date: string
@@ -24,7 +34,20 @@ export type Round = {
   followUp: string
   due: string | null
 }
-export type Plan = {
+export type Packet = {
+  version: number
+  recorded: string
+  company: string
+  role: string
+  channel: string
+  resumeId?: string | null
+  resume?: string
+  letter?: string
+  posting?: string
+}
+export type Materials = { channel?: string; referenceCode?: string; referral?: string }
+export type Plan = Materials & {
+  capture?: boolean
   deadline?: string | null
   setDeadline?: boolean
   submitted: string | null
@@ -37,7 +60,8 @@ export type Plan = {
   rounds: Round[]
   until: string | null
 }
-export type ApplicationRow = {
+export type ApplicationRow = Materials & {
+  packets?: Packet[]
   deadline?: string | null
   submitted?: string | null
   tasks?: BoardTask[]

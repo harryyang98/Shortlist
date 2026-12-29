@@ -168,3 +168,9 @@ Compare recurring and first-year gross estimates within each currency. Use whole
 ## Application safeguards
 
 Discovered deadlines carry over into saved applications and can be corrected in Details. The agenda covers today plus six days. Closed and rejected interviews stop generating reminders. Adding an actual submission date moves a saved role to Applied. Interview totals include completed rounds. Review possible old employer references before using a letter preview. If a source document is removed, unsaved edits remain in memory as a new draft.
+
+## Application records
+
+In Details, choose materials and enter the channel before recording a submission. In relational mode, moving to Applied or recording an actual submission date captures the first copy (excluding bulk imports). A later edit leaves that copy intact. Use Record an additional copy for a correction. Copies include the posting, selected resume and most recent linked letter at save time. They describe local records, not delivery receipts. Download each copy separately before deleting the application. Removing a library document does not remove the copy. The public demo has no private document contents.
+
+For timed interviews select the meeting's time zone. Ambiguous or skipped local times are rejected. Calendar downloads are manual snapshots. Import updates or cancellations in your calendar and check its notification settings. Discover can copy saved profile targets into ranking preferences on demand.

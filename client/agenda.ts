@@ -1,3 +1,4 @@
+import { instant } from './meeting.ts'
 import { cooldowns, eligible, type ApplicationRow } from './rules.ts'
 import { kindOf } from './stages.ts'
 import type { recommend } from './discovery.ts'
@@ -30,8 +31,18 @@ export function agenda(items: ApplicationRow[], ranked: Match[]) {
     if (closed) return
     rounds.forEach((r, round) => {
       if (r.status === 'Cancelled') return
-      if (r.status === 'Scheduled')
-        events.push({ day: r.date, title: r.kind, kind: 'Interview', index, round })
+      if (r.status === 'Scheduled') {
+        const t = r.meeting ? instant(r.date, r.meeting) : null
+        events.push({
+          day: t ? t.toLocaleDateString('sv-SE') : r.date,
+          title:
+            (t ? t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' : '') +
+            r.kind,
+          kind: 'Interview',
+          index,
+          round,
+        })
+      }
       if (r.due && !r.done)
         events.push({
           day: r.due,
