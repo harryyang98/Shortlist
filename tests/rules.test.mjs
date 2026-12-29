@@ -1,3 +1,4 @@
+import { suggestions } from '../client/suggestions.ts'
 import { invalidUrls, samePosting, distinctPostings } from './posting-urls.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -82,4 +83,23 @@ test('posting keys and backup imports agree on URL identity', () => {
       assert.equal(duplicate(a, b), same, left + ' vs ' + right)
       assert.deepEqual(planImport([a], [b]).jobs, same ? null : [a, b])
     }
+})
+
+test('board suggestions prefer prefixes, deduplicate normalized labels and preserve spelling', () => {
+  const jobs = ['New Cedar', 'Cedar Labs', ' CEDAR   LABS ', 'Cedar', '腾讯', '3M'].map(
+    (company) => ({ ...job, company, role: 'C++ Developer' }),
+  )
+  assert.deepEqual(suggestions(jobs, 'company', ' CEDAR '), ['Cedar Labs', 'New Cedar'])
+  assert.deepEqual(suggestions(jobs, 'company', '腾'), ['腾讯'])
+  assert.deepEqual(suggestions(jobs, 'role', '++'), ['C++ Developer'])
+  assert.deepEqual(suggestions(jobs, 'company', '  '), [])
+  assert.deepEqual(suggestions([], 'company', 'ced'), [])
+  assert.equal(
+    suggestions(
+      Array.from({ length: 10 }, (_, i) => ({ ...job, company: 'Lab ' + i })),
+      'company',
+      'lab',
+    ).length,
+    5,
+  )
 })

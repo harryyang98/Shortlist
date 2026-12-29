@@ -1,3 +1,4 @@
+import { SuggestionInput } from './SuggestionInput.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { BoardFieldError } from './api.ts'
@@ -21,7 +22,7 @@ export function Editor({
   busy,
   initial,
   index,
-  others,
+  jobs,
   close,
   submit,
   remove,
@@ -30,7 +31,7 @@ export function Editor({
   busy: boolean
   initial: Job
   index: number
-  others: Job[]
+  jobs: Job[]
   close: () => void
   submit: (job: Job) => SaveResult
   remove?: () => SaveResult
@@ -45,7 +46,10 @@ export function Editor({
   const [partialDate, setPartialDate] = useState(false)
   const dirty =
     partialDate || (Object.keys(initial) as (keyof Job)[]).some((key) => initial[key] !== job[key])
-  const field = failure instanceof BoardFieldError && failure.index === index ? failure.field : null
+  const field =
+    failure instanceof BoardFieldError && failure.index === Math.max(0, index)
+      ? failure.field
+      : null
 
   useLayoutEffect(() => {
     const dialog = ref.current!
@@ -76,6 +80,10 @@ export function Editor({
     else close()
   }
 
+  function update(key: keyof Job, value: string) {
+    set({ ...job, [key]: value })
+    if (!field || field === key) warn(null)
+  }
   const props = (key: keyof Job) => ({
     id: key,
     name: key,
@@ -84,8 +92,7 @@ export function Editor({
     'aria-describedby': field === key ? 'editor-error' : undefined,
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
       if (key === 'until') setPartialDate(event.target.validity.badInput)
-      set({ ...job, [key]: event.target.value })
-      if (!field || field === key) warn(null)
+      update(key, event.target.value)
     },
   })
 
@@ -100,19 +107,28 @@ export function Editor({
   function input(key: Field, label: string, limit: number) {
     const message = touched[key] ? fieldError(job, key) : ''
     const control = props(key)
+    const common = {
+      ...control,
+      maxLength: limit,
+      'aria-invalid': !!message || control['aria-invalid'],
+      'aria-describedby': message ? key + '-error' : control['aria-describedby'],
+      onBlur: () => touch((previous) => ({ ...previous, [key]: true })),
+    }
     return (
       <div className="editor-field">
         <label htmlFor={key}>{label}</label>
-        <input
-          {...control}
-          required={key !== 'url'}
-          maxLength={limit}
-          type={key === 'url' ? 'url' : 'text'}
-          placeholder={key === 'url' ? 'https://example.org/jobs/123' : undefined}
-          aria-invalid={!!message || control['aria-invalid']}
-          aria-describedby={message ? key + '-error' : control['aria-describedby']}
-          onBlur={() => touch((previous) => ({ ...previous, [key]: true }))}
-        />
+        {key === 'url' ? (
+          <input {...common} type="url" placeholder="https://example.org/jobs/123" />
+        ) : (
+          <SuggestionInput
+            {...common}
+            required
+            id={key}
+            label={label}
+            jobs={jobs}
+            choose={(text) => update(key, text)}
+          />
+        )}
         {serverError(key)}
         {message && (
           <p id={key + '-error'} className="alert" role="alert">
@@ -136,7 +152,7 @@ export function Editor({
     const next = { ...job, company: job.company.trim(), role: job.role.trim(), url: job.url.trim() }
     try {
       validate(next)
-      if (others.some((other) => duplicate(other, next)))
+      if (jobs.some((other, i) => i !== index && duplicate(other, next)))
         throw Error('Already tracked. Check the original posting.')
       warn(null)
       const error = await submit(next)

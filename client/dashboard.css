@@ -135,3 +135,9 @@ article,dialog{padding:16px}
 .editor-confirm .danger{color:white;background:#a03527;border-color:transparent}
 .editor-confirm .danger:hover{background:#82281e}
 @media(max-width:420px){.editor-confirm button{width:100%}}
+
+.suggestions{position:relative}
+.suggestions ul{position:absolute;z-index:1;top:100%;width:100%;margin:6px 0;padding:4px;background:white;border:1px solid #cad7dc;border-radius:10px;box-shadow:0 6px 18px #192a4026;list-style:none;max-height:min(224px,34dvh);overflow:auto}
+.suggestions li{padding:10px;border-radius:6px;cursor:pointer;overflow-wrap:anywhere}
+.suggestions li:hover,.suggestions li[aria-selected=true]{background:#e8f3ee;color:#175c51}
+.suggestions li[aria-selected=true]{box-shadow:inset 3px 0 #175f54}
