@@ -1,3 +1,4 @@
+import { Companies } from './Companies.tsx'
 import { Career } from './Career.tsx'
 import { Documents } from './Documents.tsx'
 import { usePages } from './Pages.tsx'
@@ -421,6 +422,7 @@ function App({ expired = false }: { expired?: boolean }) {
             demo={demo}
             profile={page === 'profile'}
           >
+            <Companies active={page === 'companies'} items={items} details={openDetails} />
             <Documents
               key={demo ? 'docs' + demoRevision : 'docs-private'}
               active={page === 'documents'}

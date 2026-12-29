@@ -311,3 +311,9 @@ article form fieldset{border:none;min-width:0;padding:0}article form fieldset>bu
 .draft-assistant{padding:14px;background:#edf6f3;border-radius:12px;margin-top:16px}.draft-assistant summary{cursor:pointer;font-weight:600;color:#175f54}.draft-assistant input[type=checkbox]{width:auto}.draft-assistant button{margin:12px 6px 0 0}
 
 .prep{background:#eef6f3;padding:12px;border-radius:10px;margin:12px 0}.prep>div{padding:10px 0;border-bottom:1px solid #d5e4df}.prep button{margin-top:6px}
+
+.records section{padding:12px 0;border-bottom:1px solid #dae3eb;overflow-wrap:anywhere}
+.records button{margin:8px 6px 0 0}
+@media(min-width:960px){.pages{overflow-y:auto}}
+@media(max-width:760px){.pages a{flex:1 0 19%;font-size:11px}html{scroll-padding-bottom:110px}main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}}
+@media(max-width:400px){.pages a{flex-basis:24%}html{scroll-padding-bottom:150px}main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}}

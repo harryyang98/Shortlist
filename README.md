@@ -156,3 +156,7 @@ Outcomes includes interview-to-offer conversion, unresolved applications and com
 ## Interview preparation
 
 In Details, expand Interview prep and debrief for a round. Add role and round questions or a structured reflection to notes. Save details to retain answers. Follow-up dates remain in the same round.
+
+## Companies
+
+Track up to 50 companies with ten contacts each. Referral status is a private note. No messages are sent. Application links match company names ignoring case and repeated spaces.

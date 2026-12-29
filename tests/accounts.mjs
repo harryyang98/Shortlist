@@ -127,6 +127,15 @@ const profile = { revision: '00000000-0000-0000-0000-000000000000', values: { na
 assert.equal((await call(a, 'v1/career/profile', 'PUT', profile)).status, 200)
 assert.equal((await call(a, 'v1/career/profile', 'PUT', profile)).status, 409)
 assert.deepEqual(await (await call(b, 'v1/career')).json(), {})
+const org = {
+  companyName: 'Sample',
+  notes: 'Demo',
+  contacts: [{ name: 'Person', channel: 'email', referral: 'Requested' }],
+}
+const companies = { revision: profile.revision, values: { [id]: JSON.stringify(org) } }
+assert.equal((await call(a, 'v1/career/companies', 'PUT', profile)).status, 400)
+assert.equal((await call(a, 'v1/career/companies', 'PUT', companies)).status, 200)
+assert.deepEqual(await (await call(b, 'v1/career')).json(), {})
 const letters = 'v1/letters'
 const letter = { name: 'Screening', body: 'Personal cover letter', applicationId: id }
 assert.equal((await call(a, letters, 'POST', { ...letter, body: ' ' })).status, 400)
