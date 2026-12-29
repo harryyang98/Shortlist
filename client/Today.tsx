@@ -32,7 +32,7 @@ export function EventList({
                 </small>
                 <strong>{e.title}</strong>
               </div>
-              <a href={'#' + e.route}>Open {e.route}</a>
+              <a href={'#' + e.route + '/' + e.recordId}>Open {e.route}</a>
             </div>
           )
         const meeting =

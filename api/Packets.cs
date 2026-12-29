@@ -8,7 +8,7 @@ static class Packets
     {
         await using var cmd = new NpgsqlCommand("""
             SELECT a.version,c.name,a.role,a.url,a.jd,a.channel,a.reference_code,a.referral,a.submitted_on,
-                r.id,r.name,r.version,r.body,l.id,l.name,l.version,l.body
+                r.id,r.name,r.version,r.body,l.id,l.name,l.version,l.body,a.notes
             FROM shortlist.applications a JOIN shortlist.companies c ON c.id=a.company_id
             LEFT JOIN shortlist.resumes r ON r.id=a.resume_id
             LEFT JOIN LATERAL (SELECT * FROM shortlist.letters WHERE application_id=a.id AND id=$3) l ON true
@@ -25,7 +25,7 @@ static class Packets
         var metadata=JsonSerializer.Serialize(new {company=reader.GetString(1),role=reader.GetString(2),channel=reader.GetString(5),
             resume=Label(9),letter=Label(13),resumeId=reader.IsDBNull(9)?(Guid?)null:reader.GetGuid(9)});
         var contents=workspace.Seal(JsonSerializer.Serialize(new {
-            applicationId=id,version,letterId,company=reader.GetString(1),role=reader.GetString(2),url=reader.GetString(3),posting=reader.GetString(4),
+            applicationId=id,version,letterId,postingNotes=reader.GetString(17),company=reader.GetString(1),role=reader.GetString(2),url=reader.GetString(3),posting=reader.GetString(4),
             channel=reader.GetString(5),confirmation=reader.GetString(6),referral=reader.GetString(7),
             submitted=reader.IsDBNull(8)?(DateOnly?)null:reader.GetFieldValue<DateOnly>(8),
             resume=Label(9),letter=Label(13),resumeText=reader.IsDBNull(12)?null:workspace.Open(reader.GetString(12)),

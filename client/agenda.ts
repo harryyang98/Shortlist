@@ -11,6 +11,7 @@ export type EventItem = {
   day: string
   title: string
   kind: 'Task' | 'Interview' | 'Follow-up' | 'Reapply' | 'Deadline' | 'Contact' | 'Offer'
+  recordId?: string
   route?: 'companies' | 'offers'
   index: number
   time?: number
@@ -94,7 +95,7 @@ export function monthDays(day: string, offset = 0) {
 
 export function careerEvents(data: Record<string, { values: Record<string, string> }>) {
   const result: EventItem[] = []
-  for (const raw of Object.values(data.offers?.values ?? {})) {
+  for (const [recordId, raw] of Object.entries(data.offers?.values ?? {})) {
     const o: Offer = JSON.parse(raw)
     if (o.replyBy && !['Accepted', 'Declined'].includes(o.decision ?? ''))
       result.push({
@@ -102,10 +103,11 @@ export function careerEvents(data: Record<string, { values: Record<string, strin
         kind: 'Offer',
         title: 'Reply to ' + o.employer + ' · ' + o.role,
         route: 'offers',
+        recordId,
         index: -1,
       })
   }
-  for (const raw of Object.values(data.companies?.values ?? {})) {
+  for (const [recordId, raw] of Object.entries(data.companies?.values ?? {})) {
     const c: Company = JSON.parse(raw)
     for (const person of c.contacts)
       if (person.next)
@@ -114,6 +116,7 @@ export function careerEvents(data: Record<string, { values: Record<string, strin
           kind: 'Contact',
           title: 'Contact ' + person.name + ' · ' + c.companyName,
           route: 'companies',
+          recordId,
           index: -1,
         })
   }

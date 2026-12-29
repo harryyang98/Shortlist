@@ -587,6 +587,43 @@ function App({ expired = false }: { expired?: boolean }) {
               active={page === 'outcomes'}
               items={items}
             />
+            {detail !== null && (
+              <Details
+                focusEvent={focusEvent}
+                editJob={() => {
+                  const index = items?.findIndex((r) => r.id === detail.id) ?? -1
+                  if (index >= 0) {
+                    showDetail(null)
+                    edit(index)
+                  }
+                }}
+                libraryChanged={() => invalidateLibrary((n) => n + 1)}
+                personal={!publicDemo && !demo}
+                row={detail}
+                reapply={() => {
+                  showDetail(null)
+                  deadline.current = ''
+                  suggest({ ...blank, company: detail.job.company })
+                  edit(-1)
+                }}
+                close={() => showDetail(null)}
+                save={async (plan, confirmed) => {
+                  const row = detail
+                  if (publicDemo || demo) {
+                    const saved = exampleRow(row.job, row, false, today, plan)
+                    const next = examples.map((x) => (x === row ? saved : x))
+                    checkSize(next.map((x) => x.job))
+                    update(next)
+                  } else {
+                    setSnapshot({
+                      kind: 'ready',
+                      board: await saveTracking(board!, row, plan, confirmed),
+                    })
+                  }
+                  say('Details saved')
+                }}
+              />
+            )}
           </Career>
         )}
         {page === 'applications' && (
@@ -805,43 +842,6 @@ function App({ expired = false }: { expired?: boolean }) {
                 (preview.plan.rows.length - added) +
                 '.',
             )
-          }}
-        />
-      )}
-      {detail !== null && (
-        <Details
-          focusEvent={focusEvent}
-          editJob={() => {
-            const index = items?.findIndex((r) => r.id === detail.id) ?? -1
-            if (index >= 0) {
-              showDetail(null)
-              edit(index)
-            }
-          }}
-          libraryChanged={() => invalidateLibrary((n) => n + 1)}
-          personal={!publicDemo && !demo}
-          row={detail}
-          reapply={() => {
-            showDetail(null)
-            deadline.current = ''
-            suggest({ ...blank, company: detail.job.company })
-            edit(-1)
-          }}
-          close={() => showDetail(null)}
-          save={async (plan, confirmed) => {
-            const row = detail
-            if (publicDemo || demo) {
-              const saved = exampleRow(row.job, row, false, today, plan)
-              const next = examples.map((x) => (x === row ? saved : x))
-              checkSize(next.map((x) => x.job))
-              update(next)
-            } else {
-              setSnapshot({
-                kind: 'ready',
-                board: await saveTracking(board!, row, plan, confirmed),
-              })
-            }
-            say('Details saved')
           }}
         />
       )}

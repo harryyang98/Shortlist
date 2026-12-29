@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, useLayoutEffect } from 'react'
+import { useRef, useState, useSyncExternalStore, useLayoutEffect } from 'react'
 
 const pages = [
   { id: 'today', label: 'Today', title: 'Today' },
@@ -25,14 +25,20 @@ export function usePages(fullBoard: boolean) {
   const requested = useSyncExternalStore(subscribe, hash)
   const available = pages.filter((p) => fullBoard || p.id === 'applications' || p.id === 'skills')
   const current =
-    available.find((p) => p.id === requested) ??
+    available.find((p) => p.id === requested.split('/')[0]) ??
     (requested ? available.find((p) => p.id === 'applications')! : available[0])
+  const positions = useRef(new Map<string, number>())
   useLayoutEffect(() => {
     expand(false)
     document.title = current.title + ' · Shortlist'
-    window.scrollTo(0, 0)
+    window.scrollTo(0, positions.current.get(current.id) ?? 0)
     document.querySelector<HTMLElement>('main h1[tabindex]')?.focus({ preventScroll: true })
-  }, [current])
+    const remember = () => positions.current.set(current.id, window.scrollY)
+    window.addEventListener('scroll', remember)
+    const target = requested.split('/')[1]
+    if (target) document.getElementById('record-' + target)?.scrollIntoView({ block: 'center' })
+    return () => window.removeEventListener('scroll', remember)
+  }, [current, requested])
   return {
     page: current.id,
     title: current.title,

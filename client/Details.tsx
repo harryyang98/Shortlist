@@ -1,3 +1,4 @@
+import { LinkedRecords } from './LinkedRecords.tsx'
 import { CommunicationLog } from './CommunicationLog.tsx'
 import { planFor } from './actions.ts'
 import { submission } from './tracking.ts'
@@ -172,6 +173,7 @@ export function Details({
             </div>
           ))}
         </section>
+        <LinkedRecords row={row} close={close} dirty={dirty || busy} />
         {job.notes && <p className="copy">{job.notes}</p>}
         {job.jd && (
           <details>

@@ -1,3 +1,4 @@
+import { printDocuments } from './PrintDocument.tsx'
 import { useEffect, useState } from 'react'
 import { submission } from './tracking.ts'
 import type { ApplicationRow, Plan, Packet } from './rules.ts'
@@ -37,6 +38,20 @@ export function Submission({
       active = false
     }
   }, [personal, row.id])
+  const [preview, show] = useState<{ version: number; bodies: string[] }>()
+  async function prepare(packet: Packet) {
+    try {
+      const { bytes } = await exchange(
+        '/api/v1/applications/' + row.id + '/packets/' + packet.version,
+      )
+      const copy = JSON.parse(new TextDecoder().decode(bytes))
+      const bodies = [copy.resumeText, copy.letterText].filter(Boolean)
+      warn(bodies.length ? '' : 'This copy contains no document text.')
+      show({ version: packet.version, bodies })
+    } catch (e) {
+      warn((e as Error).message)
+    }
+  }
   async function download(p: Packet) {
     try {
       const bytes = personal
@@ -97,7 +112,7 @@ export function Submission({
       <p>
         First submission saves a copy.{' '}
         {personal
-          ? 'Includes the selected resume and explicitly chosen letter. Copies remain after document deletion until this application is deleted.'
+          ? 'Includes job notes, the selected resume and explicitly chosen letter. Copies remain after document deletion until this application is deleted.'
           : 'Demo copies include posting and role only.'}
       </p>
       <label>
@@ -118,8 +133,32 @@ export function Submission({
           <button type="button" onClick={() => download(p)}>
             Download submission {p.version}
           </button>
+          {personal && (
+            <button type="button" onClick={() => prepare(p)}>
+              Review packet {p.version}
+            </button>
+          )}
         </p>
       ))}
+      {preview && preview.bodies.length > 0 && (
+        <div className="paper-preview">
+          <strong>Packet {preview.version} · Check recipient, role, dates and attachments</strong>
+          {preview.bodies.map((body, i) => (
+            <section key={i}>{body}</section>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              printDocuments(
+                row.job.company + '_' + row.job.role + '_' + preview.version,
+                preview.bodies,
+              )
+            }
+          >
+            Print packet or save PDF
+          </button>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
     </details>
   )
