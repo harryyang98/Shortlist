@@ -35,6 +35,10 @@ export async function exchange(path: string, options: RequestInit = {}) {
     throw Error('Server unreachable. Reload My board to check the latest version before retrying.')
   }
   if (path.startsWith('/api/v1/resumes') && !response.ok) {
+    if (response.status === 402)
+      throw Error(
+        'Monthly budget cannot cover a new analysis. Use a cached result, compare locally, or wait for the next UTC month.',
+      )
     if (response.status === 409)
       throw Error(
         'Cannot change the library. Unlink a referenced version first or remove an unused version if you reached 50.',

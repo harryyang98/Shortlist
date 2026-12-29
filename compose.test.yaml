@@ -16,6 +16,7 @@ services:
     ports: ["127.0.0.1:5189:8080"]
     environment:
       ASPNETCORE_ENVIRONMENT: Testing
+      MATCH_PROVIDER: "${TEST_MATCH_PROVIDER:-mock}"
       SHORTLIST_STORAGE: relational
       DATABASE_URL: "Host=db;Database=shortlist_test;Username=shortlist;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
     depends_on:

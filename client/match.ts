@@ -28,3 +28,16 @@ export function localMatch(posting: string, resume: string): Finding[] {
   }
   return result
 }
+
+export function requiredGaps(findings: Finding[]): string[] {
+  const gaps = findings.filter(
+    (f) => !f.quote && (f.category === 'required' || f.category.startsWith('Required · ')),
+  )
+  return Array.from(
+    new Set(
+      gaps.map((f) =>
+        f.category === 'required' ? f.requirement : f.category.slice('Required · '.length),
+      ),
+    ),
+  )
+}
