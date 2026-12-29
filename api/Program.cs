@@ -13,8 +13,11 @@ builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<BoardStore>();
 
 var app = builder.Build();
+var rows = builder.Configuration["SHORTLIST_STORAGE"] == "relational";
 await app.Services.GetRequiredService<BoardStore>().Initialize(app.Lifetime.ApplicationStopping);
 
+await RowSchema.Initialize(app.Services.GetRequiredService<NpgsqlDataSource>(), rows, app.Lifetime.ApplicationStopping);
+if (rows) app.MapApplications();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>
@@ -42,13 +45,17 @@ app.UseStaticFiles();
 app.MapGet("/dashboard.html", () => Results.Redirect("/"));
 app.MapGet("/health", async (BoardStore store, CancellationToken ct) =>
     await store.Ready(ct) ? Results.Ok() : Results.StatusCode(503));
-app.MapGet("/api/board", (HttpResponse response, BoardStore store, CancellationToken ct) =>
+app.MapGet("/api/board", async (HttpResponse response, BoardStore store, NpgsqlDataSource db, CancellationToken ct) =>
 {
     if (testing) response.Headers["X-Shortlist-Disposable"] = "1";
-    return store.Read(ct);
+    if (!rows) return await store.Read(ct);
+    response.Headers["X-Shortlist-Storage"] = "relational";
+    var snapshot = await Applications.List(db,ct);
+    return new Board(snapshot.Revision,snapshot.Items.Select(x=>x.Job).ToArray());
 });
 app.MapPut("/api/board", async (Board board, BoardStore store, CancellationToken ct) =>
 {
+    if (rows) return Results.Problem(statusCode:409,title:"Reload to use per-application writes.");
     if (BoardValidation.Check(board) is { } error)
         return Results.ValidationProblem(new Dictionary<string, string[]> { [error.Field] = [error.Message] });
 

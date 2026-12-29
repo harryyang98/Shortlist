@@ -10,6 +10,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  rows:
+    profiles: ["rehearsal"]
+    build: .
+    ports: ["127.0.0.1:5189:8080"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Testing
+      SHORTLIST_STORAGE: relational
+      DATABASE_URL: "Host=db;Database=shortlist_test;Username=shortlist;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+    depends_on:
+      db:
+        condition: service_healthy
   migration:
     profiles: ["rehearsal"]
     build:
