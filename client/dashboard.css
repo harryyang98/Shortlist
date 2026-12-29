@@ -336,3 +336,8 @@ html{scroll-padding-bottom:75px}
 }
 
 .jump{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.jump button{padding:6px;font-size:13px}
+
+.start {margin-block:1rem}
+.start li {margin-block:.55rem}
+:where(button,a,summary,select,input,textarea):focus-visible {outline:3px solid #2264bb;outline-offset:2px;scroll-margin-block:6rem}
+.filters select {min-width:0;max-width:100%}

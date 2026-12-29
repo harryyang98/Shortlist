@@ -1,3 +1,5 @@
+import type { Offer } from './offer.ts'
+import type { Company } from './Companies.tsx'
 import { instant } from './meeting.ts'
 import { cooldowns, eligible, type ApplicationRow } from './rules.ts'
 import { kindOf } from './stages.ts'
@@ -8,13 +10,14 @@ export const shiftDay = (day: string, n: number) =>
 export type EventItem = {
   day: string
   title: string
-  kind: 'Task' | 'Interview' | 'Follow-up' | 'Reapply' | 'Deadline'
+  kind: 'Task' | 'Interview' | 'Follow-up' | 'Reapply' | 'Deadline' | 'Contact' | 'Offer'
+  route?: 'companies' | 'offers'
   index: number
   round?: number
   match?: Match
 }
-export function agenda(items: ApplicationRow[], ranked: Match[]) {
-  const events: EventItem[] = []
+export function agenda(items: ApplicationRow[], ranked: Match[], extra: EventItem[] = []) {
+  const events = [...extra]
   const holds = cooldowns(
     items.map((x) => x.job),
     '',
@@ -68,6 +71,7 @@ export function upcoming(events: EventItem[], today: string) {
       (e.day >= today ||
         e.kind === 'Follow-up' ||
         e.kind === 'Task' ||
+        !!e.route ||
         (e.kind === 'Reapply' && e.day >= shiftDay(today, -6))),
   )
 }
@@ -79,4 +83,32 @@ export function monthDays(day: string, offset = 0) {
   const leading = (first.getUTCDay() + 6) % 7
   first.setUTCMonth(first.getUTCMonth() + 1, 0)
   return { leading, days: Array.from({ length: first.getUTCDate() }, (_, i) => shiftDay(start, i)) }
+}
+
+export function careerEvents(data: Record<string, { values: Record<string, string> }>) {
+  const result: EventItem[] = []
+  for (const raw of Object.values(data.offers?.values ?? {})) {
+    const o: Offer = JSON.parse(raw)
+    if (o.replyBy && !['Accepted', 'Declined'].includes(o.decision ?? ''))
+      result.push({
+        day: o.replyBy,
+        kind: 'Offer',
+        title: 'Reply to ' + o.employer + ' · ' + o.role,
+        route: 'offers',
+        index: -1,
+      })
+  }
+  for (const raw of Object.values(data.companies?.values ?? {})) {
+    const c: Company = JSON.parse(raw)
+    for (const person of c.contacts)
+      if (person.next)
+        result.push({
+          day: person.next,
+          kind: 'Contact',
+          title: 'Contact ' + person.name + ' · ' + c.companyName,
+          route: 'companies',
+          index: -1,
+        })
+  }
+  return result
 }

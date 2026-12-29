@@ -18,8 +18,9 @@ export function Market({ groups, today }: { groups: Listing[]; today: string }) 
         </select>
       </label>
       <p>
-        Unique openings in the available feed, before personal filters. Expired or removed listings
-        may be missing. {unknown} without reliable dates excluded.
+        {groups.length} unique openings from {new Set(groups.map((g) => g.source)).size} available
+        sources, before personal filters. Expired or removed listings may be missing. An empty
+        window does not establish zero demand. {unknown} without reliable dates excluded.
       </p>
       <div className="breakdown">
         {buckets.map((r, i) => (

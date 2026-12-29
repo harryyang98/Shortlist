@@ -1,3 +1,5 @@
+import { kindOf } from './stages.ts'
+import { matchesAction, changeDue, actions } from './actions.ts'
 import { Offers } from './Offers.tsx'
 import { Companies } from './Companies.tsx'
 import { Career } from './Career.tsx'
@@ -65,6 +67,8 @@ function App({ expired = false }: { expired?: boolean }) {
   const options = demo ? sampleStages : catalog.stages
   const [stage, byStage] = useState('')
   const [skill, bySkill] = useState('')
+  const [action, byAction] = useState('')
+  const [undo, setUndo] = useState<ApplicationRow[]>([])
   const [query, search] = useState('')
   const deadline = useRef('')
   const [candidate, suggest] = useState<Job>(blank)
@@ -85,6 +89,7 @@ function App({ expired = false }: { expired?: boolean }) {
   const sampleJobs = useMemo(() => examples.map((x) => x.job), [examples])
   const jobs = demo ? sampleJobs : snapshot?.kind === 'ready' ? snapshot.board.jobs : []
   const filter = (s = '', k = '') => {
+    byAction('')
     byStage(s)
     bySkill(k)
   }
@@ -97,6 +102,7 @@ function App({ expired = false }: { expired?: boolean }) {
   async function open(isDemo: boolean) {
     if (publicDemo || busy) return false
     reset()
+    setUndo([])
     say('')
     if (!isDemo) {
       lock(true)
@@ -272,10 +278,75 @@ function App({ expired = false }: { expired?: boolean }) {
     return [...groups].sort(([a], [b]) => a.localeCompare(b))
   }, [jobs])
   const skills = useMemo(() => jobs.map((j) => hits(j.jd)), [jobs])
+
+  async function batch(mode: 'complete' | 'postpone' | 'undo') {
+    if (busy || !items) return
+    const restore = mode === 'undo'
+    const targets = restore ? undo : visible.map((v) => items[v.i])
+    if (
+      !targets.length ||
+      !confirm(
+        mode +
+          ' · ' +
+          targets.length +
+          ' applications. ' +
+          (restore
+            ? 'Restore previous tasks and follow-ups?'
+            : 'Update all ' +
+              (action === 'late' ? 'overdue' : 'due and overdue') +
+              ' tasks and follow-ups?') +
+          '\n' +
+          targets
+            .slice(0, 8)
+            .map((x) => x.job.company + ' · ' + x.job.role)
+            .join('\n') +
+          (targets.length > 8 ? '\n…' : ''),
+      )
+    )
+      return
+    lock(true)
+    let current = board,
+      next = items,
+      count = 0
+    const previous: ApplicationRow[] = []
+    try {
+      for (const target of targets) {
+        const base = next.find((x) => x.id === target.id)
+        if (!base || base.version !== target.version)
+          throw Error('Application changed. Review it before continuing.')
+        const full = demo ? base : await loadDetails(base)
+        const plan = changeDue(full, today, mode === 'postpone', action === 'late')
+        if (restore) {
+          plan.tasks = target.tasks ?? []
+          plan.rounds = target.rounds
+        }
+        if (full.rejected && !['Rejected', 'Closed'].includes(kindOf(full.job.stage)))
+          throw Error('Resolve the rejection date in Details first.')
+        if (demo) {
+          const saved = exampleRow(full.job, full, false, today, plan)
+          next = next.map((x) => (x === base ? saved : x))
+        } else {
+          current = await saveTracking(current!, full, plan, false)
+          next = current.items!
+        }
+        count++
+        previous.push({ ...full, version: full.version + 1 })
+      }
+      say('Updated ' + count + ' applications.')
+    } catch (e) {
+      say('Stopped after ' + count + ' of ' + targets.length + '. ' + (e as Error).message)
+    } finally {
+      if (demo) update(next)
+      else setSnapshot({ kind: 'ready', board: current! })
+      setUndo(restore ? targets.slice(count) : previous)
+      lock(false)
+    }
+  }
   const visible = jobs
     .map((j, i) => ({ j, i }))
     .filter(
       ({ j, i }) =>
+        (!items || matchesAction(items[i], action, today)) &&
         (!company || norm(j.company) === company) &&
         (!stage || stage === j.stage) &&
         (!skill || skills[i].includes(skill)) &&
@@ -307,6 +378,7 @@ function App({ expired = false }: { expired?: boolean }) {
                 onClick={() => {
                   resetInsights((n) => n + 1)
                   setSampleStages(standardStages)
+                  setUndo([])
                   update(sampleBoard())
                   reset()
                   say('Sample data restored.')
@@ -353,7 +425,7 @@ function App({ expired = false }: { expired?: boolean }) {
           </div>
           <button
             ref={addButton}
-            className="primary"
+            className={page === 'today' || page === 'applications' ? 'primary' : ''}
             disabled={busy}
             onClick={(event) => {
               trigger.current = event.currentTarget
@@ -480,6 +552,22 @@ function App({ expired = false }: { expired?: boolean }) {
                     </option>
                   ))}
                 </select>
+                {items && (
+                  <select
+                    aria-label="Filter next action"
+                    value={action}
+                    onChange={(e) => byAction(e.target.value)}
+                  >
+                    <option value="">All actions</option>
+                    <option value="due">Due or overdue</option>
+                    <option value="late">Overdue only</option>
+                    {[7, 14, 30].map((n) => (
+                      <option key={n} value={n}>
+                        No response recorded · {n}+ days
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   type="search"
                   placeholder="Search company, role or notes"
@@ -497,7 +585,39 @@ function App({ expired = false }: { expired?: boolean }) {
                 </select>
               </div>
             </header>
-            {(company || skill || stage || query) && (
+            {items && ['due', 'late'].includes(action) && visible.length > 0 && (
+              <div>
+                <p>
+                  {visible.reduce(
+                    (sum, v) =>
+                      sum +
+                      actions(items[v.i]).filter((a) =>
+                        action === 'late' ? a.due < today : a.due <= today,
+                      ).length,
+                    0,
+                  )}{' '}
+                  tasks and follow-ups across {visible.length} filtered applications
+                </p>
+                <button disabled={busy} onClick={() => batch('complete')}>
+                  Complete filtered actions
+                </button>{' '}
+                <button disabled={busy} onClick={() => batch('postpone')}>
+                  Postpone until tomorrow
+                </button>
+              </div>
+            )}
+            {items && Number(action) > 0 && (
+              <p>
+                Applied with a known submission date and no recorded interview or later outcome.
+                Inbox replies are not tracked.
+              </p>
+            )}
+            {!!undo.length && (
+              <button disabled={busy} onClick={() => batch('undo')}>
+                Undo batch · {undo.length}
+              </button>
+            )}
+            {(action || company || skill || stage || query) && (
               <button className="clear" onClick={reset}>
                 Clear filters {skill} ×
               </button>

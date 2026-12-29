@@ -1,3 +1,4 @@
+import { careerEvents } from './agenda.ts'
 import { Market } from './Market.tsx'
 import { useCareer } from './Career.tsx'
 import { personalize } from './feedback.ts'
@@ -209,16 +210,20 @@ export function Discovery({
       .sort((a, b) => Number(a.tracked) - Number(b.tracked) || b.score - a.score)
   }, [openings, jobs, p, dates, resume, versions])
   const { hidden, ranked } = personalize(results, career.data.feedback?.values ?? {})
+  const extra = careerEvents(career.data)
   const notices = reminders(items, ranked, p, today)
   return (
     <>
       {page === 'today' && (
         <Today
-          {...{ items, ranked, today, busy, details, review }}
+          {...{ items, ranked, today, busy, details, review, extra }}
           feed={error || (!data ? 'Checking sources…' : '')}
         />
       )}
-      <Calendar active={page === 'calendar'} {...{ items, ranked, today, busy, details, review }} />
+      <Calendar
+        active={page === 'calendar'}
+        {...{ items, ranked, today, busy, details, review, extra }}
+      />
       <SkillInsights
         open={page === 'skills'}
         today={today}

@@ -1,3 +1,5 @@
+import { useLocalDay } from './useLocalDay.ts'
+import { milestones } from './outcomes.ts'
 import { submission } from './tracking.ts'
 import { postingHost, funnel } from './outcomes.ts'
 import { breakdown } from './outcomes.ts'
@@ -88,6 +90,7 @@ const groups: Record<string, (r: ApplicationRow) => string> = {
   Company: (r) => r.job.company,
 }
 export function Analytics(props: Props) {
+  const { counts, total } = milestones(props.items, props.from, props.to, useLocalDay())
   const [by, set] = useState('Submission month')
   const { interviewed, offers, waiting, earlyRejections } = funnel(
     props.items,
@@ -102,9 +105,27 @@ export function Analytics(props: Props) {
         {interviewed ? Math.round((offers * 100) / interviewed) + '%' : 'No rate available'}
       </p>
       <p>
-        {waiting} still applied without a recorded interview · {earlyRejections} rejected with no
-        recorded interview.
+        {waiting} waiting without a recorded interview or outcome · {earlyRejections} rejected with
+        no recorded interview.
       </p>
+      <h3>Progress by submission date</h3>
+      <p>
+        {total} dated applications in this range. Each row counts an application once. Groups
+        overlap. Waiting excludes scheduled interviews and known outcomes.
+      </p>
+      {total > 0 &&
+        [...counts].map(([name, rows]) => (
+          <details key={name}>
+            <summary>
+              {name} · {rows.length} / {total} ({Math.round((rows.length * 100) / total)}%)
+            </summary>
+            {rows.map((r) => (
+              <p key={r.id}>
+                {submission(r).day} · {r.job.company} · {r.job.role}
+              </p>
+            ))}
+          </details>
+        ))}
       <label>
         Compare by
         <select value={by} onChange={(e) => set(e.target.value)}>

@@ -1,3 +1,4 @@
+import { planFor } from './actions.ts'
 import { Submission } from './Submission.tsx'
 import { MeetingEditor } from './MeetingEditor.tsx'
 import { instant } from './meeting.ts'
@@ -54,23 +55,7 @@ export function Details({
   const name = useStageName()
   const kind = kindOf(job.stage)
   const ref = useRef<HTMLDialogElement>(null)
-  const initial = {
-    cooldownMonths: row.cooldownMonths ?? null,
-    resumeId: row.resumeId ?? null,
-    rejected: row.rejected,
-    roleOnly: row.roleOnly,
-    until: job.until || null,
-    channel: row.channel ?? '',
-    referral: row.referral ?? '',
-    referenceCode: row.referenceCode ?? '',
-    capture: false,
-    deadline: row.deadline ?? null,
-    setDeadline: true,
-    submitted: row.submitted ?? null,
-    setSubmitted: true,
-    tasks: row.tasks ?? [],
-    rounds: row.rounds,
-  }
+  const initial = planFor(row)
   const [plan, set] = useState<Plan>(initial)
   const today = useLocalDay()
   const nextStage = plannedStage(row, plan)

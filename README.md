@@ -145,7 +145,7 @@ Both Node suites discover `*.test.mjs` files recursively under `tests/`. Put ser
 
 Save a target role, location, experience and skills with proficiency in Profile. Skills uses saved skill keywords as self-reported evidence. Demo changes last until reset or refresh.
 
-In Discover, favorite a role for a five-point boost or choose Not interested to hide it from recommendations, Today and reminders. Restore it from Hidden openings. Skill demand still reflects the full sample.
+In Discover, favorite a role to prioritize it among equal scores or choose Not interested to hide it from recommendations, Today and reminders. Restore it from Hidden openings. Skill demand still reflects the full sample.
 
 Outcomes compares currently linked resume versions for the chosen submission window. Missing links form their own group. Only version labels are requested.
 
@@ -174,3 +174,9 @@ Discovered deadlines carry over into saved applications and can be corrected in 
 In Details, choose materials and enter the channel before recording a submission. In relational mode, moving to Applied or recording an actual submission date captures the first copy (excluding bulk imports). A later edit leaves that copy intact. Use Record an additional copy for a correction. Copies include the posting, selected resume and most recent linked letter at save time. They describe local records, not delivery receipts. Download each copy separately before deleting the application. Removing a library document does not remove the copy. The public demo has no private document contents.
 
 For timed interviews select the meeting's time zone. Ambiguous or skipped local times are rejected. Calendar downloads are manual snapshots. Import updates or cancellations in your calendar and check its notification settings. Discover can copy saved profile targets into ranking preferences on demand.
+
+## Follow-up workflow
+
+Applications filters use the recorded submission date and interview or outcome history, without reading mail. Review the filtered list before marking due tasks and interview follow-ups complete or moving them to tomorrow. Changes are version-checked one application at a time. On conflict earlier successes stand. Undo applies only to unchanged records in the most recent batch during this session. Independent tasks remain actionable after rejection.
+
+Today and Calendar include pending offer deadlines and next contact dates. Clear or reschedule a contact reminder when you make contact. Accepting an offer leaves applications untouched. Company directory matches use names and aliases, with optional explicit application links on contacts. Outcomes groups overlap and use dated applications as their denominator.

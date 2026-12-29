@@ -6,7 +6,7 @@ import { kindOf } from './stages.ts'
 export function Offers({ active, items }: { active: boolean; items: ApplicationRow[] }) {
   const { rows, busy, update, message } = useRecords<Offer>('offers')
   const [id, select] = useState('')
-  const [draft, edit] = useState(emptyOffer)
+  const [draft, edit] = useState<Offer>(emptyOffer)
   if (!active) return null
   function reset() {
     edit(emptyOffer)
@@ -36,6 +36,7 @@ export function Offers({ active, items }: { active: boolean; items: ApplicationR
                   if (job)
                     edit({
                       ...draft,
+                      applicationId: e.target.value,
                       employer: job.company.slice(0, 120),
                       role: job.role.slice(0, 150),
                     })
@@ -76,7 +77,13 @@ export function Offers({ active, items }: { active: boolean; items: ApplicationR
                 Currency
                 <select
                   value={draft.currency}
-                  onChange={(e) => edit({ ...draft, currency: e.target.value })}
+                  onChange={(e) => {
+                    if (
+                      compensation(draft).first === 0 ||
+                      confirm('Change the currency label without converting the amounts?')
+                    )
+                      edit({ ...draft, currency: e.target.value })
+                  }}
                 >
                   {['CAD', 'USD', 'EUR', 'GBP'].map((c) => (
                     <option key={c}>{c}</option>
@@ -99,6 +106,39 @@ export function Offers({ active, items }: { active: boolean; items: ApplicationR
                 </label>
               ))}
             </div>
+            <label>
+              Decision
+              <select
+                value={draft.decision ?? 'Pending'}
+                onChange={(e) => edit({ ...draft, decision: e.target.value })}
+              >
+                {['Pending', 'Negotiating', 'Accepted', 'Declined'].map((d) => (
+                  <option key={d}>{d}</option>
+                ))}
+              </select>
+            </label>
+            <div className="pair">
+              {(['replyBy', 'start'] as const).map((k) => (
+                <label key={k}>
+                  {k === 'start' ? 'Start date' : 'Reply by'}
+                  <input
+                    type="date"
+                    value={draft[k] ?? ''}
+                    onChange={(e) => edit({ ...draft, [k]: e.target.value || null })}
+                  />
+                </label>
+              ))}
+            </div>
+            {(['location', 'vesting', 'negotiation'] as const).map((k, i) => (
+              <label key={k}>
+                {['Work location', 'Vesting schedule', 'Negotiation history'][i]}
+                <input
+                  maxLength={[150, 300, 1000][i]}
+                  value={draft[k] ?? ''}
+                  onChange={(e) => edit({ ...draft, [k]: e.target.value })}
+                />
+              </label>
+            ))}
             <label>
               Benefits and working conditions
               <textarea
@@ -140,6 +180,16 @@ export function Offers({ active, items }: { active: boolean; items: ApplicationR
                         {label} · {o[k as keyof typeof amounts].toLocaleString('en-US')}
                       </p>
                     ))}
+                    <p>
+                      {o.decision ?? 'Pending'} {o.replyBy && ' · Reply by ' + o.replyBy}{' '}
+                      {o.start && ' · Starts ' + o.start}
+                    </p>
+                    {o.decision === 'Accepted' && (
+                      <a href="#applications">Review remaining applications</a>
+                    )}
+                    <p>{o.location}</p>
+                    <p>{o.vesting}</p>
+                    <p>{o.negotiation}</p>
                     <p>{o.notes}</p>
                     <button
                       disabled={busy}
