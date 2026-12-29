@@ -140,3 +140,7 @@ Run the final command even after failure. The test stack uses PostgreSQL tempora
 Each suite checks a loopback HTTP origin, refuses redirects, and requires an empty board with a test marker. The API emits that marker only under `Testing`, which requires the `shortlist_test` database. These checks prevent accidental targeting. They do not authenticate the server. Never share a test instance with another process or use it for personal data.
 
 Both Node suites discover `*.test.mjs` files recursively under `tests/`. Put server tests under `tests/integration/`. All other matching files run in the client suite. Integration files run serially against the shared test board. Empty suites, skipped tests and pending tests fail verification. Browser scenarios use the separate smoke scripts.
+
+## Career profile
+
+Save a target role, location, experience and skills with proficiency in Profile. Skills uses saved skill keywords as self-reported evidence. Demo changes last until reset or refresh.

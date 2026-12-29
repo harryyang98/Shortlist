@@ -303,3 +303,5 @@ html{scroll-padding-bottom:120px}
 @media(max-width:540px){.pages a{flex:1 0 24%;font-size:11px}}
 
 .documents fieldset{border:none;margin:0;padding:0;min-width:0}
+
+article form fieldset{border:none;min-width:0;padding:0}article form fieldset>button{margin:14px 8px 0 0}

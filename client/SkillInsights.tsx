@@ -1,3 +1,4 @@
+import { useCareer } from './Career.tsx'
 import { useState, useMemo } from 'react'
 import { compareSkills, demand, practice, type Source } from './skillDemand.ts'
 import type { Job } from './rules.ts'
@@ -27,6 +28,7 @@ export function SkillInsights({
   const [days, range] = useState(30)
   const [title, role] = useState('')
   const [region, location] = useState('')
+  const { data } = useCareer()
   const [manual, declareSkills] = useState('')
   const [selected, select] = useState('')
   const [all, expand] = useState(false)
@@ -45,7 +47,7 @@ export function SkillInsights({
   const { evidence, declared, covered, priorities, hasProfile } = compareSkills(
     rows,
     resume?.body ?? '',
-    manual,
+    [manual, data.profile?.values.skills].filter(Boolean).join(', '),
   )
   const label = source === 'published' ? 'Published' : source === 'seen' ? 'First seen' : 'Board'
   return (

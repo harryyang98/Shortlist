@@ -123,6 +123,10 @@ const version = await (
   await call(a, library, 'POST', { name: 'First', body: 'Private example text' })
 ).json()
 assert.ok(version.id)
+const profile = { revision: '00000000-0000-0000-0000-000000000000', values: { name: 'Example' } }
+assert.equal((await call(a, 'v1/career/profile', 'PUT', profile)).status, 200)
+assert.equal((await call(a, 'v1/career/profile', 'PUT', profile)).status, 409)
+assert.deepEqual(await (await call(b, 'v1/career')).json(), {})
 const letters = 'v1/letters'
 const letter = { name: 'Screening', body: 'Personal cover letter', applicationId: id }
 assert.equal((await call(a, letters, 'POST', { ...letter, body: ' ' })).status, 400)
@@ -174,6 +178,7 @@ try {
   assert.equal(data.ranking.resumeId, version.id)
   assert.equal(data.watches[0].id, watched.id)
   assert.equal(data.imports[0].manualId, imported.id)
+  assert.equal(data.career.profile.values.name, 'Example')
   assert.equal(data.letters[0].body, letter.body)
   assert.equal(data.letters[0].applicationId, id)
   assert.equal(data.versions[0].body, 'Private example text')
