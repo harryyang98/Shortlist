@@ -1,3 +1,4 @@
+import { DraftAssistant } from './DraftAssistant.tsx'
 import { useEffect, useState } from 'react'
 import { exchange } from './api.ts'
 import { downloadJson } from './download.ts'
@@ -204,6 +205,20 @@ function Library({ active, demo, items, revision, changed, letter }: Props & { l
             board.
           </p>
         )}
+        <DraftAssistant
+          key={JSON.stringify([draft.id, draft.applicationId, revision])}
+          items={items}
+          letter={letter}
+          body={draft.body}
+          apply={(body, row) =>
+            edit({
+              ...draft,
+              body,
+              name: draft.name || row.job.role.slice(0, 80),
+              applicationId: letter ? row.id : null,
+            })
+          }
+        />
         <label>
           Document text
           <textarea

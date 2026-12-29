@@ -52,7 +52,7 @@ The list and editor show the latest saved **Reapply from** date for each company
 
 ### Documents
 
-Create reviewed text versions of resumes and cover letters. Reuse the same name to group revisions. Link letters to an application here and resumes from application details. Deleting an application keeps its letters unlinked. The demo library is temporary. Each private library holds 50 versions. Private account export includes both libraries. Flat job exports omit documents. No generation or external AI service is used.
+Create reviewed text versions of resumes and cover letters. Reuse the same name to group revisions. Link letters to an application here and resumes from application details. Deleting an application keeps its letters unlinked. The demo library is temporary. Each private library holds 50 versions. Private account export includes both libraries. Flat job exports omit documents. Local templates require explicit consent for each preview. Review and edit before applying, then save separately. No paid API or external model is used.
 
 ### Calendar
 
