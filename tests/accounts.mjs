@@ -35,11 +35,24 @@ if (process.argv[2] === 'restored') {
     (await (await call(b, library)).json()).versions[0].body,
     'Only the synthetic account can read this',
   )
+  const recovered = await (await call(b, 'v1/career')).json()
+  assert.equal(recovered.profile.values.name, 'Recovery profile')
+  assert.equal((await (await call(b, 'v1/letters')).json()).versions[0].body, 'Recovery letter')
+  assert.equal((await call(a, 'v1/career')).status, 401)
   console.log('Restored member data, decryption and deletion marker passed.')
   process.exit(0)
 }
 const settings = 'v1/stages'
-for (const path of [settings, 'board', jobs, library, 'v1/discovery']) {
+for (const path of [
+  settings,
+  'board',
+  jobs,
+  library,
+  'v1/discovery',
+  'v1/letters',
+  'v1/career',
+  'v1/resumes/labels',
+]) {
   assert.equal((await call('', path)).status, 401)
   assert.equal((await call('z'.repeat(64), path)).status, 401)
 }
@@ -241,6 +254,19 @@ assert.equal(
       body: 'Only the synthetic account can read this',
     })
   ).status,
+  200,
+)
+assert.equal(
+  (
+    await call(b, 'v1/career/profile', 'PUT', {
+      revision: profile.revision,
+      values: { name: 'Recovery profile' },
+    })
+  ).status,
+  200,
+)
+assert.equal(
+  (await call(b, 'v1/letters', 'POST', { name: 'Example', body: 'Recovery letter' })).status,
   200,
 )
 console.log('Authenticated access, export, cross-account isolation and deletion passed.')
