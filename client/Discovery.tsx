@@ -1,4 +1,7 @@
-import { useEffect, useState, useMemo } from 'react'
+import { Watchlist, changeDiscovery } from './Watchlist.tsx'
+import { groupOpenings, dayOf } from './openingGroups.ts'
+import { dailyMatches } from './discovery.ts'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { exchange, privateAccount } from './api.ts'
 import {
   defaults,
@@ -73,14 +76,43 @@ export function Discovery({
   const [versions, load] = useState<{ id: string; name: string; version: number; body: string }[]>(
     [],
   )
+  const [revision, reload] = useState(0)
+  const [daily, toggle] = useState(false)
+  const [saveMessage, notify] = useState('')
+  const restored = useRef(false)
   const [limit, more] = useState(10)
   useEffect(() => {
     if (demo) return
     let active = true
+    let quickChecks = 0
+    let request = 0
+    let pending: ReturnType<typeof setTimeout>
     function refresh() {
+      const current = ++request
       get<Feed>('discovery')
-        .then((value) => {
-          if (active) {
+        .then(async (value) => {
+          if (active && current === request) {
+            if (!restored.current) {
+              restored.current = true
+              if (value.ranking) {
+                set(value.ranking.preferences)
+                if (value.ranking.resumeId) {
+                  const { versions: list } = await get<{ versions: typeof versions }>('resumes')
+                  if (!active || current !== request) return
+                  load(list)
+                  choose(value.ranking.resumeId)
+                }
+              }
+            }
+            if (
+              quickChecks++ < 24 &&
+              value.watches?.some(
+                (w) => !value.feeds.some((f) => f.source === w.source && f.state !== 'Refreshing'),
+              )
+            ) {
+              clearTimeout(pending)
+              pending = setTimeout(refresh, 5000)
+            }
             show(value)
             warn('')
           }
@@ -94,11 +126,13 @@ export function Discovery({
     return () => {
       active = false
       clearInterval(timer)
+      clearTimeout(pending)
     }
-  }, [demo])
+  }, [demo, revision])
   function change(part: Partial<Preferences>) {
     const next = { ...p, ...part }
     set(next)
+    notify('')
     if (!demo && !privateAccount())
       try {
         localStorage.setItem('discovery.v1', JSON.stringify(next))
@@ -110,10 +144,12 @@ export function Discovery({
     const jobs = items.map((i) => i.job),
       body = versions.find((v) => v.id === resume)?.body ?? ''
     const history = historyIndex(jobs, body)
-    return (data?.jobs ?? [])
+    return groupOpenings(data?.jobs ?? [])
       .map((row) => recommend(row, p, history, dates))
       .sort((a, b) => Number(a.tracked) - Number(b.tracked) || b.score - a.score)
   }, [data, items, p, dates, resume, versions])
+  const picks = dailyMatches(ranked, today)
+  const visible = daily ? picks : ranked
   const notices = reminders(items, ranked, p, today)
   return (
     <details className="insights discovery">
@@ -128,8 +164,12 @@ export function Discovery({
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>Checking sources…</p>}
       {data && !data.sources.length && (
-        <p>Feeds off. Enable JOBICY_ENABLED on your private server to sync Canadian remote jobs.</p>
+        <p>
+          Follow an employer or import a posting below. JOBICY_ENABLED adds Canadian remote
+          listings.
+        </p>
       )}
+      {!demo && data && <Watchlist data={data} refresh={() => reload((n) => n + 1)} />}
       {data?.feeds.map((feed) => (
         <p key={feed.source}>
           {feed.source} · {feed.state} · Last success{' '}
@@ -140,9 +180,9 @@ export function Discovery({
       <details>
         <summary>Ranking preferences & reminders</summary>
         <p>
-          {demo || privateAccount()
+          {demo
             ? 'Temporary preferences.'
-            : 'Saved in this browser. Resume selection lasts for this session.'}{' '}
+            : 'Save your preferences and optional resume selection to reuse them on this board.'}{' '}
           Preferences affect order. Missing information requires review.
         </p>
         <div className="options">
@@ -180,7 +220,13 @@ export function Discovery({
             (versions.length ? (
               <label>
                 Rank using saved skills
-                <select value={resume} onChange={(e) => choose(e.target.value)}>
+                <select
+                  value={resume}
+                  onChange={(e) => {
+                    choose(e.target.value)
+                    notify('')
+                  }}
+                >
                   <option value="">No resume</option>
                   {versions.map((v) => (
                     <option value={v.id} key={v.id}>
@@ -232,7 +278,33 @@ export function Discovery({
             </select>
           </label>
         </div>
-        <button onClick={() => change(defaults)}>Reset preferences</button>
+        <button
+          onClick={() => {
+            change(defaults)
+            choose('')
+          }}
+        >
+          Reset preferences
+        </button>{' '}
+        {!demo && (
+          <button
+            disabled={!data || busy}
+            onClick={async () => {
+              try {
+                await changeDiscovery('ranking', 'PUT', {
+                  preferences: p,
+                  resumeId: resume || null,
+                })
+                notify('Ranking saved.')
+              } catch (e) {
+                notify((e as Error).message)
+              }
+            }}
+          >
+            Save ranking
+          </button>
+        )}
+        {saveMessage && <p role="status">{saveMessage}</p>}
       </details>
       {notices.length > 0 && (
         <details>
@@ -242,7 +314,22 @@ export function Discovery({
           ))}
         </details>
       )}
-      {ranked.slice(0, limit).map(({ listing, job, tracked, reasons }) => {
+      <div className="daily">
+        <button aria-pressed={!daily} onClick={() => toggle(false)}>
+          All openings
+        </button>
+        <button aria-pressed={daily} onClick={() => toggle(true)}>
+          Today's picks · {picks.length}
+        </button>
+      </div>
+      {daily && (
+        <p>
+          {today} · Up to ten matches first seen in seven days, with today’s openings first. Already
+          tracked roles and active cooldowns are excluded.{' '}
+          {!picks.length && 'Adjust preferences or check back for new roles.'}
+        </p>
+      )}
+      {visible.slice(0, limit).map(({ listing, job, tracked, reasons }) => {
         const j = listing.opening
         return (
           <section key={listing.source + ':' + j.id}>
@@ -265,12 +352,31 @@ export function Discovery({
             <p>
               {demo ? (
                 'Example'
+              ) : !j.url ? (
+                listing.source
               ) : (
                 <a href={j.url} target="_blank" rel="noopener noreferrer">
                   {listing.source} ↗
                 </a>
               )}{' '}
-              · Posted {j.published.slice(0, 10)} · Last seen {listing.seen.slice(0, 10)}
+              ·{' '}
+              {j.dateUnknown
+                ? 'First seen ' + dayOf(listing.first)
+                : 'Posted ' + j.published.slice(0, 10)}{' '}
+              · Last seen {dayOf(listing.seen)}
+              {listing.others?.map((other) => (
+                <span key={other.source + other.opening.id}>
+                  {' '}
+                  ·{' '}
+                  {other.opening.url ? (
+                    <a href={other.opening.url} target="_blank" rel="noopener noreferrer">
+                      {other.source} ↗
+                    </a>
+                  ) : (
+                    other.source
+                  )}
+                </span>
+              ))}
               {j.expires && ' · Expires ' + j.expires.slice(0, 10)}
             </p>
             <div className="tags">
@@ -285,7 +391,7 @@ export function Discovery({
           </section>
         )
       })}
-      {limit < ranked.length && <button onClick={() => more(limit + 10)}>Show more jobs</button>}
+      {limit < visible.length && <button onClick={() => more(limit + 10)}>Show more jobs</button>}
     </details>
   )
 }

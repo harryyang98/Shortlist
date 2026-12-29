@@ -22,8 +22,13 @@ export function Account({ busy }: { busy: boolean }) {
         const board = await reloadRows()
         const { bytes } = await exchange('/api/v1/resumes')
         const { versions } = JSON.parse(new TextDecoder().decode(bytes))
+        const discovery = await exchange('/api/v1/discovery')
+        const { watches, jobs, ranking } = JSON.parse(new TextDecoder().decode(discovery.bytes))
+        const imports = jobs.filter((item: { manualId?: string }) => item.manualId)
         downloadJson(
-          new Blob([JSON.stringify({ board, versions })], { type: 'application/json' }),
+          new Blob([JSON.stringify({ board, versions, watches, imports, ranking })], {
+            type: 'application/json',
+          }),
           'shortlist-private.json',
         )
         say('Export contains personal data in plain text. Store it securely.')
@@ -47,8 +52,8 @@ export function Account({ busy }: { busy: boolean }) {
       <details>
         <summary>Delete account</summary>
         <p>
-          This permanently removes all applications, interviews and resumes from the live database.
-          Your key will stop working.
+          This permanently removes all applications, interviews resumes, watchlists and imports from
+          the live database. Your key will stop working.
         </p>
         <label>
           Type DELETE to confirm{' '}

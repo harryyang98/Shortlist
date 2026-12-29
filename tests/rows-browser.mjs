@@ -1,3 +1,4 @@
+import { checkWatchlist } from './watch-browser.mjs'
 import { checkResumes } from './resume-browser.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -29,6 +30,7 @@ try {
   assert.equal(await page.locator('#role').inputValue(), 'Backend Engineer')
   assert.equal(await page.locator('dialog select').first().inputValue(), 'Saved')
   await button('Cancel').click()
+  await checkWatchlist(page, origin)
   await page.locator('.discovery > summary').click()
   await button('+ Add job').click()
   assert.equal(await page.locator('#company').inputValue(), '')

@@ -8,7 +8,7 @@ Select **Interview** and **React** to find matching roles. The chart centre clea
 
 Open a job’s details to [compare resume evidence with a posting](docs/resume-matching.md). Use fictional text in the public demo. Version storage and document extraction require the private relational service.
 
-[Discover jobs and configure reminders](docs/discovery.md) from a free Canadian remote feed or authorized employer files. Discovery is opt-in on the private server.
+[Discover jobs and configure reminders](docs/discovery.md) with a company watchlist for Greenhouse and Lever, Canadian remote listings, employer files and manual LinkedIn or Indeed imports. Select **Today’s picks** for up to ten local recommendations. Discovery is opt-in on the private server.
 
 [Private release checks, backup and hosting plan](docs/operations.md)
 

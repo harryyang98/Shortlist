@@ -67,6 +67,13 @@ export async function exchange(path: string, options: RequestInit = {}) {
       'Resume request failed (' + response.status + '). Check the input or compare locally.',
     )
   }
+  if (path.startsWith('/api/v1/discovery/') && !response.ok) {
+    if (response.status === 409)
+      throw Error('Already added or at capacity. Limits are 30 companies and 100 imports.')
+    if (response.status === 400)
+      throw Error('Check the company, title, platform and link format or selected preferences.')
+    throw Error('Discovery update failed. Refresh results and try again.')
+  }
   if (response.status === 412)
     throw Error('This application changed. Copy your edits and reload My board.')
   if (response.status === 409)

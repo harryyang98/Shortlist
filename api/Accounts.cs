@@ -14,6 +14,7 @@ record Workspace(string Id, NpgsqlDataSource Db, IDataProtector? Protector)
 sealed class Accounts : IAsyncDisposable
 {
     readonly Dictionary<string, Workspace> members = new(StringComparer.OrdinalIgnoreCase);
+    public IEnumerable<NpgsqlDataSource> Databases => members.Values.Select(w => w.Db);
     public bool Enabled => members.Count != 0;
     static string Digest(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
@@ -83,6 +84,9 @@ sealed class Accounts : IAsyncDisposable
         {
             if (context.Request.Headers["X-Confirm-Delete"] != "DELETE") { context.Response.StatusCode = 400; return; }
             await using var remove = new NpgsqlCommand("""
+                DELETE FROM shortlist.watches;
+                DELETE FROM shortlist.leads;
+                DELETE FROM shortlist.ranking;
                 DELETE FROM shortlist.applications;
                 DELETE FROM shortlist.companies;
                 DELETE FROM shortlist.resumes;

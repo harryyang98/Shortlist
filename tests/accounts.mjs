@@ -45,6 +45,52 @@ for (const key of [a, b]) {
   assert.equal(response.headers.get('X-Shortlist-Disposable'), '1')
   assert.deepEqual((await response.json()).jobs, [])
 }
+const feeds = 'v1/discovery'
+const watched = await (
+  await call(a, feeds + '/watches', 'POST', {
+    company: 'Synthetic',
+    provider: 'Lever EU',
+    board: 'example',
+    permitted: true,
+  })
+).json()
+const imported = await (
+  await call(a, feeds + '/leads', 'POST', {
+    platform: 'LinkedIn',
+    company: 'Synthetic',
+    role: 'Developer',
+    url: '',
+    description: 'Private vacancy',
+    location: 'Canada',
+  })
+).json()
+assert.ok(watched.id && imported.id)
+const ranking = {
+  roles: 'Developer',
+  skills: 'React',
+  location: 'Canada',
+  mode: 'Remote',
+  cad: '',
+  authorization: '',
+  level: '',
+  alerts: [],
+  digest: 'Daily',
+}
+assert.equal((await call(a, feeds + '/ranking', 'PUT', { preferences: ranking })).status, 204)
+assert.equal(
+  (await call(b, feeds + '/ranking', 'PUT', { preferences: { ...ranking, digest: 'invalid' } }))
+    .status,
+  400,
+)
+const hidden = await (await call(b, feeds)).json()
+assert.deepEqual(hidden.watches, [])
+assert.deepEqual(
+  hidden.jobs.filter((j) => j.manualId || j.source !== 'Jobicy'),
+  [],
+)
+assert.equal(hidden.ranking, null)
+assert.equal((await call(b, feeds + '/watches/' + watched.id, 'DELETE')).status, 404)
+assert.equal((await call(b, feeds + '/leads/' + imported.id, 'DELETE')).status, 404)
 const draft = {
   company: 'Isolated',
   role: 'Developer',
@@ -61,6 +107,14 @@ const version = await (
   await call(a, library, 'POST', { name: 'First', body: 'Private example text' })
 ).json()
 assert.ok(version.id)
+assert.equal(
+  (await call(b, feeds + '/ranking', 'PUT', { preferences: ranking, resumeId: version.id })).status,
+  400,
+)
+assert.equal(
+  (await call(a, feeds + '/ranking', 'PUT', { preferences: ranking, resumeId: version.id })).status,
+  204,
+)
 assert.equal((await (await call(a, library)).json()).versions[0].body, 'Private example text')
 assert.deepEqual((await (await call(b, library)).json()).versions, [])
 assert.deepEqual((await (await call(b, jobs)).json()).items, [])
@@ -92,6 +146,9 @@ try {
   const data = JSON.parse(
     await (await import('node:fs/promises')).readFile(await (await download).path(), 'utf8'),
   )
+  assert.equal(data.ranking.resumeId, version.id)
+  assert.equal(data.watches[0].id, watched.id)
+  assert.equal(data.imports[0].manualId, imported.id)
   assert.equal(data.versions[0].body, 'Private example text')
   assert.equal(data.board.items[0].id, id)
   await Promise.all([page.waitForEvent('load'), click('Sign out')])

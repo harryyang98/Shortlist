@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 record Opening(string Id, string Company, string Role, string Url, string Location, string Mode,
     string Description, DateTimeOffset Published, DateTimeOffset? Expires, decimal? Min, decimal? Max,
-    string? Currency, string? Period);
+    string? Currency, string? Period, bool DateUnknown = false);
 record FeedSnapshot(IEnumerable<Opening> Jobs, HashSet<string> Closed);
 record JobicyPage(bool Success, JsonElement[] Jobs, string? NextCursor, bool HasMore);
 class FeedThrottle(TimeSpan delay) : Exception { public TimeSpan Delay => delay; }
@@ -20,17 +20,17 @@ static class JobFeeds
     static string Plain(string? value) => Regex.Replace(WebUtility.HtmlDecode(
         Regex.Replace(value ?? "", "<[^>]*>", " ", RegexOptions.NonBacktracking)), @"\s+", " ").Trim();
 
-    static Opening? Normalize(Opening j)
+    internal static Opening? Normalize(Opening j)
     {
         if (j.Id is not { Length: > 0 and <= 120 } || j.Id.Contains('\0') || j.Url == null ||
             !j.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-            j.Mode is not ("Remote" or "Hybrid" or "On-site") || j.Published == default) return null;
+            j.Mode is not ("Remote" or "Hybrid" or "On-site" or "Unspecified") || j.Published == default) return null;
         var description = Plain(j.Description);
         var job = new Job(Plain(j.Company), Plain(j.Role), j.Url, "Saved", "", description, "");
         if (BoardValidation.Check(new(Guid.Empty, [job])) != null) return null;
         var location = Plain(j.Location);
         var length = Math.Min(6000, description.Length);
-        if (length > 0 && char.IsHighSurrogate(description[length-1])) length--;
+        if (length > 0 && char.IsHighSurrogate(description[length - 1])) length--;
         if (location.Length > 240 || location.Contains('\0')) return null;
         var salary = j.Min >= 0 && j.Max >= j.Min && j.Currency?.Length == 3 &&
             j.Period is "yearly" or "monthly" or "hourly" or "weekly" or "daily";

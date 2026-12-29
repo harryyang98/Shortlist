@@ -1,5 +1,8 @@
-import { blank, link, eligible, hits, norm, type Job, type ApplicationRow } from './rules.ts'
+import { dayOf, postingKey } from './openingGroups.ts'
+import { blank, eligible, hits, norm, type Job, type ApplicationRow } from './rules.ts'
 export type Listing = {
+  manualId?: string
+  others?: Listing[]
   source: string
   first: string
   seen: string
@@ -11,6 +14,7 @@ export type Listing = {
     location: string
     mode: string
     description: string
+    dateUnknown?: boolean
     published: string
     expires: string | null
     min: number | null
@@ -20,6 +24,8 @@ export type Listing = {
   }
 }
 export type Feed = {
+  watches?: { id: string; company: string; source: string }[]
+  ranking?: { preferences: Preferences; resumeId: string | null } | null
   sources: string[]
   feeds: { source: string; state: string; last: string | null; next: string }[]
   jobs: Listing[]
@@ -38,23 +44,18 @@ export const defaults = {
 }
 export type Preferences = typeof defaults
 const clean = (s: string) => norm(s.replace(/-/g, ' '))
-function urlKey(url: string) {
-  try {
-    return link(url)
-  } catch {
-    return url
-  }
-}
 export function historyIndex(jobs: Job[], resume: string) {
   const companies = new Set<string>(),
     urls = new Set<string>(),
+    allTitles = new Set<string>(),
     titles = new Set<string>()
   for (const j of jobs) {
     companies.add(norm(j.company))
-    if (j.url) urls.add(urlKey(j.url))
+    allTitles.add(norm(j.company) + '\n' + norm(j.role))
+    if (j.url) urls.add(postingKey(j.url))
     else titles.add(norm(j.company) + '\n' + norm(j.role))
   }
-  return { companies, urls, titles, skills: new Set(hits(resume)) }
+  return { companies, urls, titles, allTitles, skills: new Set(hits(resume)) }
 }
 export function recommend(
   listing: Listing,
@@ -72,7 +73,12 @@ export function recommend(
     notes: 'Discovered via ' + listing.source + ' · ' + j.id,
   }
   const tracked =
-    history.urls.has(urlKey(job.url)) || history.titles.has(norm(j.company) + '\n' + norm(j.role))
+    (job.url
+      ? [listing, ...(listing.others ?? [])].some(
+          (x) => x.opening.url && history.urls.has(postingKey(x.opening.url)),
+        )
+      : history.allTitles.has(norm(j.company) + '\n' + norm(j.role))) ||
+    history.titles.has(norm(j.company) + '\n' + norm(j.role))
   const until = eligible(dates, job)
   const reasons: string[] = []
   let score = 0
@@ -135,14 +141,35 @@ export function reminders(
       add('Deadlines', job.company + ' · listing expires ' + listing.opening.expires.slice(0, 10))
   }
   for (const { listing, job } of matches)
-    if (listing.first.slice(0, 10) === today) add('New matches', job.role + ' · ' + job.company)
+    if (dayOf(listing.first) === today) add('New matches', job.role + ' · ' + job.company)
   if (p.digest)
     notes.unshift(
       p.digest +
         ' summary · ' +
-        matches.filter((r) => r.listing.first.slice(0, 10) >= date(p.digest === 'Daily' ? 0 : -6))
+        matches.filter((r) => dayOf(r.listing.first) >= date(p.digest === 'Daily' ? 0 : -6))
           .length +
         ' new matches',
     )
   return notes
+}
+
+export function dailyMatches(ranked: ReturnType<typeof recommend>[], today: string) {
+  const week = new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0, 10)
+  return ranked
+    .filter(
+      (r) =>
+        !r.tracked &&
+        !r.until &&
+        r.score >= 5 &&
+        dayOf(r.listing.first) >= week &&
+        dayOf(r.listing.first) <= today,
+    )
+    .sort(
+      (a, b) =>
+        Number(dayOf(b.listing.first) === today) - Number(dayOf(a.listing.first) === today) ||
+        b.score - a.score ||
+        b.listing.first.localeCompare(a.listing.first) ||
+        a.job.url.localeCompare(b.job.url),
+    )
+    .slice(0, 10)
 }

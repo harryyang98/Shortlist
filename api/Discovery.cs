@@ -1,7 +1,7 @@
 using Npgsql;
 using System.Text.Json;
 
-class Discovery(NpgsqlDataSource db, IConfiguration config, IWebHostEnvironment env, ILogger<Discovery> log) : BackgroundService
+class Discovery(Accounts accounts, NpgsqlDataSource db, IConfiguration config, IWebHostEnvironment env, ILogger<Discovery> log) : BackgroundService
 {
     readonly Dictionary<string, string?> feeds = Sources(config, env);
     static Dictionary<string, string?> Sources(IConfiguration config, IWebHostEnvironment env)
@@ -18,7 +18,7 @@ class Discovery(NpgsqlDataSource db, IConfiguration config, IWebHostEnvironment 
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        while (feeds.Count > 0 && !ct.IsCancellationRequested)
+        while (!ct.IsCancellationRequested)
         {
             foreach (var (source, file) in feeds)
             {
@@ -27,7 +27,26 @@ class Discovery(NpgsqlDataSource db, IConfiguration config, IWebHostEnvironment 
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 { log.LogWarning("Discovery unavailable for {Source}: {Kind}", source, ex.GetType().Name); }
             }
-            await Task.Delay(TimeSpan.FromMinutes(1), ct);
+            var sources = new HashSet<string>();
+            foreach (var database in accounts.Enabled ? accounts.Databases : new[] { db })
+            {
+                try
+                {
+                    foreach (var watch in await Watchlist.Read(database, ct)) sources.Add(watch.Source);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested) { log.LogWarning("Watchlist unavailable: {Kind}", ex.GetType().Name); }
+            }
+            foreach (var source in sources)
+            {
+                try
+                {
+                    var fixture = env.IsEnvironment("Testing") ? Path.Combine(config["BOARD_FIXTURES"] ?? "fixtures",
+                        source.StartsWith("Greenhouse:") ? "greenhouse.json" : "lever.json") : null;
+                    await Sync(source, fixture, ct);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested) { log.LogWarning("Company sync failed: {Kind}", ex.GetType().Name); }
+            }
+            await Task.Delay(env.IsEnvironment("Testing") ? TimeSpan.FromSeconds(1) : TimeSpan.FromMinutes(1), ct);
         }
     }
 
@@ -51,21 +70,29 @@ class Discovery(NpgsqlDataSource db, IConfiguration config, IWebHostEnvironment 
                 ORDER BY last_seen DESC LIMIT 1000)
                 """);
             ids.Parameters.AddWithValue(source);
-            var snapshot = await JobFeeds.Fetch(source, file, (string[])(await ids.ExecuteScalarAsync(ct))!, timeout.Token);
+            var company = source.Contains(':');
+            var snapshot = company ? await CompanyBoards.Fetch(source, file, timeout.Token) : await JobFeeds.Fetch(source, file, (string[])(await ids.ExecuteScalarAsync(ct))!, timeout.Token);
             await using var batch = db.CreateBatch();
+            if (company)
+            {
+                var expire = new NpgsqlBatchCommand("UPDATE shortlist.openings SET closed=true WHERE source=$1 AND NOT closed");
+                expire.Parameters.AddWithValue(source);
+                batch.BatchCommands.Add(expire);
+            }
             foreach (var j in snapshot.Jobs)
             {
                 var insert = new NpgsqlBatchCommand("""
                     INSERT INTO shortlist.openings(source,external_id,listing,published,expires)
                     VALUES ($1,$2,$3::jsonb,$4,$5::timestamptz)
                     ON CONFLICT(source,external_id) DO UPDATE SET listing=excluded.listing,
-                    published=excluded.published,expires=excluded.expires,last_seen=now(),closed=false
+                    published=CASE WHEN $6 THEN shortlist.openings.published ELSE excluded.published END,expires=excluded.expires,last_seen=now(),closed=false
                     """);
                 insert.Parameters.AddWithValue(source);
                 insert.Parameters.AddWithValue(j.Id);
                 insert.Parameters.AddWithValue(JsonSerializer.Serialize(j, JsonSerializerOptions.Web));
                 insert.Parameters.AddWithValue(j.Published.UtcDateTime);
                 insert.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.TimestampTz, (object?)j.Expires?.UtcDateTime ?? DBNull.Value);
+                insert.Parameters.AddWithValue(j.DateUnknown);
                 batch.BatchCommands.Add(insert);
             }
             var close = new NpgsqlBatchCommand("UPDATE shortlist.openings SET closed=true WHERE source=$1 AND external_id=ANY($2)");
@@ -96,17 +123,23 @@ class Discovery(NpgsqlDataSource db, IConfiguration config, IWebHostEnvironment 
         }
     }
 
-    public static async Task<IResult> List(NpgsqlDataSource db, IConfiguration config, IWebHostEnvironment env, CancellationToken ct)
+    public static async Task<IResult> List(Workspace workspace, NpgsqlDataSource db, IConfiguration config, IWebHostEnvironment env, CancellationToken ct)
     {
-        var sources = Sources(config, env).Keys.ToArray();
+        var watches = await Watchlist.Read(workspace.Db, ct);
+        var watched = watches.ToDictionary(w => w.Source);
+        var sources = Sources(config, env).Keys.Concat(watched.Keys).ToArray();
         await using var batch = db.CreateBatch();
         var runs = new NpgsqlBatchCommand("SELECT source,state,last_success,next_run FROM shortlist.feed_runs WHERE source=ANY($1)");
         runs.Parameters.AddWithValue(sources);
         batch.BatchCommands.Add(runs);
         var cmd = new NpgsqlBatchCommand("""
-            SELECT source,listing::text,first_seen,last_seen FROM shortlist.openings
-            WHERE source=ANY($1) AND NOT closed AND (expires IS NULL OR expires>now())
-            AND last_seen>now()-interval '30 days' ORDER BY published DESC,source,external_id LIMIT 500
+            SELECT source,listing::text,first_seen,last_seen FROM (
+                SELECT source,listing,first_seen,last_seen,published,external_id,
+                    row_number() OVER(PARTITION BY source ORDER BY published DESC,external_id) AS position
+                FROM shortlist.openings
+                WHERE source=ANY($1) AND NOT closed AND (expires IS NULL OR expires>now())
+                AND last_seen>now()-interval '30 days'
+            ) recent ORDER BY position,published DESC,source LIMIT 500
             """);
         cmd.Parameters.AddWithValue(sources);
         batch.BatchCommands.Add(cmd);
@@ -117,7 +150,19 @@ class Discovery(NpgsqlDataSource db, IConfiguration config, IWebHostEnvironment 
             feeds.Add(new { source = reader.GetString(0), state = reader.GetString(1), last = reader.IsDBNull(2) ? (DateTime?)null : reader.GetDateTime(2), next = reader.GetDateTime(3) });
         await reader.NextResultAsync(ct);
         while (await reader.ReadAsync(ct))
-            jobs.Add(new { source = reader.GetString(0), opening = JsonSerializer.Deserialize<Opening>(reader.GetString(1), JsonSerializerOptions.Web), first = reader.GetDateTime(2), seen = reader.GetDateTime(3) });
-        return Results.Ok(new { sources, feeds, jobs });
+        {
+            var source = reader.GetString(0);
+            var opening = JsonSerializer.Deserialize<Opening>(reader.GetString(1), JsonSerializerOptions.Web)!;
+            var first = reader.GetDateTime(2);
+            if (watched.TryGetValue(source, out var watch))
+            {
+                opening = opening with { Company = watch.Company };
+                if (first < watch.Added) first = watch.Added;
+            }
+            jobs.Add(new { source, opening, first, seen = reader.GetDateTime(3) });
+        }
+        await reader.CloseAsync();
+        var ranking = await Watchlist.Personal(workspace, jobs, ct);
+        return Results.Ok(new { sources, feeds, jobs, watches, ranking });
     }
 }

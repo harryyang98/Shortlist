@@ -16,8 +16,11 @@ services:
     ports: ["127.0.0.1:5189:8080"]
     volumes:
       - ./tests/jobicy.json:/fixtures/feed.json:ro
+      - ./tests/greenhouse.json:/fixtures/greenhouse.json:ro
+      - ./tests/lever.json:/fixtures/lever.json:ro
     environment:
       ASPNETCORE_ENVIRONMENT: Testing
+      BOARD_FIXTURES: /fixtures
       JOBICY_FIXTURE: /fixtures/feed.json
       MATCH_PROVIDER: "${TEST_MATCH_PROVIDER:-mock}"
       SHORTLIST_STORAGE: relational

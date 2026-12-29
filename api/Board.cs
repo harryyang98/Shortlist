@@ -61,7 +61,7 @@ static class BoardValidation
 
     static bool Text(string value, int max) => value != null && value.Length <= max && !value.Contains('\0');
 
-    static bool ValidName(string value, int max) =>
+    internal static bool ValidName(string value, int max) =>
         Text(value, max) && value.EnumerateRunes().Any(Rune.IsLetter) &&
         !Regex.IsMatch(value, @"[\p{Cc}<>]|https?://|www\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 

@@ -1,0 +1,24 @@
+[
+  {
+    "id": "lever-389",
+    "text": "Data Platform Engineer",
+    "categories": {
+      "location": "Ottawa, Canada"
+    },
+    "descriptionPlain": "Work on analytics",
+    "workplaceType": "hybrid",
+    "lists": [
+      {
+        "text": "Requirements",
+        "content": "<li>Python and Spark</li>"
+      }
+    ],
+    "hostedUrl": "https://jobs.lever.co/synthetic/lever-389",
+    "salaryRange": {
+      "currency": "CAD",
+      "interval": "per-year",
+      "min": 98000,
+      "max": 142000
+    }
+  }
+]
