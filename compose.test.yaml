@@ -10,6 +10,16 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  migration:
+    profiles: ["rehearsal"]
+    build:
+      context: .
+      dockerfile: tests/migration/Dockerfile
+    environment:
+      REHEARSAL_DATABASE: "Host=db;Database=shortlist_test;Username=shortlist;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+    depends_on:
+      db:
+        condition: service_healthy
   db:
     image: postgres:17-alpine
     environment:
