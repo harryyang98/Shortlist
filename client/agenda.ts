@@ -13,6 +13,7 @@ export type EventItem = {
   kind: 'Task' | 'Interview' | 'Follow-up' | 'Reapply' | 'Deadline' | 'Contact' | 'Offer'
   route?: 'companies' | 'offers'
   index: number
+  time?: number
   round?: number
   match?: Match
 }
@@ -37,6 +38,7 @@ export function agenda(items: ApplicationRow[], ranked: Match[], extra: EventIte
       if (r.status === 'Scheduled') {
         const t = r.meeting ? instant(r.date, r.meeting) : null
         events.push({
+          time: t?.getTime(),
           day: t ? t.toLocaleDateString('sv-SE') : r.date,
           title:
             (t ? t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' : '') +
@@ -61,7 +63,9 @@ export function agenda(items: ApplicationRow[], ranked: Match[], extra: EventIte
     if (day && !match.tracked && !match.until)
       events.push({ day, title: 'Listing expires', kind: 'Deadline', match, index: -1 })
   }
-  return events.sort((a, b) => a.day.localeCompare(b.day))
+  return events.sort(
+    (a, b) => a.day.localeCompare(b.day) || (a.time ?? Infinity) - (b.time ?? Infinity),
+  )
 }
 export function upcoming(events: EventItem[], today: string) {
   const end = shiftDay(today, 6)

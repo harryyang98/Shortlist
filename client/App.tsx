@@ -137,6 +137,17 @@ function App({ expired = false }: { expired?: boolean }) {
     if (items && next.length === jobs.length) {
       const i = next.findIndex((j, i) => j !== jobs[i])
       const row = items[i]
+      if (
+        row &&
+        kindOf(next[i].stage) === 'Saved' &&
+        kindOf(row.job.stage) !== 'Saved' &&
+        (row.submitted || row.history.some((h) => kindOf(h.stage) === 'Applied'))
+      ) {
+        confirmed = window.confirm(
+          'Correct an accidental submission? Saved clears the submission date and excludes this cycle from reports. History and copies remain. For a real withdrawal use Closed.',
+        )
+        if (!confirmed) return Error('Correction cancelled.')
+      }
       if (row && reopening(row, next[i].stage)) {
         const clear = row.cooldownMonths && next[i].until === row.job.until
         confirmed = window.confirm(
@@ -732,6 +743,7 @@ function App({ expired = false }: { expired?: boolean }) {
       )}
       {editing !== null && (
         <Editor
+          row={items?.[editing]}
           dates={dates}
           busy={busy}
           index={editing}

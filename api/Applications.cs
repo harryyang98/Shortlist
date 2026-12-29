@@ -195,6 +195,15 @@ static class Applications
             }
             created = (Guid)(await save.ExecuteScalarAsync(ct))!;
             if (!importRevision.HasValue && StageKey.Kind(job.Stage)=="Applied" && job.Stage!=old?.Job.Stage) await Packets.Capture(db,workspace,created.Value,false,ct);
+            if (old != null && StageKey.Kind(old.Job.Stage)!="Saved" && StageKey.Kind(job.Stage)=="Saved")
+            {
+                await using var correct=new NpgsqlCommand("""
+                    UPDATE shortlist.applications SET submitted_on=NULL WHERE id=$1;
+                    UPDATE shortlist.packets SET metadata=metadata || '{"voided":true}'::jsonb WHERE application_id=$1
+                    """,db);
+                correct.Parameters.AddWithValue(old.Id);
+                await correct.ExecuteNonQueryAsync(ct);
+            }
             if (job.Stage != old?.Job.Stage) await Lifecycle.Record(db, created.Value, importRevision.HasValue, ct);
         }
         await using var bump = new NpgsqlCommand("UPDATE shortlist.state SET revision=$1", db);

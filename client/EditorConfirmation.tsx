@@ -6,7 +6,9 @@ export function EditorConfirmation({
   initial,
   keep,
   confirm,
+  row,
 }: {
+  row?: import('./rules.ts').ApplicationRow
   action: 'discard' | 'delete'
   initial: Job
   keep: () => void
@@ -39,9 +41,15 @@ export function EditorConfirmation({
             initial.role +
             ' at ' +
             initial.company +
-            ', including its notes and reapplication date.'
+            ', including all interviews, tasks, notes, submission copies and reapplication dates. Library documents stay. Export copies before deletion.'
           : 'Your changes will be lost. Keep editing to review or save them.'}
       </p>
+      {deleting && row && (
+        <p>
+          {row.rounds.length} interviews · {row.tasks?.length ?? 0} tasks ·{' '}
+          {row.packets?.length ?? 0} submission copies
+        </p>
+      )}
       <footer>
         <button type="button" onClick={keep}>
           Keep editing

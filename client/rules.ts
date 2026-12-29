@@ -35,6 +35,7 @@ export type Round = {
   due: string | null
 }
 export type Packet = {
+  voided?: boolean
   version: number
   recorded: string
   company: string
@@ -48,6 +49,7 @@ export type Packet = {
 export type Materials = { channel?: string; referenceCode?: string; referral?: string }
 export type Plan = Materials & {
   capture?: boolean
+  letterId?: string | null
   deadline?: string | null
   setDeadline?: boolean
   submitted: string | null

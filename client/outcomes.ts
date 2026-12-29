@@ -1,7 +1,7 @@
 import { waitingSince } from './actions.ts'
 import { shiftDay } from './agenda.ts'
 import { kindOf } from './stages.ts'
-import { submission } from './tracking.ts'
+import { submission, attended as isCompleted } from './tracking.ts'
 import { cohort } from './tracking.ts'
 import type { ApplicationRow } from './rules.ts'
 export function breakdown(
@@ -40,7 +40,7 @@ export function funnel(items: ApplicationRow[], from: string, to: string) {
     const stages = later.map((e) => kindOf(e.stage))
     const interview = stages.indexOf('Interview')
     const attended = row.rounds
-      ?.filter((r) => r.status === 'Completed' && r.date >= day)
+      ?.filter((r) => isCompleted(r) && r.date >= day)
       .map((r) => r.date)
       .sort()[0]
     if (interview >= 0 || attended) {
@@ -66,7 +66,7 @@ export function milestones(items: ApplicationRow[], from: string, to: string, to
   const add = (name: string, predicate: (r: ApplicationRow) => boolean) =>
     counts.set(name, rows.filter(predicate))
   const completed = (r: ApplicationRow) =>
-    r.rounds?.filter((m) => m.date >= submission(r).day && m.status === 'Completed') ?? []
+    r.rounds?.filter((m) => m.date >= submission(r).day && isCompleted(m, today)) ?? []
   add('Upcoming interview', (r) =>
     r.rounds?.some(
       (m) => m.status === 'Scheduled' && m.date >= today && m.date >= submission(r).day,

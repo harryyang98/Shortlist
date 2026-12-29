@@ -59,16 +59,16 @@ export function ResumeOutcomes({ demo, ...props }: Props & { demo: boolean }) {
     <>
       <h3>Resume performance</h3>
       <p>
-        First submission copy where available, otherwise the linked version. Only records without a
-        copy change groups when relinked. Differences may reflect roles and timing. They do not
-        establish cause.
+        Latest confirmed submission copy where available, otherwise the linked version. Only records
+        without a copy change groups when relinked. Differences may reflect roles and timing. They
+        do not establish cause.
       </p>
       {labels ? (
         <Breakdown
           {...props}
           group={(r) =>
-            r.packets?.length
-              ? (r.packets[0].resume ?? 'No linked resume')
+            r.packets?.some((p) => !p.voided)
+              ? (r.packets.findLast((p) => !p.voided)?.resume ?? 'No linked resume')
               : (r.resumeId ?? 'No linked resume')
           }
           labels={labels}
@@ -85,7 +85,8 @@ export function ResumeOutcomes({ demo, ...props }: Props & { demo: boolean }) {
 const groups: Record<string, (r: ApplicationRow) => string> = {
   'Submission month': (r) => submission(r).day.slice(0, 7),
   'Posting site': postingHost,
-  'Application channel': (r) => (r.packets?.[0]?.channel ?? r.channel)?.trim() || 'Unrecorded',
+  'Application channel': (r) =>
+    (r.packets?.findLast((p) => !p.voided)?.channel ?? r.channel)?.trim() || 'Unrecorded',
   'Job title': (r) => r.job.role,
   Company: (r) => r.job.company,
 }
