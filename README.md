@@ -10,6 +10,8 @@ Open a job’s details to [compare resume evidence with a posting](docs/resume-m
 
 [Discover jobs and configure reminders](docs/discovery.md) from a free Canadian remote feed or authorized employer files. Discovery is opt-in on the private server.
 
+[Private release checks, backup and hosting plan](docs/operations.md)
+
 ## Run locally
 
 The default configuration is **single-user**. An optional [invite-only mode](docs/private-accounts.md) isolates member databases. In the default mode, any process or user with network access to the API can read or overwrite the board. Keep it on a trusted machine and bound to loopback. Host and browser origin checks are additional safeguards. Do not expose either configuration directly to the internet.

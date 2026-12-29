@@ -8,3 +8,7 @@ data/
 shortlist.json
 api/wwwroot/
 dist/
+
+*.dump
+*.pem
+key-*.xml

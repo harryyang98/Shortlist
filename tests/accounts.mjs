@@ -24,6 +24,18 @@ const call = (key, path, method = 'GET', body, headers = {}) =>
   })
 const jobs = 'v1/applications',
   library = 'v1/resumes'
+if (process.argv[2] === 'restored') {
+  assert.equal((await call(a, 'board')).status, 401)
+  const response = await call(b, 'board')
+  assert.equal(response.headers.get('X-Shortlist-Disposable'), '1')
+  assert.equal((await response.json()).jobs[0].company, 'Isolated')
+  assert.equal(
+    (await (await call(b, library)).json()).versions[0].body,
+    'Only the synthetic account can read this',
+  )
+  console.log('Restored member data, decryption and deletion marker passed.')
+  process.exit(0)
+}
 for (const path of ['board', jobs, library, 'v1/discovery']) {
   assert.equal((await call('', path)).status, 401)
   assert.equal((await call('z'.repeat(64), path)).status, 401)

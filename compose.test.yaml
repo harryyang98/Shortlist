@@ -28,7 +28,7 @@ services:
   accounts:
     profiles: ["rehearsal"]
     build: .
-    ports: ["127.0.0.1:5190:8080"]
+    ports: ["127.0.0.1:5190:8080", "127.0.0.1:5191:8081"]
     environment:
       ASPNETCORE_ENVIRONMENT: Testing
       SHORTLIST_MEMBERS: "${TEST_MEMBERS:-}"
@@ -58,6 +58,9 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+  account-restore-db:
+    <<: *test-database
+    profiles: ["rehearsal"]
   restore-db:
     <<: *test-database
     profiles: ["rehearsal"]
