@@ -52,7 +52,13 @@ await using (var marker = app.Services.GetRequiredService<NpgsqlDataSource>().Cr
     if (await marker.ExecuteScalarAsync() is true) throw new InvalidOperationException("Private database requires account configuration.");
 }
 await RowSchema.Initialize(app.Services.GetRequiredService<NpgsqlDataSource>(), rows, app.Lifetime.ApplicationStopping);
-if (rows) { app.MapApplications(); app.MapResumes(); app.MapGet("/api/v1/discovery", Discovery.List); }
+if (rows)
+{
+    app.MapWatchlist();
+    app.MapApplications();
+    app.MapResumes();
+    app.MapGet("/api/v1/discovery", Discovery.List);
+}
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>
