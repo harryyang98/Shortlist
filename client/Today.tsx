@@ -51,6 +51,7 @@ export function EventList({
               <p>
                 {job.company} · {job.role}
               </p>
+              {e.conflict && <strong className="alert">Overlaps another interview</strong>}
               {meeting?.link && /^https:\/\//i.test(meeting.link) && (
                 <a href={meeting.link} target="_blank" rel="noopener noreferrer">
                   Join meeting ↗

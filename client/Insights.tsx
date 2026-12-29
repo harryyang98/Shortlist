@@ -1,3 +1,6 @@
+import { progression } from './weekly.ts'
+import { weekly, average } from './weekly.ts'
+import { useLocalDay } from './useLocalDay.ts'
 import { Analytics, ResumeOutcomes } from './Breakdown.tsx'
 import { useStageName } from './StageOptions.tsx'
 import { useState } from 'react'
@@ -13,12 +16,33 @@ export function Insights({
   active: boolean
   items: ApplicationRow[]
 }) {
+  const today = useLocalDay()
+
   const name = useStageName()
   const [from, start] = useState(''),
     [to, end] = useState('')
+  const stages = progression(items, today, from, to)
+  const w = weekly(items, today, from, to)
   const { submitted, unknown, metrics } = cohort(items, from, to)
   return (
     <article hidden={!active} className="insights outcomes">
+      <details>
+        <summary>
+          Weekly review · {w.first} to {today}
+        </summary>
+        <p>
+          Activity across the board · {w.received} human replies or calls · {w.receipts} automated
+          receipts · {w.rounds} attended rounds · {w.offersThisWeek} first offers after submission
+        </p>
+        <p>
+          {w.recent} new submissions in seven days · {w.recentReplies} already received a human
+          response. Recent applications have had less time to convert.
+        </p>
+        <p>
+          Log messages manually in application details. Missing communication records can lower the
+          apparent rate.
+        </p>
+      </details>
       <h2>Submission history</h2>
       <p>
         Actual submission date or first recorded {name('Applied')} date (UTC). Dates are inclusive.
@@ -54,6 +78,49 @@ export function Insights({
               </span>
             </div>
           ))}
+          {w.submissions > 0 && (
+            <details>
+              <summary>
+                Human response rate · {w.replies.length} / {w.submissions} (
+                {Math.round((w.replies.length * 100) / w.submissions)}%)
+              </summary>
+              <p>
+                Based on actual submission dates or recorded Applied dates within the selected
+                range. Calls and replies count once per application. Automated receipts are
+                excluded.
+              </p>
+              {[
+                ['First reply', w.replies],
+                ['First attended interview', w.interviews],
+                ['First offer', w.offers],
+              ].map(([label, values]) => (
+                <p key={String(label)}>
+                  {String(label)} · average {average(values as number[])} from submission · n ={' '}
+                  {values.length}
+                </p>
+              ))}
+              {w.submissions < 5 && (
+                <p>Small sample. Avoid changing your resume based on these outcomes alone.</p>
+              )}
+            </details>
+          )}
+          {stages.size > 0 && (
+            <details>
+              <summary>Progress after completed rounds</summary>
+              <p>
+                Distinct applications with a later completed round of a different type or an offer,
+                divided by those attending each type. Same-day rounds follow entry order. Pending
+                outcomes remain in the denominator.
+              </p>
+              {[...stages].map(([name, r]) => (
+                <p key={name}>
+                  {name} · {r.progressed} / {r.completed} (
+                  {Math.round((100 * r.progressed) / r.completed)}%){' '}
+                  {r.completed < 5 ? '· Small sample' : ''}
+                </p>
+              ))}
+            </details>
+          )}
           {active && submitted > 0 && <Analytics {...{ items, from, to }} />}
           {active && submitted > 0 && <ResumeOutcomes {...{ items, from, to, demo }} />}
         </>

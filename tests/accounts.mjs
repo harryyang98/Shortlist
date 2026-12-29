@@ -140,6 +140,21 @@ const profile = { revision: '00000000-0000-0000-0000-000000000000', values: { na
 assert.equal((await call(a, 'v1/career/profile', 'PUT', profile)).status, 200)
 assert.equal((await call(a, 'v1/career/profile', 'PUT', profile)).status, 409)
 assert.deepEqual(await (await call(b, 'v1/career')).json(), {})
+const story = {
+  question: 'Tell me about a project',
+  skill: 'React',
+  situation: '',
+  task: '',
+  action: 'Built it',
+  result: 'Faster',
+}
+const saveStory = (q) =>
+  call(a, 'v1/career/stories', 'PUT', {
+    revision: profile.revision,
+    values: { [id]: JSON.stringify(q) },
+  })
+assert.equal((await saveStory({ ...story, question: '' })).status, 400)
+assert.equal((await saveStory(story)).status, 200)
 const org = {
   companyName: 'Sample',
   notes: 'Demo',
@@ -168,6 +183,7 @@ const saveOffer = (base, extra = {}) =>
     revision: profile.revision,
     values: { [id]: JSON.stringify({ ...offer, base, ...extra }) },
   })
+assert.equal((await saveOffer(100, { quotes: [{ base: -1 }] })).status, 400)
 assert.equal((await saveOffer(-1)).status, 400)
 assert.equal((await saveOffer(100, { decision: 'unknown' })).status, 400)
 assert.equal((await saveOffer(100, { replyBy: '2026-02-30' })).status, 400)
@@ -269,6 +285,7 @@ try {
   assert.equal(data.ranking.resumeId, version.id)
   assert.equal(data.watches[0].id, watched.id)
   assert.equal(data.imports[0].manualId, imported.id)
+  assert.equal(JSON.parse(data.career.stories.values[id]).result, 'Faster')
   assert.equal(data.career.profile.values.name, 'Example')
   assert.equal(data.letters[0].body, letter.body)
   assert.equal(data.letters[0].applicationId, id)

@@ -318,7 +318,25 @@ export function Details({
                   version={row.version + (changed ? 1 : 0)}
                   update={(meeting) => update(i, { meeting })}
                 />
-                <InterviewPrep round={r} jd={job.jd} edit={(notes) => update(i, { notes })} />
+                <InterviewPrep
+                  practice={(text) => {
+                    if (plan.tasks.length >= 30) {
+                      warn('Task limit reached.')
+                      return
+                    }
+                    set({
+                      ...plan,
+                      tasks: [
+                        ...plan.tasks,
+                        { title: ('Practice · ' + text).slice(0, 200), done: false, due: today },
+                      ],
+                    })
+                    ref.current?.querySelector('#tasks-heading')?.scrollIntoView()
+                  }}
+                  round={r}
+                  jd={job.jd}
+                  edit={(notes) => update(i, { notes })}
+                />
                 <label>
                   Interview notes
                   <textarea

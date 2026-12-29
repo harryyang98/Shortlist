@@ -1,3 +1,5 @@
+import { useLocalDay } from './useLocalDay.ts'
+import { closingSteps, revise } from './offer.ts'
 import { useDraftGuard } from './useDraftGuard.ts'
 import { useState } from 'react'
 import { useRecords } from './useRecords.ts'
@@ -5,6 +7,7 @@ import { amounts, compensation, emptyOffer, type Offer } from './offer.ts'
 import type { ApplicationRow } from './rules.ts'
 import { kindOf } from './stages.ts'
 export function Offers({ active, items }: { active: boolean; items: ApplicationRow[] }) {
+  const today = useLocalDay()
   const { rows, busy, update, message } = useRecords<Offer>('offers')
   const [id, select] = useState('')
   const [draft, edit] = useState<Offer>(emptyOffer)
@@ -25,7 +28,14 @@ export function Offers({ active, items }: { active: boolean; items: ApplicationR
         <form
           onSubmit={async (e) => {
             e.preventDefault()
-            if (await update(id, draft)) reset()
+            const saved = revise(rows.find((r) => r.id === id)?.value, draft, today)
+            if ((saved.quotes?.length ?? 0) > 20) {
+              window.alert(
+                'This offer has 20 prior quotes. Save a separate offer to retain all terms.',
+              )
+              return
+            }
+            if (await update(id, saved)) reset()
           }}
         >
           <fieldset disabled={busy}>
@@ -141,6 +151,42 @@ export function Offers({ active, items }: { active: boolean; items: ApplicationR
                 />
               </label>
             ))}
+            {(['commute', 'visa', 'probation'] as const).map((k, i) => (
+              <label key={k}>
+                {['Commute and travel', 'Work permit conditions', 'Probation terms'][i]}
+                <input
+                  maxLength={200}
+                  value={draft[k] ?? ''}
+                  onChange={(e) => edit({ ...draft, [k]: e.target.value })}
+                />
+              </label>
+            ))}
+            {draft.decision === 'Accepted' && (
+              <fieldset>
+                <legend>Closing checklist</legend>
+                <p>
+                  Check steps after completing them. No messages are sent and other applications
+                  stay open.
+                </p>
+                {closingSteps.map((k) => (
+                  <label key={k}>
+                    <input
+                      type="checkbox"
+                      checked={draft.checklist?.includes(k) ?? false}
+                      onChange={(e) =>
+                        edit({
+                          ...draft,
+                          checklist: e.target.checked
+                            ? [...(draft.checklist ?? []), k]
+                            : draft.checklist?.filter((s) => s !== k),
+                        })
+                      }
+                    />
+                    {k}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <label>
               Benefits and working conditions
               <textarea
@@ -188,6 +234,48 @@ export function Offers({ active, items }: { active: boolean; items: ApplicationR
                     </p>
                     {o.decision === 'Accepted' && (
                       <a href="#applications">Review remaining applications</a>
+                    )}
+                    <p>
+                      Fixed annual cash · {o.base.toLocaleString('en-US')} {c} · Target bonus{' '}
+                      {o.bonus.toLocaleString('en-US')} · Equity estimate{' '}
+                      {o.equity.toLocaleString('en-US')}
+                    </p>
+                    <p>{[o.commute, o.visa, o.probation].filter(Boolean).join(' · ')}</p>
+                    {!!o.quotes?.length && (
+                      <details>
+                        <summary>Previous quotes · {o.quotes.length}</summary>
+                        {o.quotes.map((q, i) => (
+                          <p key={i}>
+                            Revised {q.day} · {q.currency} · Base {q.base} · Bonus {q.bonus} ·
+                            Equity {q.equity} · Signing {q.signing} · Benefits {q.benefits} ·
+                            Vacation {q.vacation} · {q.vesting}
+                          </p>
+                        ))}
+                      </details>
+                    )}
+                    {o.decision === 'Accepted' && (
+                      <details>
+                        <summary>
+                          Closing steps · {o.checklist?.length ?? 0} / {closingSteps.length}
+                        </summary>
+                        {closingSteps
+                          .filter((s) => !o.checklist?.includes(s))
+                          .map((s) => (
+                            <p key={s}>{s}</p>
+                          ))}
+                        <h4>Other applications to review</h4>
+                        {items
+                          .filter(
+                            (a) =>
+                              a.id !== o.applicationId &&
+                              !['Closed', 'Rejected'].includes(kindOf(a.job.stage)),
+                          )
+                          .map((a) => (
+                            <p key={a.id}>
+                              {a.job.company} · {a.job.role}
+                            </p>
+                          ))}
+                      </details>
                     )}
                     <p>{o.location}</p>
                     <p>{o.vesting}</p>
