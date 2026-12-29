@@ -5,9 +5,9 @@ record CareerUpdate(Guid Revision, Dictionary<string,string> Values);
 
 static class Career
 {
-    record Offer(string Employer, string Role, string Currency, int Base, int Bonus, int Equity, int Benefits, int Signing, int Vacation, string Notes);
-    record Contact(string Name, string Channel, string Referral);
-    record Company(string CompanyName, string Notes, Contact[] Contacts);
+    record Offer(string Employer, string Role, string Currency, int Base, int Bonus, int Equity, int Benefits, int Signing, int Vacation, string Notes, string Decision="Pending", DateOnly? ReplyBy=null, DateOnly? Start=null, string Location="", string Negotiation="", string Vesting="", Guid? ApplicationId=null);
+    record Contact(string Name, string Channel, string Referral, DateOnly? Last=null, DateOnly? Next=null, Guid? ApplicationId=null);
+    record Company(string CompanyName, string Notes, Contact[] Contacts, string Aliases="");
     static bool Text(string? s, int max) => s != null && s.Length <= max && !s.Contains('\0');
     static bool Required(string? s, int max) => Text(s, max) && !string.IsNullOrWhiteSpace(s);
     static bool Records<T>(Dictionary<string,string> fields, Func<T,bool> check)
@@ -27,11 +27,12 @@ static class Career
         return section switch
         {
             "offers" => Records<Offer>(fields, o => Required(o.Employer,120) && Required(o.Role,150) &&
+                o.Decision is "Pending" or "Negotiating" or "Accepted" or "Declined" && Text(o.Location,150) && Text(o.Negotiation,1000) && Text(o.Vesting,300) && o.ReplyBy!=DateOnly.MinValue && o.Start!=DateOnly.MinValue &&
                 o.Currency is "CAD" or "USD" or "EUR" or "GBP" && o.Vacation is >= 0 and <= 365 &&
                 o.Base > 0 && new[] { o.Base, o.Bonus, o.Equity, o.Benefits, o.Signing }.All(v => v is >= 0 and <= 100000000) && Text(o.Notes,1000)),
             "companies" => Records<Company>(fields, c => Required(c.CompanyName, 120) && Text(c.Notes, 1000) &&
-                c.Contacts is { Length: <= 10 } && c.Contacts.All(x => x != null && Required(x.Name, 100) &&
-                Text(x.Channel, 200) && x.Referral is "None" or "Requested" or "Referred" or "Declined")),
+                Text(c.Aliases,500) && c.Contacts is { Length: <= 10 } && c.Contacts.All(x => x != null && Required(x.Name, 100) &&
+                x.Last!=DateOnly.MinValue && x.Next!=DateOnly.MinValue && !(x.Next<x.Last) && Text(x.Channel, 200) && x.Referral is "None" or "Requested" or "Referred" or "Declined")),
             "feedback" => fields.Count <= 500 && fields.All(p => p.Key.Length is > 0 and <= 4096 && p.Value is "hidden" or "favorite"),
             "learning" => fields.Count <= 80 && fields.All(p => p.Key.Length is > 0 and <= 80 && p.Value is "Planned" or "Practicing" or "Completed"),
             "profile" => fields.All(p => p.Key switch {

@@ -1,8 +1,15 @@
 import { useState } from 'react'
 import { norm, type ApplicationRow } from './rules.ts'
 import { useRecords } from './useRecords.ts'
-type Contact = { name: string; channel: string; referral: string }
-type Company = { companyName: string; notes: string; contacts: Contact[] }
+export type Contact = {
+  last?: string | null
+  next?: string | null
+  applicationId?: string | null
+  name: string
+  channel: string
+  referral: string
+}
+export type Company = { aliases?: string; companyName: string; notes: string; contacts: Contact[] }
 const blank: Company = { companyName: '', notes: '', contacts: [] }
 export function Companies({
   active,
@@ -56,6 +63,14 @@ export function Companies({
             </datalist>
             {duplicate && <p role="alert">Edit the existing company to add a contact.</p>}
             <label>
+              Other names, one per line
+              <textarea
+                maxLength={500}
+                value={draft.aliases ?? ''}
+                onChange={(e) => edit({ ...draft, aliases: e.target.value })}
+              />
+            </label>
+            <label>
               Company notes
               <textarea
                 maxLength={1000}
@@ -96,6 +111,31 @@ export function Companies({
                     ))}
                   </select>
                 </label>
+                <label>
+                  Related role
+                  <select
+                    value={c.applicationId ?? ''}
+                    onChange={(e) => change(i, { applicationId: e.target.value || null })}
+                  >
+                    <option value="">No specific role</option>
+                    {items.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.job.company} · {a.job.role}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {(['last', 'next'] as const).map((k) => (
+                  <label key={k}>
+                    {k === 'last' ? 'Last contact' : 'Next contact'}
+                    <input
+                      type="date"
+                      min={k === 'next' ? (c.last ?? undefined) : undefined}
+                      value={c[k] ?? ''}
+                      onChange={(e) => change(i, { [k]: e.target.value || null })}
+                    />
+                  </label>
+                ))}
                 <button
                   type="button"
                   onClick={() =>
@@ -139,12 +179,22 @@ export function Companies({
             <p>{r.value.notes}</p>
             {r.value.contacts.map((c, i) => (
               <p key={i}>
-                {c.name} · {c.channel} · Referral: {c.referral}
+                {c.name} · {c.channel} · Referral: {c.referral} {c.last && ' · Last ' + c.last}{' '}
+                {c.next && ' · Next ' + c.next}
+                {c.applicationId && (
+                  <span>
+                    {' '}
+                    · {items.find((a) => a.id === c.applicationId)?.job.role ?? 'Role unavailable'}
+                  </span>
+                )}
               </p>
             ))}
             {items.map(
               (a, i) =>
-                norm(a.job.company) === norm(r.value.companyName) && (
+                (r.value.contacts.some((c) => c.applicationId === a.id) ||
+                  [r.value.companyName, ...(r.value.aliases ?? '').split('\n')].some(
+                    (n) => norm(n) === norm(a.job.company),
+                  )) && (
                   <button key={a.id} onClick={() => details(i)}>
                     {a.job.role}
                   </button>

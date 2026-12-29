@@ -71,7 +71,7 @@ export function Overview({
       </article>
       <article>
         <h2>Most requested skills</h2>
-        <p>Number of postings mentioning each skill</p>
+        <p>All {jobs.length} board postings · Counted once per skill. Select a skill to filter.</p>
         {top.length === 0 && <p>Add a job description to see skill counts.</p>}
         {top.map(([s, n]) => (
           <button

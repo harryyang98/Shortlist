@@ -1,3 +1,5 @@
+import { waitingSince } from './actions.ts'
+import { shiftDay } from './agenda.ts'
 import { kindOf } from './stages.ts'
 import { submission } from './tracking.ts'
 import { cohort } from './tracking.ts'
@@ -50,7 +52,35 @@ export function funnel(items: ApplicationRow[], from: string, to: string) {
       )
         offers++
     } else if (stages.includes('Rejected')) earlyRejections++
-    else if (kindOf(row.job.stage) === 'Applied') waiting++
+    else if (waitingSince(row)) waiting++
   }
   return { interviewed, offers, waiting, earlyRejections }
+}
+
+export function milestones(items: ApplicationRow[], from: string, to: string, today: string) {
+  const rows = items.filter((r) => {
+    const { day } = submission(r)
+    return day && (!from || day >= from) && (!to || day <= to)
+  })
+  const counts = new Map<string, ApplicationRow[]>()
+  const add = (name: string, predicate: (r: ApplicationRow) => boolean) =>
+    counts.set(name, rows.filter(predicate))
+  const completed = (r: ApplicationRow) =>
+    r.rounds?.filter((m) => m.date >= submission(r).day && m.status === 'Completed') ?? []
+  add('Upcoming interview', (r) =>
+    r.rounds?.some(
+      (m) => m.status === 'Scheduled' && m.date >= today && m.date >= submission(r).day,
+    ),
+  )
+  add('Screen completed', (r) => completed(r).some((m) => m.kind === 'Recruiter screen'))
+  add('Attended interview', (r) => completed(r).length > 0)
+  add('Multiple rounds completed', (r) => completed(r).length > 1)
+  add('Final completed', (r) => completed(r).some((m) => m.kind === 'Final'))
+  add('Reached offer', (r) => submission(r).later.some((h) => kindOf(h.stage) === 'Offer'))
+  for (const days of [7, 14, 30])
+    add(
+      'Waiting ' + days + '+ days',
+      (r) => !!waitingSince(r) && waitingSince(r) <= shiftDay(today, -days),
+    )
+  return { total: rows.length, counts }
 }

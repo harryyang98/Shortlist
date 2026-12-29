@@ -145,18 +145,40 @@ const org = {
   notes: 'Demo',
   contacts: [{ name: 'Person', channel: 'email', referral: 'Requested' }],
 }
+const invalidContact = {
+  ...org,
+  contacts: [{ ...org.contacts[0], last: '2026-04-10', next: '2026-04-09' }],
+}
+assert.equal(
+  (
+    await call(a, 'v1/career/companies', 'PUT', {
+      revision: profile.revision,
+      values: { [id]: JSON.stringify(invalidContact) },
+    })
+  ).status,
+  400,
+)
 const companies = { revision: profile.revision, values: { [id]: JSON.stringify(org) } }
 assert.equal((await call(a, 'v1/career/companies', 'PUT', profile)).status, 400)
 assert.equal((await call(a, 'v1/career/companies', 'PUT', companies)).status, 200)
 assert.deepEqual(await (await call(b, 'v1/career')).json(), {})
 const offer = { employer: 'Example', role: 'Tester', base: 100, currency: 'CAD', notes: '' }
-const saveOffer = (base) =>
+const saveOffer = (base, extra = {}) =>
   call(a, 'v1/career/offers', 'PUT', {
     revision: profile.revision,
-    values: { [id]: JSON.stringify({ ...offer, base }) },
+    values: { [id]: JSON.stringify({ ...offer, base, ...extra }) },
   })
 assert.equal((await saveOffer(-1)).status, 400)
-assert.equal((await saveOffer(100)).status, 200)
+assert.equal((await saveOffer(100, { decision: 'unknown' })).status, 400)
+assert.equal((await saveOffer(100, { replyBy: '2026-02-30' })).status, 400)
+assert.equal(
+  (await saveOffer(100, { replyBy: '2026-02-28', decision: 'Negotiating', applicationId: id }))
+    .status,
+  200,
+)
+const savedOffer = JSON.parse((await (await call(a, 'v1/career')).json()).offers.values[id])
+assert.equal(savedOffer.replyBy, '2026-02-28')
+assert.equal(savedOffer.applicationId, id)
 const letters = 'v1/letters'
 const letter = { name: 'Screening', body: 'Personal cover letter', applicationId: id }
 assert.equal((await call(a, letters, 'POST', { ...letter, body: ' ' })).status, 400)

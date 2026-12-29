@@ -1,3 +1,4 @@
+import { actions, waitingSince } from './actions.ts'
 import { kindOf } from './stages.ts'
 import { eligible, recentEligibility, type ApplicationRow, type Job } from './rules.ts'
 import { colors } from './stages.ts'
@@ -33,6 +34,7 @@ export function ApplicationList({
       {visible.map(({ j, i }) => {
         const until = eligible(dates, j)
         const row = items?.[i]
+        const next = row && actions(row).find((a) => a.due > today)
         const due = ['Closed', 'Rejected'].includes(kindOf(j.stage))
           ? []
           : (row?.rounds?.filter(
@@ -62,6 +64,12 @@ export function ApplicationList({
                   </a>
                 ) : (
                   j.company
+                )}
+                {row && waitingSince(row) && <p>Waiting since {waitingSince(row)}</p>}
+                {next && (
+                  <p>
+                    Next · {next.due} · {next.title}
+                  </p>
                 )}
                 {row?.deadline && kindOf(j.stage) === 'Saved' && !row.submitted && (
                   <p>Apply by {row.deadline}</p>

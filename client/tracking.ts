@@ -62,7 +62,9 @@ export function exampleRow(
     referenceCode: plan?.referenceCode ?? previous?.referenceCode,
     packets:
       plan?.capture ||
-      (!seed && !previous?.packets?.length && (kindOf(job.stage) === 'Applied' || plan?.submitted))
+      (!seed &&
+        !previous?.packets?.length &&
+        ((kindOf(job.stage) === 'Applied' && previous?.job.stage !== job.stage) || plan?.submitted))
         ? [
             ...(previous?.packets ?? []),
             {

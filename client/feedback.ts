@@ -9,13 +9,15 @@ export function personalize(matches: Match[], feedback: Record<string, string>) 
   for (const m of matches) {
     const flag = feedback[identity(m)]
     if (flag === 'hidden') hidden.push(m)
-    else
-      visible.push(
-        flag === 'favorite' ? { ...m, score: m.score + 5, reasons: ['Favorite', ...m.reasons] } : m,
-      )
+    else visible.push(flag === 'favorite' ? { ...m, reasons: ['Favorite', ...m.reasons] } : m)
   }
   return {
     hidden,
-    ranked: visible.sort((a, b) => Number(a.tracked) - Number(b.tracked) || b.score - a.score),
+    ranked: visible.sort(
+      (a, b) =>
+        Number(a.tracked) - Number(b.tracked) ||
+        b.score - a.score ||
+        Number(b.reasons.includes('Favorite')) - Number(a.reasons.includes('Favorite')),
+    ),
   }
 }

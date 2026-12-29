@@ -8,7 +8,9 @@ export function Calendar(props: ScheduleProps & { active: boolean }) {
   if (!props.active) return null
   const selected = selection || props.today
   const { days, leading } = monthDays(selected)
-  const events = agenda(props.items, props.ranked).filter((e) => !filter || filter === e.kind)
+  const events = agenda(props.items, props.ranked, props.extra).filter(
+    (e) => !filter || filter === e.kind,
+  )
   const counts = new Map<string, number>()
   for (const e of events) counts.set(e.day, (counts.get(e.day) ?? 0) + 1)
   function move(n: number) {
@@ -48,9 +50,11 @@ export function Calendar(props: ScheduleProps & { active: boolean }) {
           Show events
           <select value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="">All events</option>
-            {['Interview', 'Task', 'Follow-up', 'Reapply', 'Deadline'].map((kind) => (
-              <option key={kind}>{kind}</option>
-            ))}
+            {['Interview', 'Task', 'Follow-up', 'Reapply', 'Deadline', 'Contact', 'Offer'].map(
+              (kind) => (
+                <option key={kind}>{kind}</option>
+              ),
+            )}
           </select>
         </label>
         <div className="month-grid">
