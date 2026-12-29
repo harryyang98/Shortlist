@@ -1,0 +1,107 @@
+import { useEffect, useState } from 'react'
+import { useCareer } from './Career.tsx'
+import { compose } from './drafting.ts'
+import type { ApplicationRow } from './rules.ts'
+export function DraftAssistant({
+  items,
+  letter,
+  body,
+  apply,
+}: {
+  items: ApplicationRow[]
+  letter: boolean
+  body: string
+  apply: (text: string, row: ApplicationRow) => void
+}) {
+  const { data, busy } = useCareer()
+  const [id, choose] = useState('')
+  const [consent, allow] = useState(false)
+  const [preview, set] = useState<string | null>(null)
+  const row = items.find((r) => r.id === id)
+  useEffect(() => {
+    allow(false)
+    set(null)
+  }, [body, row?.version, data.profile?.revision])
+  return (
+    <details className="draft-assistant">
+      <summary>{body.trim() ? 'Tailor current document' : 'Generate a draft'}</summary>
+      <p>
+        Local templates only. Review every claim and remove duplicate introductions or outdated
+        details. No text is sent to an AI provider.
+      </p>
+      <label>
+        Target application
+        <select
+          value={id}
+          onChange={(e) => {
+            choose(e.target.value)
+            allow(false)
+            set(null)
+          }}
+        >
+          <option value="">Choose a role</option>
+          {items.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.job.role} · {r.job.company}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(e) => {
+            allow(e.target.checked)
+            set(null)
+          }}
+        />{' '}
+        Use my profile, this posting and the current document for this preview
+      </label>
+      <button
+        disabled={busy || !row || !consent || preview !== null}
+        onClick={() => {
+          if (row && consent) set(compose(data.profile?.values ?? {}, row.job, letter, body))
+        }}
+      >
+        Create preview
+      </button>
+      {preview === '' && (
+        <p>Add skills or experience in Profile, or enter existing document text first.</p>
+      )}
+      {preview !== null && (
+        <>
+          <label>
+            Editable preview
+            <textarea value={preview} onChange={(e) => set(e.target.value)} />
+          </label>
+          {preview.length > 50000 && <p>Shorten to 50,000 characters before applying.</p>}
+          <button
+            disabled={!row || !preview.trim() || preview.length > 50000}
+            onClick={() => {
+              if (row && consent) {
+                apply(preview, row)
+                set(null)
+                allow(false)
+              }
+            }}
+          >
+            Use preview in editor
+          </button>
+          <button
+            onClick={() => {
+              set(null)
+              allow(false)
+            }}
+          >
+            Discard preview
+          </button>
+          <p>
+            Applying replaces the unsaved editor text. Saved versions remain unchanged until you
+            explicitly save a new version.
+          </p>
+        </>
+      )}
+    </details>
+  )
+}
