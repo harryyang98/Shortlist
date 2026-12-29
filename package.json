@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc && node build.mjs",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node tests/run.mjs client",
+    "test:integration": "node tests/run.mjs integration",
     "browser": "node smoke.mjs",
     "demo": "tsc && node build.mjs --demo"
   },
