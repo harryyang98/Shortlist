@@ -74,6 +74,7 @@ function App({ expired = false }: { expired?: boolean }) {
   const [action, byAction] = useState('')
   const [undo, setUndo] = useState<ApplicationRow[]>([])
   const [query, search] = useState('')
+  const prior = useRef<ApplicationRow | null>(null)
   const deadline = useRef('')
   const [candidate, suggest] = useState<Job>(blank)
   const [editing, edit] = useState<number | null>(null)
@@ -168,6 +169,10 @@ function App({ expired = false }: { expired?: boolean }) {
     say('')
     lock(true)
     try {
+      const parent =
+        editing === -1 && prior.current && norm(prior.current.job.company) === norm(next[0].company)
+          ? prior.current.id
+          : undefined
       if (publicDemo || demo) {
         checkSize(next)
         update(
@@ -180,6 +185,7 @@ function App({ expired = false }: { expired?: boolean }) {
               preview !== null,
               today,
             )
+            if (editing === -1) saved.priorApplication = parent
             if (editing === -1) saved.deadline = deadline.current || null
             return saved
           }),
@@ -189,7 +195,7 @@ function App({ expired = false }: { expired?: boolean }) {
         setSnapshot({
           kind: 'ready',
           board: board.items
-            ? await saveRows(board, next, editing, confirmed, deadline.current)
+            ? await saveRows(board, next, editing, confirmed, deadline.current, parent)
             : await storeBoard(board.revision, next),
         })
       }
@@ -485,6 +491,7 @@ function App({ expired = false }: { expired?: boolean }) {
             onClick={(event) => {
               trigger.current = event.currentTarget
               say('')
+              prior.current = null
               deadline.current = ''
               suggest(blank)
               edit(-1)
@@ -576,6 +583,7 @@ function App({ expired = false }: { expired?: boolean }) {
               today={today}
               dates={dates}
               review={(job, expires) => {
+                prior.current = null
                 deadline.current = expires ?? ''
                 suggest(job)
                 edit(-1)
@@ -589,6 +597,7 @@ function App({ expired = false }: { expired?: boolean }) {
             />
             {detail !== null && (
               <Details
+                key={detail.id}
                 focusEvent={focusEvent}
                 editJob={() => {
                   const index = items?.findIndex((r) => r.id === detail.id) ?? -1
@@ -600,9 +609,20 @@ function App({ expired = false }: { expired?: boolean }) {
                 libraryChanged={() => invalidateLibrary((n) => n + 1)}
                 personal={!publicDemo && !demo}
                 row={detail}
+                attempts={items.filter(
+                  (r) => r.id === detail.priorApplication || r.priorApplication === detail.id,
+                )}
+                visit={(id) => {
+                  const i = items.findIndex((r) => r.id === id)
+                  if (i >= 0) {
+                    showDetail(null)
+                    void openDetails(i)
+                  }
+                }}
                 reapply={() => {
                   showDetail(null)
                   deadline.current = ''
+                  prior.current = detail
                   suggest({ ...blank, company: detail.job.company })
                   edit(-1)
                 }}

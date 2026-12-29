@@ -38,6 +38,8 @@ const empty: Round = {
 }
 
 export function Details({
+  attempts,
+  visit,
   focusEvent,
   editJob,
   reapply,
@@ -48,6 +50,8 @@ export function Details({
   save,
 }: {
   focusEvent?: import('./agenda.ts').EventItem
+  attempts: ApplicationRow[]
+  visit: (id: string) => void
   editJob: () => void
   reapply: () => void
   libraryChanged: () => void
@@ -173,6 +177,12 @@ export function Details({
             </div>
           ))}
         </section>
+        {attempts.map((a) => (
+          <button type="button" key={a.id} disabled={dirty || busy} onClick={() => visit(a.id)}>
+            {a.id === row.priorApplication ? 'Previous application' : 'Later application'} ·{' '}
+            {a.job.role} · {name(a.job.stage)}
+          </button>
+        ))}
         <LinkedRecords row={row} close={close} dirty={dirty || busy} />
         {job.notes && <p className="copy">{job.notes}</p>}
         {job.jd && (

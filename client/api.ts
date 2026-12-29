@@ -226,6 +226,7 @@ export async function saveRows(
   index: number | null,
   confirmed = false,
   deadline = '',
+  prior?: string,
 ) {
   const items = board.items!
   const importing = index === null && next.length > items.length
@@ -247,9 +248,11 @@ export async function saveRows(
     (importing
       ? '/import'
       : adding
-        ? deadline
-          ? '?deadline=' + encodeURIComponent(deadline)
-          : ''
+        ? prior
+          ? '?prior=' + encodeURIComponent(prior)
+          : deadline
+            ? '?deadline=' + encodeURIComponent(deadline)
+            : ''
         : '/' + row.id)
   const body = importing
     ? { revision: board.revision, jobs: next.slice(items.length) }

@@ -100,6 +100,20 @@ try {
     (await (await fetch(path + '/' + row.id + '/packets/' + packet.version)).json()).channel,
     'Referral',
   )
+  const again = await fetch(path + '?prior=' + row.id, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...row.job, stage: 'Saved', url: '', role: 'Second role' }),
+  })
+  assert.equal(again.status, 201)
+  const attempt = await again.json()
+  assert.equal(attempt.priorApplication, row.id)
+  assert.equal(attempt.submitted, null)
+  assert.equal(
+    (await fetch(path + '/' + attempt.id, { method: 'DELETE', headers: { 'If-Match': '"1"' } }))
+      .status,
+    204,
+  )
   assert.equal(summary.items[0].deadline, '2024-02-01')
   assert.equal(summary.items[0].submitted, '2024-01-01')
   assert.equal(summary.items[0].tasks[0].done, true)

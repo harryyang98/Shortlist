@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Npgsql;
 
-record ApplicationRow(Guid Id, long Version, Job Job, DateTime CreatedAt, DateTime UpdatedAt, JsonElement History, DateOnly? Rejected, bool RoleOnly, JsonElement Rounds, Guid? ResumeId, int? CooldownMonths, JsonElement Tasks, DateOnly? Submitted, DateOnly? Deadline,string Channel,string ReferenceCode,string Referral,JsonElement Packets,JsonElement Communications);
+record ApplicationRow(Guid Id, long Version, Job Job, DateTime CreatedAt, DateTime UpdatedAt, JsonElement History, DateOnly? Rejected, bool RoleOnly, JsonElement Rounds, Guid? ResumeId, int? CooldownMonths, JsonElement Tasks, DateOnly? Submitted, DateOnly? Deadline,string Channel,string ReferenceCode,string Referral,JsonElement Packets,JsonElement Communications,Guid? PriorApplication);
 record ApplicationList(Guid Revision, ApplicationRow[] Items);
 record ImportRequest(Guid Revision, Job[] Jobs);
 
@@ -27,7 +27,7 @@ static class Applications
                    coalesce((SELECT jsonb_agg(jsonb_build_object('kind',i.kind,'date',i.scheduled_on,'status',i.status,
                      {details}'followUp',i.follow_up,'due',i.due_on,'done',i.follow_up_done,'meeting',i.meeting) ORDER BY i.round)
                    FROM shortlist.interviews i WHERE i.application_id=a.id),'[]')::text,a.resume_id,a.cooldown_months,a.tasks::text,a.submitted_on,a.deadline,a.channel,a.reference_code,a.referral,
-                   coalesce((SELECT jsonb_agg(p.metadata || jsonb_build_object('version',p.version,'recorded',p.recorded_at) ORDER BY p.version) FROM shortlist.packets p WHERE p.application_id=a.id),'[]')::text,a.communications::text
+                   coalesce((SELECT jsonb_agg(p.metadata || jsonb_build_object('version',p.version,'recorded',p.recorded_at) ORDER BY p.version) FROM shortlist.packets p WHERE p.application_id=a.id),'[]')::text,a.communications::text,a.prior_application
             FROM page a ORDER BY a.position DESC
             """, db);
         command.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, (object?)id ?? DBNull.Value);
@@ -41,7 +41,7 @@ static class Applications
             rows.Add(new(reader.GetGuid(0), reader.GetInt64(1),
                 new(reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetString(5),
                     reader.GetString(6), reader.GetString(7), reader.GetString(8)),
-                reader.GetDateTime(9), reader.GetDateTime(10), JsonSerializer.Deserialize<JsonElement>(reader.GetString(11)), reader.IsDBNull(12) ? null : reader.GetFieldValue<DateOnly>(12), reader.GetBoolean(13), JsonSerializer.Deserialize<JsonElement>(reader.GetString(14)), reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetInt32(16), JsonSerializer.Deserialize<JsonElement>(reader.GetString(17)), reader.IsDBNull(18) ? null : reader.GetFieldValue<DateOnly>(18),reader.IsDBNull(19)?null:reader.GetFieldValue<DateOnly>(19),reader.GetString(20),reader.GetString(21),reader.GetString(22),JsonSerializer.Deserialize<JsonElement>(reader.GetString(23)),JsonSerializer.Deserialize<JsonElement>(reader.GetString(24))));
+                reader.GetDateTime(9), reader.GetDateTime(10), JsonSerializer.Deserialize<JsonElement>(reader.GetString(11)), reader.IsDBNull(12) ? null : reader.GetFieldValue<DateOnly>(12), reader.GetBoolean(13), JsonSerializer.Deserialize<JsonElement>(reader.GetString(14)), reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetInt32(16), JsonSerializer.Deserialize<JsonElement>(reader.GetString(17)), reader.IsDBNull(18) ? null : reader.GetFieldValue<DateOnly>(18),reader.IsDBNull(19)?null:reader.GetFieldValue<DateOnly>(19),reader.GetString(20),reader.GetString(21),reader.GetString(22),JsonSerializer.Deserialize<JsonElement>(reader.GetString(23)),JsonSerializer.Deserialize<JsonElement>(reader.GetString(24)),reader.IsDBNull(25)?null:reader.GetGuid(25)));
         return rows.ToArray();
     }
 
@@ -169,8 +169,8 @@ static class Applications
         foreach (var job in incoming.Reverse())
         {
             var sql = old == null ? """
-                INSERT INTO shortlist.applications(company_id,role,url,stage,reapply_on,jd,notes,rejected_on,cooldown_months,deadline)
-                VALUES ((SELECT id FROM shortlist.companies WHERE name=$1),$2,$3,$4,nullif($5,'')::date,$6,$7,$8,$9,$10)
+                INSERT INTO shortlist.applications(company_id,role,url,stage,reapply_on,jd,notes,rejected_on,cooldown_months,deadline,prior_application)
+                VALUES ((SELECT id FROM shortlist.companies WHERE name=$1),$2,$3,$4,nullif($5,'')::date,$6,$7,$8,$9,$10,$11)
                 """ : """
                 UPDATE shortlist.applications SET company_id=(SELECT id FROM shortlist.companies WHERE name=$1),
                 role=$2,url=$3,stage=$4,reapply_on=nullif($5,'')::date,jd=$6,notes=$7,rejected_on=$8,cooldown_months=$9,
@@ -192,6 +192,15 @@ static class Applications
                     deadline = date;
                 }
                 save.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Date,(object?)deadline ?? DBNull.Value);
+                Guid? prior=null;
+                if(!importRevision.HasValue && ctx.Request.Query.TryGetValue("prior",out var previous)){
+                    if(!Guid.TryParse(previous.ToString(),out var key))return Results.BadRequest();
+                    var source=rows.SingleOrDefault(r=>r.Id==key);
+                    if(source==null || StageKey.Kind(source.Job.Stage) is not ("Rejected" or "Closed")
+                        || !job.Company.Trim().Equals(source.Job.Company.Trim(),StringComparison.OrdinalIgnoreCase))return Results.Conflict();
+                    prior=key;
+                }
+                save.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid,(object?)prior??DBNull.Value);
             }
             created = (Guid)(await save.ExecuteScalarAsync(ct))!;
             if (!importRevision.HasValue && StageKey.Kind(job.Stage)=="Applied" && job.Stage!=old?.Job.Stage) await Packets.Capture(db,workspace,created.Value,false,ct);

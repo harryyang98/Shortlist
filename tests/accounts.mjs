@@ -35,6 +35,14 @@ if (process.argv[2] === 'restored') {
     (await (await call(b, library)).json()).versions[0].body,
     'Only the synthetic account can read this',
   )
+  const application = (await (await call(b, jobs)).json()).items[0]
+  assert.equal(application.packets.length, 1)
+  const packet = await (
+    await call(b, jobs + '/' + application.id + '/packets/' + application.packets[0].version)
+  ).json()
+  assert.equal(packet.applicationId, application.id)
+  assert.equal(packet.letterText, 'Recovery letter')
+  assert.equal(packet.resumeText, 'Only the synthetic account can read this')
   const recovered = await (await call(b, 'v1/career')).json()
   assert.equal(recovered.profile.values.name, 'Recovery profile')
   assert.equal((await (await call(b, 'v1/letters')).json()).versions[0].body, 'Recovery letter')
@@ -324,7 +332,9 @@ assert.equal(
   204,
 )
 assert.equal((await call(a, 'board')).status, 401)
-assert.equal((await call(b, jobs, 'POST', draft)).status, 201)
+const baseline = await call(b, jobs, 'POST', draft)
+assert.equal(baseline.status, 201)
+const restoredId = (await baseline.json()).id
 assert.equal(
   (
     await call(b, library, 'POST', {
@@ -344,7 +354,34 @@ assert.equal(
   200,
 )
 assert.equal(
-  (await call(b, 'v1/letters', 'POST', { name: 'Example', body: 'Recovery letter' })).status,
+  (
+    await call(b, 'v1/letters', 'POST', {
+      name: 'Example',
+      body: 'Recovery letter',
+      applicationId: restoredId,
+    })
+  ).status,
   200,
+)
+const recoveredLetter = (await (await call(b, 'v1/letters')).json()).versions[0]
+const recoveredResume = (await (await call(b, library)).json()).versions[0]
+assert.equal(
+  (
+    await call(
+      b,
+      jobs + '/' + restoredId + '/tracking',
+      'PUT',
+      {
+        setSubmitted: true,
+        submitted: '2025-01-01',
+        rounds: [],
+        roleOnly: false,
+        resumeId: recoveredResume.id,
+        letterId: recoveredLetter.id,
+      },
+      { 'If-Match': '"1"' },
+    )
+  ).status,
+  204,
 )
 console.log('Authenticated access, export, cross-account isolation and deletion passed.')
