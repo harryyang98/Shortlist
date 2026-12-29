@@ -1,5 +1,5 @@
 import { Account } from './Account.tsx'
-import { AccessRequired, privateAccount, setAccessKey as setAccess } from './api.ts'
+import { AccessRequired, privateAccount, sessionEnded, setAccessKey as setAccess } from './api.ts'
 import { Discovery } from './Discovery.tsx'
 import { Details } from './Details.tsx'
 import { Insights } from './Insights.tsx'
@@ -30,8 +30,8 @@ import { loadBoard, storeBoard, saveRows, exchange, reloadRows } from './api.ts'
 declare const SHORTLIST_DEMO: boolean
 const publicDemo = SHORTLIST_DEMO
 
-function App() {
-  const [login, promptLogin] = useState(false)
+function App({ expired = false }: { expired?: boolean }) {
+  const [login, promptLogin] = useState(expired)
   const [demo, mode] = useState(true)
   const [examples, update] = useState(() => sample.map((j) => exampleRow(j, undefined, true)))
   const [detail, showDetail] = useState<number | null>(null)
@@ -79,11 +79,7 @@ function App() {
         setSnapshot(await loadBoard())
         promptLogin(false)
       } catch (error) {
-        if (!demo && error instanceof AccessRequired) {
-          location.reload()
-          return false
-        }
-        if (error instanceof AccessRequired || privateAccount()) {
+        if (demo && (error instanceof AccessRequired || privateAccount())) {
           setAccess('')
           promptLogin(true)
         }
@@ -272,7 +268,7 @@ function App() {
           </button>
         </header>
         <div role="status">{busy ? 'Working…' : notice}</div>
-        {!publicDemo && login && (
+        {!publicDemo && demo && login && (
           <form
             className="insights"
             onSubmit={(e) => {
@@ -554,4 +550,10 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+const root = createRoot(document.getElementById('root')!)
+let generation = 0
+if (!publicDemo)
+  window.addEventListener(sessionEnded, () => {
+    root.render(<App key={++generation} expired />)
+  })
+root.render(<App key={generation} />)

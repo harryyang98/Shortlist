@@ -52,6 +52,8 @@ static class RowSchema
             var jobs = JsonSerializer.Deserialize<Job[]>(raw, new JsonSerializerOptions { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow })!;
             if (BoardValidation.Check(new Board(Guid.Empty, jobs)) is { } error)
                 throw new InvalidDataException($"Resolve {error.Field} in legacy mode before conversion.");
+            if (BoardBytes.Total(jobs) > Limits.Current.Bytes)
+                throw new InvalidDataException("Reduce the legacy board below the byte limit before conversion.");
             await Execute("""
                 INSERT INTO shortlist.state(original_revision,revision) SELECT revision,revision FROM public.board;
                 INSERT INTO shortlist.companies(name)

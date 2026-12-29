@@ -88,7 +88,8 @@ static class Applications
         var next = new Board(Guid.NewGuid(), incoming.Concat(rows.Where(r => r.Id != id).Select(r => r.Job)).ToArray());
         if (BoardValidation.Check(next) is { } error)
             return Results.ValidationProblem(new Dictionary<string, string[]> { { error.Field, [error.Message] } });
-        if (JsonSerializer.SerializeToUtf8Bytes(next, JsonSerializerOptions.Web).Length > Limits.Current.Bytes)
+        if (incoming.Length != 0 && BoardBytes.Total(next.Jobs) > Limits.Current.Bytes &&
+            (old == null || BoardBytes.Size(incoming[0]) >= BoardBytes.Size(old.Job)))
             return Results.StatusCode(413);
         Guid? created = null;
         if (incoming.Length == 0)
