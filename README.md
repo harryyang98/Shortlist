@@ -82,6 +82,18 @@ See [shared URL fixtures](tests/posting-urls.mjs) for examples exercised against
 
 After `npm ci`, run `npm test` for client tests. This command runs only the client suite even if `TEST_ORIGIN` is set. Run `npm run demo` and `node demo-smoke.mjs` for the static demo.
 
-For full verification use an **empty disposable database** and Google Chrome. Set `TEST_ORIGIN` to that instance’s loopback URL, then run `npm run test:integration` and `npm run browser`. These tests write and delete applications. Never target your personal board. CI runs the same commands with Compose.
+### Disposable integration and browser tests
+
+Use Google Chrome and a separate test stack. These suites write and delete records. Set `POSTGRES_PASSWORD` as above and set `TEST_ORIGIN` to `http://127.0.0.1:5188` in your shell. Run the following from the repository root.
+
+    docker compose -p shortlist-tests -f compose.test.yaml up -d --build --force-recreate
+    curl --retry 15 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:5188/health
+    npm run test:integration
+    npm run browser
+    docker compose -p shortlist-tests -f compose.test.yaml down
+
+Run the final command even after failure. The test stack uses PostgreSQL temporary storage and never mounts the personal volume. CI uses a separate project per run. If a test leaves records behind, recreate the test stack. Do not empty a personal board to satisfy a test.
+
+Each suite checks a loopback HTTP origin, refuses redirects, and requires an empty board with a test marker. The API emits that marker only under `Testing`, which requires the `shortlist_test` database. These checks prevent accidental targeting. They do not authenticate the server. Never share a test instance with another process or use it for personal data.
 
 Both Node suites discover `*.test.mjs` files recursively under `tests/`. Put server tests under `tests/integration/`. All other matching files run in the client suite. Integration files run serially against the shared test board. Empty suites, skipped tests and pending tests fail verification. Browser scenarios use the separate smoke scripts.

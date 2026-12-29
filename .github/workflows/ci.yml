@@ -18,7 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       POSTGRES_PASSWORD: temporary-ci-only
-      TEST_ORIGIN: http://127.0.0.1:5187
+      TEST_ORIGIN: http://127.0.0.1:5188
+      COMPOSE_FILE: compose.test.yaml
+      COMPOSE_PROJECT_NAME: shortlist-tests-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,4 +34,4 @@ jobs:
       - if: failure()
         run: docker compose logs
       - if: always()
-        run: docker compose down -v
+        run: docker compose down

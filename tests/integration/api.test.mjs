@@ -1,10 +1,10 @@
+import { disposableOrigin } from '../disposable.mjs'
 import { invalidUrls, samePosting, distinctPostings } from '../posting-urls.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { invalid, valid, duplicates, job } from '../cases.mjs'
 
-const base = process.env.TEST_ORIGIN
-assert.ok(base, 'Use an empty disposable test server')
+const base = await disposableOrigin()
 test('board contract on a disposable server', async () => {
   const endpoint = base + '/api/board'
   const read = async () => {

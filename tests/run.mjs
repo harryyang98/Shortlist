@@ -1,3 +1,4 @@
+import { disposableOrigin } from './disposable.mjs'
 import { globSync } from 'node:fs'
 import { sep } from 'node:path'
 import { run } from 'node:test'
@@ -13,6 +14,9 @@ const files = globSync('tests/**/*.test.mjs')
   .filter((file) => (file.split(sep)[1] === 'integration') === integration)
   .sort()
 if (!files.length) throw Error('No test files found for ' + suite)
+
+// Check the entire suite before starting any file, including newly discovered tests.
+if (integration) await disposableOrigin()
 
 // Integration files share a disposable board. Keep file order stable and avoid concurrent writes.
 const results = run({ files, concurrency: integration ? 1 : true })

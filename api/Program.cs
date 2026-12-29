@@ -4,9 +4,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Configuration["AllowedHosts"] = "localhost;127.0.0.1";
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = Limits.Current.Bytes);
 builder.Services.AddProblemDetails();
-builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(
-    builder.Configuration.GetConnectionString("Shortlist") ?? builder.Configuration["DATABASE_URL"]
-    ?? throw new InvalidOperationException("Configure ConnectionStrings__Shortlist.")));
+var testing = builder.Environment.IsEnvironment("Testing");
+var connectionString = builder.Configuration.GetConnectionString("Shortlist") ?? builder.Configuration["DATABASE_URL"]
+    ?? throw new InvalidOperationException("Configure ConnectionStrings__Shortlist.");
+if (testing && new NpgsqlConnectionStringBuilder(connectionString).Database != "shortlist_test")
+    throw new InvalidOperationException("Testing requires the dedicated shortlist_test database.");
+builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<BoardStore>();
 
 var app = builder.Build();
@@ -39,7 +42,11 @@ app.UseStaticFiles();
 app.MapGet("/dashboard.html", () => Results.Redirect("/"));
 app.MapGet("/health", async (BoardStore store, CancellationToken ct) =>
     await store.Ready(ct) ? Results.Ok() : Results.StatusCode(503));
-app.MapGet("/api/board", (BoardStore store, CancellationToken ct) => store.Read(ct));
+app.MapGet("/api/board", (HttpResponse response, BoardStore store, CancellationToken ct) =>
+{
+    if (testing) response.Headers["X-Shortlist-Disposable"] = "1";
+    return store.Read(ct);
+});
 app.MapPut("/api/board", async (Board board, BoardStore store, CancellationToken ct) =>
 {
     if (BoardValidation.Check(board) is { } error)

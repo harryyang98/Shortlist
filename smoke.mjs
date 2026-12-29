@@ -1,3 +1,4 @@
+import { disposableOrigin } from './tests/disposable.mjs'
 import { checkCooldowns } from './tests/cooldown-browser.mjs'
 import { checkEditor } from './tests/editor-browser.mjs'
 import { checkImport } from './tests/import-browser.mjs'
@@ -6,8 +7,7 @@ import { checkFavicon } from './tests/favicon.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 
-const origin = process.env.TEST_ORIGIN
-assert.ok(origin, 'Use a disposable test server')
+const origin = await disposableOrigin()
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] })
 try {
   await checkCooldowns(browser, origin)
