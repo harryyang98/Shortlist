@@ -28,6 +28,8 @@ Build the client before running or publishing the API. It writes static files to
 
 ### Edit an application
 
+Type in **Company** or **Role** to see up to five matches from the current board. Use the arrow keys and Enter to select, or click a suggestion. Escape dismisses the suggestions first. Tab keeps your own wording. Suggestions run locally and do not verify employers or titles.
+
 Escape and Cancel close an unchanged editor immediately. With unsaved changes, [Keep editing](docs/editor-confirmation.png) is the default. Escape from either confirmation returns to the editor. Deleting requires a separate confirmation and returns focus to **+ Add job**.
 
 A failed save keeps the draft open. Correct the highlighted field or follow the error message. After a conflict, copy your edits before discarding and reloading My board. Drafts live in memory only. Browsers may suppress the reload or close warning, particularly on mobile.

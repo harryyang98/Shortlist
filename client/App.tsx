@@ -345,9 +345,9 @@ function App() {
         <Editor
           dates={dates}
           busy={busy}
-          index={Math.max(0, editing)}
+          index={editing}
           initial={jobs[editing] ?? blank}
-          others={jobs.filter((_, i) => i !== editing)}
+          jobs={jobs}
           close={() => edit(null)}
           submit={(j) =>
             save(editing < 0 ? [j, ...jobs] : jobs.map((x, i) => (i === editing ? j : x)))
