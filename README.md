@@ -160,3 +160,7 @@ In Details, expand Interview prep and debrief for a round. Add role and round qu
 ## Companies
 
 Track up to 50 companies with ten contacts each. Referral status is a private note. No messages are sent. Application links match company names ignoring case and repeated spaces.
+
+## Offers
+
+Compare recurring and first-year gross estimates within each currency. Use whole annual amounts for bonus, equity and benefits. Only signing is one-time. Copying an offer-stage application creates an independent draft.

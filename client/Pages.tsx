@@ -9,6 +9,7 @@ const pages = [
   { id: 'skills', label: 'Skills', title: 'Skill insights' },
   { id: 'outcomes', label: 'Outcomes', title: 'Submission outcomes' },
   { id: 'companies', label: 'Companies', title: 'Companies and referrals' },
+  { id: 'offers', label: 'Offers', title: 'Offer comparison' },
   { id: 'profile', label: 'Profile', title: 'My profile' },
 ] as const
 export type Page = (typeof pages)[number]['id']
@@ -61,6 +62,7 @@ export function usePages(fullBoard: boolean) {
                     documents: '▧',
                     skills: '◇',
                     companies: '▣',
+                    offers: '≋',
                     profile: '◉',
                     outcomes: '▥',
                   }[p.id]
