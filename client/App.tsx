@@ -1,3 +1,5 @@
+import { Account } from './Account.tsx'
+import { AccessRequired, privateAccount, setAccessKey as setAccess } from './api.ts'
 import { Discovery } from './Discovery.tsx'
 import { Details } from './Details.tsx'
 import { Insights } from './Insights.tsx'
@@ -29,6 +31,7 @@ declare const SHORTLIST_DEMO: boolean
 const publicDemo = SHORTLIST_DEMO
 
 function App() {
+  const [login, promptLogin] = useState(false)
   const [demo, mode] = useState(true)
   const [examples, update] = useState(() => sample.map((j) => exampleRow(j, undefined, true)))
   const [detail, showDetail] = useState<number | null>(null)
@@ -74,12 +77,25 @@ function App() {
       lock(true)
       try {
         setSnapshot(await loadBoard())
+        promptLogin(false)
       } catch (error) {
+        if (!demo && error instanceof AccessRequired) {
+          location.reload()
+          return false
+        }
+        if (error instanceof AccessRequired || privateAccount()) {
+          setAccess('')
+          promptLogin(true)
+        }
         say((error as Error).message)
         return false
       } finally {
         lock(false)
       }
+    }
+    if (isDemo && privateAccount()) {
+      location.reload()
+      return false
     }
     mode(isDemo)
     return true
@@ -256,6 +272,32 @@ function App() {
           </button>
         </header>
         <div role="status">{busy ? 'Working…' : notice}</div>
+        {!publicDemo && login && (
+          <form
+            className="insights"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const input = e.currentTarget.elements.namedItem('key') as HTMLInputElement
+              setAccess(input.value.trim())
+              input.value = ''
+              void open(false)
+            }}
+          >
+            <label>
+              Private access key{' '}
+              <input
+                name="key"
+                type="password"
+                maxLength={64}
+                minLength={64}
+                required
+                autoComplete="current-password"
+              />
+            </label>{' '}
+            <button disabled={busy}>Unlock board</button>
+          </form>
+        )}
+        {!publicDemo && !demo && privateAccount() && <Account busy={busy} />}
         <Overview skills={skills} jobs={jobs} stage={stage} skill={skill} filter={filter} />
         {items && (
           <Discovery

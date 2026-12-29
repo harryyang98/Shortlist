@@ -12,7 +12,7 @@ Open a job’s details to [compare resume evidence with a posting](docs/resume-m
 
 ## Run locally
 
-This is a **single-user application**. Any process or user with network access to the API can read or overwrite the board. Keep it on a trusted machine and bound to loopback. Host and browser origin checks are additional safeguards. A shared deployment needs authentication, authorization and user-specific storage.
+The default configuration is **single-user**. An optional [invite-only mode](docs/private-accounts.md) isolates member databases. In the default mode, any process or user with network access to the API can read or overwrite the board. Keep it on a trusted machine and bound to loopback. Host and browser origin checks are additional safeguards. Do not expose either configuration directly to the internet.
 
 With Docker Compose, put `POSTGRES_PASSWORD=<random alphanumeric secret>` in an untracked `.env` at the repository root. Run the following command.
 

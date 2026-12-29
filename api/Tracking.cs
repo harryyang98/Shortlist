@@ -9,7 +9,7 @@ static class Tracking
 {
     static readonly string[] Types = ["Recruiter screen", "Online assessment", "Technical phone", "Coding", "System design", "Behavioral", "Hiring manager", "Final", "Other"];
 
-    public static async Task<IResult> Save(Guid id, TrackingPlan plan, HttpContext context, NpgsqlDataSource source, CancellationToken ct)
+    public static async Task<IResult> Save(Guid id, TrackingPlan plan, HttpContext context, Workspace workspace, CancellationToken ct)
     {
         if (plan.Until < plan.Rejected || plan.Rounds is not { Length: <= 30 } ||
            plan.Rounds.Any(r => r == null || !Types.Contains(r.Kind) || r.Date == default ||
@@ -17,7 +17,7 @@ static class Tracking
            !Valid(r.Notes, 4000) || !Valid(r.Outcome, 500) || !Valid(r.FollowUp, 500)))
             return Results.ValidationProblem(new Dictionary<string, string[]> { { "tracking", ["Check interview fields and reapplication dates."] } });
         if (context.Request.Headers.IfMatch.Count == 0) return Results.StatusCode(428);
-        await using var db = await source.OpenConnectionAsync(ct);
+        await using var db = await workspace.Db.OpenConnectionAsync(ct);
         await using var tx = await db.BeginTransactionAsync(ct);
         await using var lockState = new NpgsqlCommand("UPDATE shortlist.state SET revision=gen_random_uuid()", db);
         await lockState.ExecuteNonQueryAsync(ct);

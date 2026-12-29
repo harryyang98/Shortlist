@@ -63,6 +63,20 @@ jobs:
           export TEST_ORIGIN=http://127.0.0.1:5188
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS "$TEST_ORIGIN/health"
           node tests/rows.mjs projected
+      - name: Verify two isolated member databases with disposable credentials
+        run: |
+          docker compose stop app
+          for id in alpha beta; do
+            docker compose exec -T db createdb -U shortlist "shortlist_test_member_$id"
+          done
+          export TEST_MEMBERS="$(node tests/accounts.mjs config)"
+          docker compose up -d --build accounts
+          export TEST_ORIGIN=http://127.0.0.1:5190
+          curl --retry 12 --retry-all-errors --retry-delay 1 -fsS "$TEST_ORIGIN/health"
+          node tests/accounts.mjs
+          db() { docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U shortlist -d "shortlist_test_member_$1" -Atc "$2"; }
+          test "$(db alpha 'SELECT (SELECT count(*) FROM shortlist.resumes)+(SELECT count(*) FROM shortlist.applications)')" = 0
+          test "$(db beta "SELECT count(*) FROM shortlist.resumes WHERE body NOT LIKE '%synthetic account%'")" = 1
       - if: failure()
         run: docker compose logs
       - if: always()

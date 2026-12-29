@@ -1,0 +1,9 @@
+# Use with compose.yaml and a separate project name. Pre-create each member database.
+services:
+  app:
+    environment:
+      SHORTLIST_STORAGE: relational
+      SHORTLIST_MEMBERS: "${SHORTLIST_MEMBERS:?Set a JSON object of member IDs and digests}"
+      SHORTLIST_KEYRING: /keys
+    volumes:
+      - "${SHORTLIST_KEY_DIR:?Set a private, writable key directory}:/keys"

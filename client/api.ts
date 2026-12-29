@@ -21,12 +21,27 @@ export class BoardFieldError extends Error {
   }
 }
 
+export class AccessRequired extends Error {}
+let access = ''
+export function setAccessKey(value: string) {
+  access = value
+}
+export function privateAccount() {
+  return Boolean(access)
+}
+
 export async function exchange(path: string, options: RequestInit = {}) {
   let response: Response
   let bytes: ArrayBuffer
   try {
+    const headers = new Headers(options.headers)
+    if (access) {
+      if (!path.startsWith('/api/')) throw Error('Unexpected endpoint')
+      headers.set('Authorization', 'Bearer ' + access)
+    }
     response = await fetch(path, {
       ...options,
+      ...(access ? { headers, redirect: 'error' as const, mode: 'same-origin' as const } : {}),
       cache: 'no-store',
       signal: AbortSignal.timeout(20000),
     })
@@ -34,6 +49,8 @@ export async function exchange(path: string, options: RequestInit = {}) {
   } catch {
     throw Error('Server unreachable. Reload My board to check the latest version before retrying.')
   }
+  if (response.status === 401)
+    throw new AccessRequired('Enter your private access key to open this board.')
   if (path.startsWith('/api/v1/resumes') && !response.ok) {
     if (response.status === 402)
       throw Error(

@@ -17,21 +17,21 @@ static class Resumes
     public static void MapResumes(this WebApplication app)
     {
         var group = app.MapGroup("/api/v1/resumes");
-        group.MapGet("/", async (NpgsqlDataSource source, CancellationToken ct) =>
+        group.MapGet("/", async (NpgsqlDataSource hub, Workspace workspace, CancellationToken ct) =>
         {
             var versions = new List<ResumeVersion>();
-            await using var cmd = source.CreateCommand("SELECT id,name,version,body,created_at FROM shortlist.resumes ORDER BY created_at DESC");
+            await using var cmd = workspace.Db.CreateCommand("SELECT id,name,version,body,created_at FROM shortlist.resumes ORDER BY created_at DESC");
             await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) versions.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetInt32(2), reader.GetString(3), reader.GetDateTime(4)));
+            while (await reader.ReadAsync(ct)) versions.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetInt32(2), workspace.Open(reader.GetString(3)), reader.GetDateTime(4)));
             await reader.CloseAsync();
             var provider = Matching.ProviderFor(app.Configuration, app.Environment);
-            var budget = provider == "local" ? null : await MatchBudget.Read(source, provider, ct);
+            var budget = provider == "local" ? null : await MatchBudget.Read(hub, provider, ct);
             return Results.Ok(new { versions, provider, budget });
         });
-        group.MapPost("/", async (ResumeInput input, NpgsqlDataSource source, CancellationToken ct) =>
+        group.MapPost("/", async (ResumeInput input, Workspace workspace, CancellationToken ct) =>
         {
             if (!Valid(input.Name, 80) || !Valid(input.Body, 50000)) return Results.BadRequest();
-            await using var db = await source.OpenConnectionAsync(ct);
+            await using var db = await workspace.Db.OpenConnectionAsync(ct);
             await using var tx = await db.BeginTransactionAsync(ct);
             await new NpgsqlCommand("LOCK TABLE shortlist.resumes IN SHARE ROW EXCLUSIVE MODE", db).ExecuteNonQueryAsync(ct);
             await using var insert = new NpgsqlCommand("""
@@ -41,15 +41,15 @@ static class Resumes
                 RETURNING id
                 """, db);
             insert.Parameters.AddWithValue(input.Name.Trim());
-            insert.Parameters.AddWithValue(input.Body);
+            insert.Parameters.AddWithValue(workspace.Seal(input.Body));
             var id = await insert.ExecuteScalarAsync(ct);
             if (id == null) return Results.Conflict();
             await tx.CommitAsync(ct);
             return Results.Ok(new { id });
         });
-        group.MapDelete("/{id:guid}", async (Guid id, NpgsqlDataSource source, CancellationToken ct) =>
+        group.MapDelete("/{id:guid}", async (Guid id, Workspace workspace, CancellationToken ct) =>
         {
-            await using var cmd = source.CreateCommand("DELETE FROM shortlist.resumes WHERE id=$1");
+            await using var cmd = workspace.Db.CreateCommand("DELETE FROM shortlist.resumes WHERE id=$1");
             cmd.Parameters.AddWithValue(id);
             try
             {

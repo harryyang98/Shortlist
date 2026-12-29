@@ -42,28 +42,28 @@ static class Applications
     public static void MapApplications(this WebApplication app)
     {
         var routes = app.MapGroup("/api/v1/applications");
-        routes.MapGet("/", async (NpgsqlDataSource db, string? stage, string? search, int? offset, int? limit, CancellationToken ct) =>
+        routes.MapGet("/", async (Workspace workspace, string? stage, string? search, int? offset, int? limit, CancellationToken ct) =>
         {
             if (offset < 0 || limit is < 1 or > 2000) return Results.BadRequest();
-            var list = await List(db, ct);
+            var list = await List(workspace.Db, ct);
             var filtered = list.Items.Where(r => (stage == null || r.Job.Stage == stage) &&
                 (search == null || (r.Job.Company + " " + r.Job.Role + " " + r.Job.Notes).Contains(search, StringComparison.OrdinalIgnoreCase)));
             return Results.Ok(list with { Items = filtered.Skip(offset ?? 0).Take(limit ?? Limits.Current.Jobs).ToArray() });
         });
-        routes.MapGet("/{id:guid}", async (Guid id, HttpResponse response, NpgsqlDataSource source, CancellationToken ct) =>
+        routes.MapGet("/{id:guid}", async (Guid id, HttpResponse response, Workspace workspace, CancellationToken ct) =>
         {
-            await using var db = await source.OpenConnectionAsync(ct);
+            await using var db = await workspace.Db.OpenConnectionAsync(ct);
             var row = (await Read(db, ct, id)).SingleOrDefault();
             if (row == null) return Results.NotFound();
             response.Headers.ETag = Tag(row.Version);
             return Results.Ok(row);
         });
         routes.MapPut("/{id:guid}/tracking", Tracking.Save);
-        routes.MapPost("/", (Job job, HttpContext ctx, NpgsqlDataSource db, CancellationToken ct) => Write(db, ctx, null, [job], null, ct));
-        routes.MapPost("/import", (ImportRequest batch, HttpContext ctx, NpgsqlDataSource db, CancellationToken ct) =>
-            batch.Jobs is not { Length: > 0 } ? Task.FromResult(Results.BadRequest()) : Write(db, ctx, null, batch.Jobs, batch.Revision, ct));
-        routes.MapPut("/{id:guid}", (Guid id, Job job, HttpContext ctx, NpgsqlDataSource db, CancellationToken ct) => Write(db, ctx, id, [job], null, ct));
-        routes.MapDelete("/{id:guid}", (Guid id, HttpContext ctx, NpgsqlDataSource db, CancellationToken ct) => Write(db, ctx, id, [], null, ct));
+        routes.MapPost("/", (Job job, HttpContext ctx, Workspace workspace, CancellationToken ct) => Write(workspace.Db, ctx, null, [job], null, ct));
+        routes.MapPost("/import", (ImportRequest batch, HttpContext ctx, Workspace workspace, CancellationToken ct) =>
+            batch.Jobs is not { Length: > 0 } ? Task.FromResult(Results.BadRequest()) : Write(workspace.Db, ctx, null, batch.Jobs, batch.Revision, ct));
+        routes.MapPut("/{id:guid}", (Guid id, Job job, HttpContext ctx, Workspace workspace, CancellationToken ct) => Write(workspace.Db, ctx, id, [job], null, ct));
+        routes.MapDelete("/{id:guid}", (Guid id, HttpContext ctx, Workspace workspace, CancellationToken ct) => Write(workspace.Db, ctx, id, [], null, ct));
     }
 
     // Serialize validation of the bounded local board, but compare versions only on the affected row.

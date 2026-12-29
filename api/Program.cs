@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.DataProtection;
+using System.Threading.RateLimiting;
 using Npgsql;
 
+if (args is ["--issue-key"]) { Accounts.Issue(); return; }
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration["AllowedHosts"] = "localhost;127.0.0.1";
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = Limits.Current.Bytes);
@@ -11,12 +14,43 @@ if (testing && new NpgsqlConnectionStringBuilder(connectionString).Database != "
     throw new InvalidOperationException("Testing requires the dedicated shortlist_test database.");
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<BoardStore>();
+var members = builder.Configuration["SHORTLIST_MEMBERS"];
+var keys = builder.Configuration["SHORTLIST_KEYRING"];
+var protection = builder.Services.AddDataProtection().SetApplicationName("Shortlist");
+if (members != null)
+{
+    if (string.IsNullOrWhiteSpace(keys) || !Path.IsPathFullyQualified(keys)) throw new InvalidOperationException("Specify a persistent SHORTLIST_KEYRING directory.");
+    protection.PersistKeysToFileSystem(new DirectoryInfo(keys));
+}
+builder.Services.AddSingleton<Accounts>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped(services => members == null
+    ? new Workspace("personal", services.GetRequiredService<NpgsqlDataSource>(), null)
+    : services.GetRequiredService<IHttpContextAccessor>().HttpContext?.Items[typeof(Workspace)] as Workspace
+        ?? throw new InvalidOperationException("Missing authorized workspace."));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = 429;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+        !ctx.Request.Path.StartsWithSegments("/api") ? RateLimitPartition.GetNoLimiter("public") :
+        RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
+});
 
 var rows = builder.Configuration["SHORTLIST_STORAGE"] == "relational";
 if (rows) builder.Services.AddHostedService<Discovery>();
 var app = builder.Build();
+if (members != null && !rows) throw new InvalidOperationException("Accounts require relational storage.");
+var accounts = app.Services.GetRequiredService<Accounts>();
+await accounts.Initialize(connectionString, members, app.Services.GetRequiredService<IDataProtectionProvider>(), app.Lifetime.ApplicationStopping);
 await app.Services.GetRequiredService<BoardStore>().Initialize(app.Lifetime.ApplicationStopping);
 
+await using (var marker = app.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand(
+    members == null ? "SELECT to_regclass('public.private_hub') IS NOT NULL OR to_regclass('public.member_state') IS NOT NULL"
+        : "CREATE TABLE IF NOT EXISTS public.private_hub (id boolean PRIMARY KEY)"))
+{
+    if (await marker.ExecuteScalarAsync() is true) throw new InvalidOperationException("Private database requires account configuration.");
+}
 await RowSchema.Initialize(app.Services.GetRequiredService<NpgsqlDataSource>(), rows, app.Lifetime.ApplicationStopping);
 if (rows) { app.MapApplications(); app.MapResumes(); app.MapGet("/api/v1/discovery", Discovery.List); }
 app.UseExceptionHandler();
@@ -41,17 +75,22 @@ app.Use(async (context, next) =>
     }
     await next();
 });
+if (accounts.Enabled)
+{
+    app.UseRateLimiter();
+    app.Use(accounts.Authorize);
+}
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/dashboard.html", () => Results.Redirect("/"));
 app.MapGet("/health", async (BoardStore store, CancellationToken ct) =>
     await store.Ready(ct) ? Results.Ok() : Results.StatusCode(503));
-app.MapGet("/api/board", async (HttpResponse response, BoardStore store, NpgsqlDataSource db, CancellationToken ct) =>
+app.MapGet("/api/board", async (HttpResponse response, BoardStore store, Workspace workspace, CancellationToken ct) =>
 {
     if (testing) response.Headers["X-Shortlist-Disposable"] = "1";
     if (!rows) return await store.Read(ct);
     response.Headers["X-Shortlist-Storage"] = "relational";
-    var snapshot = await Applications.List(db, ct);
+    var snapshot = await Applications.List(workspace.Db, ct);
     return new Board(snapshot.Revision, snapshot.Items.Select(x => x.Job).ToArray());
 });
 app.MapPut("/api/board", async (Board board, BoardStore store, CancellationToken ct) =>
