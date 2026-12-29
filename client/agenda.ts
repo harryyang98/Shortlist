@@ -22,6 +22,8 @@ export function agenda(items: ApplicationRow[], ranked: Match[]) {
   items.forEach(({ job, rounds, tasks }, index) => {
     for (const task of tasks ?? [])
       if (!task.done) events.push({ day: task.due, title: task.title, kind: 'Task', index })
+    if (items[index].deadline && kindOf(job.stage) === 'Saved' && !items[index].submitted)
+      events.push({ day: items[index].deadline!, title: 'Apply by', kind: 'Deadline', index })
     const closed = ['Closed', 'Rejected'].includes(kindOf(job.stage))
     if (closed && job.until && eligible(holds, job) === job.until)
       events.push({ day: job.until, title: 'Eligible to reapply', kind: 'Reapply', index })

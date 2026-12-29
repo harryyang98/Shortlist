@@ -72,7 +72,7 @@ export function Discovery({
   items: ApplicationRow[]
   today: string
   dates: ReadonlyMap<string, string>
-  review: (job: Job) => void
+  review: (job: Job, expires?: string) => void
   busy: boolean
 }) {
   const stageName = useStageName()

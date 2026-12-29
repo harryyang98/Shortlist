@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useCareer } from './Career.tsx'
-import { compose } from './drafting.ts'
+import { compose, conflicts } from './drafting.ts'
 import type { ApplicationRow } from './rules.ts'
 export function DraftAssistant({
   items,
@@ -17,7 +17,17 @@ export function DraftAssistant({
   const [id, choose] = useState('')
   const [consent, allow] = useState(false)
   const [preview, set] = useState<string | null>(null)
+  const [approved, approve] = useState(false)
   const row = items.find((r) => r.id === id)
+  const warnings =
+    letter && preview && row
+      ? conflicts(
+          preview,
+          row.job,
+          items.map((x) => x.job),
+        )
+      : []
+  useEffect(() => approve(false), [preview, id])
   useEffect(() => {
     allow(false)
     set(null)
@@ -75,9 +85,40 @@ export function DraftAssistant({
             Editable preview
             <textarea value={preview} onChange={(e) => set(e.target.value)} />
           </label>
+          {body && (
+            <details>
+              <summary>Compare original</summary>
+              <p className="copy">{body}</p>
+            </details>
+          )}
+          {warnings.length > 0 && (
+            <div role="alert">
+              <p>
+                Review possible conflicts for {row?.job.company} · {row?.job.role}
+              </p>
+              <ul>
+                {warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={approved}
+                  onChange={(e) => approve(e.target.checked)}
+                />{' '}
+                I verified these references belong in this letter
+              </label>
+            </div>
+          )}
           {preview.length > 50000 && <p>Shorten to 50,000 characters before applying.</p>}
           <button
-            disabled={!row || !preview.trim() || preview.length > 50000}
+            disabled={
+              (!approved && warnings.length > 0) ||
+              !row ||
+              !preview.trim() ||
+              preview.length > 50000
+            }
             onClick={() => {
               if (row && consent) {
                 apply(preview, row)

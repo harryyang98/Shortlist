@@ -319,3 +319,18 @@ article form fieldset{border:none;min-width:0;padding:0}article form fieldset>bu
 @media(max-width:400px){.pages a{flex-basis:24%}html{scroll-padding-bottom:150px}main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}}
 
 .records article{overflow-wrap:anywhere}main>section>h2{margin-top:18px}
+
+.pages .more{display:none}
+.detail form footer{position:sticky;bottom:-16px;background:white;padding:12px 0;z-index:2;border-top:1px solid #ddd}
+@media(max-width:959px){
+.pages .more{display:block;border:none;border-radius:0;color:#175f54;order:1}
+.pages>div{display:grid;grid-template-columns:repeat(5,1fr);background:white}
+.pages a,.pages .more{font-size:clamp(10px,2.8vw,14px);min-height:48px;display:grid;place-items:center;padding:4px 0}
+.pages a:nth-of-type(n+5){order:2}
+.pages[data-expanded=false] a:nth-of-type(n+5){display:none}
+.pages:has(a:nth-of-type(n+5)[aria-current]) .more{background:#e1f3ee}
+main:has(.list){display:flex;flex-direction:column}
+.charts{order:2}
+main{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:75px}
+}

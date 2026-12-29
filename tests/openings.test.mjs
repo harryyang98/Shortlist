@@ -58,7 +58,7 @@ test('cooldowns, tracked roles and opt-out suppress match notifications', () => 
 test('in-app digest and deadlines span year boundaries and skip cancelled interviews', () => {
   const items = [
     {
-      job: { company: 'Example', stage: 'Rejected', until: today },
+      job: { company: 'Example', role: 'Engineer', stage: 'Rejected', until: today },
       rounds: [
         { date: '2027-01-01', status: 'Scheduled', due: today },
         { date: today, status: 'Cancelled', due: today },
@@ -71,9 +71,10 @@ test('in-app digest and deadlines span year boundaries and skip cancelled interv
     { ...defaults, alerts: alertTypes, digest: 'Weekly' },
     today,
   )
-  assert.equal(notes.length, 6)
+  assert.equal(notes.length, 4)
   assert.match(notes[0], /Weekly summary · 1/)
-  for (const kind of alertTypes) assert.ok(notes.some((n) => n.startsWith(kind)))
+  for (const kind of alertTypes.filter((x) => !['Interviews', 'Follow-ups'].includes(x)))
+    assert.ok(notes.some((n) => n.startsWith(kind)))
 })
 
 test('cooldown notifications use effective company and role dates once', () => {

@@ -66,6 +66,7 @@ function App({ expired = false }: { expired?: boolean }) {
   const [stage, byStage] = useState('')
   const [skill, bySkill] = useState('')
   const [query, search] = useState('')
+  const deadline = useRef('')
   const [candidate, suggest] = useState<Job>(blank)
   const [editing, edit] = useState<number | null>(null)
   const [preview, setPreview] = useState<{ filename: string; plan: ImportPlan } | null>(null)
@@ -151,12 +152,14 @@ function App({ expired = false }: { expired?: boolean }) {
           next.map((j, i) => {
             const same = examples.find((x) => x.job === j)
             if (same) return same
-            return exampleRow(
+            const saved = exampleRow(
               j,
               next.length === examples.length ? examples[i] : undefined,
               preview !== null,
               today,
             )
+            if (editing === -1) saved.deadline = deadline.current || null
+            return saved
           }),
         )
       } else {
@@ -164,7 +167,7 @@ function App({ expired = false }: { expired?: boolean }) {
         setSnapshot({
           kind: 'ready',
           board: board.items
-            ? await saveRows(board, next, editing, confirmed)
+            ? await saveRows(board, next, editing, confirmed, deadline.current)
             : await storeBoard(board.revision, next),
         })
       }
@@ -355,6 +358,7 @@ function App({ expired = false }: { expired?: boolean }) {
             onClick={(event) => {
               trigger.current = event.currentTarget
               say('')
+              deadline.current = ''
               suggest(blank)
               edit(-1)
             }}
@@ -443,7 +447,8 @@ function App({ expired = false }: { expired?: boolean }) {
               items={items}
               today={today}
               dates={dates}
-              review={(job) => {
+              review={(job, expires) => {
+                deadline.current = expires ?? ''
                 suggest(job)
                 edit(-1)
               }}
@@ -576,6 +581,7 @@ function App({ expired = false }: { expired?: boolean }) {
           row={detail}
           reapply={() => {
             showDetail(null)
+            deadline.current = ''
             suggest({ ...blank, company: detail.job.company })
             edit(-1)
           }}

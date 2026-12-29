@@ -220,7 +220,13 @@ export async function saveTracking(
   return reconcile(board, row.id, result)
 }
 
-export async function saveRows(board: Board, next: Job[], index: number | null, confirmed = false) {
+export async function saveRows(
+  board: Board,
+  next: Job[],
+  index: number | null,
+  confirmed = false,
+  deadline = '',
+) {
   const items = board.items!
   const importing = index === null && next.length > items.length
   const adding = index === -1
@@ -236,7 +242,15 @@ export async function saveRows(board: Board, next: Job[], index: number | null, 
     if (!row) throw Error('Missing application version.')
     headers['If-Match'] = '"' + row.version + '"'
   }
-  const path = collection + (importing ? '/import' : adding ? '' : '/' + row.id)
+  const path =
+    collection +
+    (importing
+      ? '/import'
+      : adding
+        ? deadline
+          ? '?deadline=' + encodeURIComponent(deadline)
+          : ''
+        : '/' + row.id)
   const body = importing
     ? { revision: board.revision, jobs: next.slice(items.length) }
     : adding

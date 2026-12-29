@@ -17,7 +17,7 @@ export function DiscoveryResults({
   ranked: ReturnType<typeof recommend>[]
   today: string
   demo: boolean
-  review: (job: Job) => void
+  review: (job: Job, expires?: string) => void
   busy: boolean
 }) {
   const career = useCareer()
@@ -114,7 +114,10 @@ export function DiscoveryResults({
                   {j.company} · {j.location} · {j.mode}
                 </p>
               </div>
-              <button disabled={tracked || busy} onClick={() => review(job)}>
+              <button
+                disabled={tracked || busy}
+                onClick={() => review(job, listing.opening.expires?.slice(0, 10))}
+              >
                 {tracked ? 'On board' : 'Review for ' + stageName('Saved')}
               </button>
             </header>

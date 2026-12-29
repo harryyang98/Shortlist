@@ -55,6 +55,8 @@ export function Details({
     rejected: row.rejected,
     roleOnly: row.roleOnly,
     until: job.until || null,
+    deadline: row.deadline ?? null,
+    setDeadline: true,
     submitted: row.submitted ?? null,
     setSubmitted: true,
     tasks: row.tasks ?? [],
@@ -184,8 +186,18 @@ export function Details({
             </label>
             <p>
               Optional correction for Outcomes. Leave blank to use the first recorded application
-              date. Stage history stays unchanged.
+              date. Saving a date moves a Saved role to Applied.
             </p>
+            <label>
+              Application deadline
+              <input
+                type="date"
+                max="9999-12-31"
+                value={plan.deadline ?? ''}
+                onChange={(e) => set({ ...plan, deadline: e.target.value || null })}
+              />
+            </label>
+            <p>Reminders stop after submission. Dates follow the listing calendar day.</p>
             <Tasks tasks={plan.tasks} today={today} change={(tasks) => set({ ...plan, tasks })} />
             <header>
               <h3>Interviews</h3>
@@ -313,7 +325,7 @@ export function Details({
             )}
             {nextStage !== job.stage && (!conflict || resolved) && (
               <p role="status" className="alert">
-                Saving will change the stage from {name(job.stage)} to {name('Rejected')}.
+                Saving will change the stage from {name(job.stage)} to {name(nextStage)}.
               </p>
             )}
             {kind === 'Rejected' && !row.rejected && (

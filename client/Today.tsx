@@ -7,7 +7,7 @@ export type ScheduleProps = {
   today: string
   busy: boolean
   details: (i: number) => void
-  review: (j: Job) => void
+  review: (j: Job, expires?: string) => void
 }
 export function EventList({
   events,
@@ -34,7 +34,11 @@ export function EventList({
             </div>
             <button
               disabled={busy}
-              onClick={() => (e.match ? review(e.match.job) : details(e.index))}
+              onClick={() =>
+                e.match
+                  ? review(e.match.job, e.match.listing.opening.expires?.slice(0, 10))
+                  : details(e.index)
+              }
             >
               {e.match ? 'Review' : 'Details'}
             </button>
@@ -66,13 +70,16 @@ export function Today(props: ScheduleProps & { feed: string }) {
         </h2>
         <p>{feed || 'New in the last seven days · Up to ten picks'}</p>
         {!feed && !picks.length && <p>No new matches. Check your preferences in Discover.</p>}
-        {picks.map(({ job }, i) => (
+        {picks.map(({ job, listing }, i) => (
           <div key={i} className="agenda-line">
             <div>
               <strong>{job.role}</strong>
               <p>{job.company}</p>
             </div>
-            <button disabled={busy} onClick={() => review(job)}>
+            <button
+              disabled={busy}
+              onClick={() => review(job, listing.opening.expires?.slice(0, 10))}
+            >
               Review
             </button>
           </div>

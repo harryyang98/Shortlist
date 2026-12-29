@@ -37,9 +37,18 @@ export function funnel(items: ApplicationRow[], from: string, to: string) {
     if (!day || (from && day < from) || (to && day > to)) continue
     const stages = later.map((e) => kindOf(e.stage))
     const interview = stages.indexOf('Interview')
-    if (interview >= 0) {
+    const attended = row.rounds
+      ?.filter((r) => r.status === 'Completed' && r.date >= day)
+      .map((r) => r.date)
+      .sort()[0]
+    if (interview >= 0 || attended) {
       interviewed++
-      if (stages.slice(interview + 1).includes('Offer')) offers++
+      if (
+        (interview >= 0 && stages.slice(interview + 1).includes('Offer')) ||
+        (attended &&
+          later.some((h) => kindOf(h.stage) === 'Offer' && h.at!.slice(0, 10) >= attended))
+      )
+        offers++
     } else if (stages.includes('Rejected')) earlyRejections++
     else if (kindOf(row.job.stage) === 'Applied') waiting++
   }

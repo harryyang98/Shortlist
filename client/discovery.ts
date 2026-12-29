@@ -1,3 +1,4 @@
+import { agenda, upcoming } from './agenda.ts'
 import { dayOf, postingKey } from './openingGroups.ts'
 import {
   blank,
@@ -131,7 +132,6 @@ export function reminders(
 ) {
   const notes: string[] = []
   const date = (n: number) => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10)
-  const soon = (day: string) => day >= today && day <= date(7)
   const add = (kind: string, line: string) => {
     if (p.alerts.includes(kind)) notes.push(kind + ' · ' + line)
   }
@@ -146,7 +146,7 @@ export function reminders(
       .filter(([key, until]) => key.includes('\n') && until > today)
       .map(([key]) => key.split('\n')[0]),
   )
-  for (const { job, rounds, roleOnly, tasks } of items) {
+  for (const { job, roleOnly } of items) {
     const company = norm(job.company)
     const key = roleOnly ? company + '\n' + norm(job.role) : company
     const until = roleOnly ? eligible(dates, job) : dates.get(company)
@@ -171,20 +171,16 @@ export function reminders(
           until,
       )
     }
-    for (const t of tasks ?? [])
-      if (!t.done && t.due <= date(7))
-        add('Follow-ups', job.company + ' · ' + t.title + ' · ' + t.due)
-    for (const r of rounds) {
-      if (r.status === 'Cancelled') continue
-      if (soon(r.date) && r.status === 'Scheduled') add('Interviews', job.company + ' · ' + r.date)
-      if (!r.done && r.due && r.due <= date(7)) add('Follow-ups', job.company + ' · ' + r.due)
-    }
+  }
+  for (const e of upcoming(agenda(items, ranked), today)) {
+    if (e.kind === 'Reapply') continue
+    const j = e.match?.job ?? items[e.index].job
+    add(
+      e.kind === 'Interview' ? 'Interviews' : e.kind === 'Deadline' ? 'Deadlines' : 'Follow-ups',
+      j.company + ' · ' + e.title + ' · ' + e.day,
+    )
   }
   const matches = ranked.filter((r) => !r.tracked && !r.until && r.score >= 5)
-  for (const { listing, job } of ranked) {
-    if (listing.opening.expires && soon(listing.opening.expires.slice(0, 10)))
-      add('Deadlines', job.company + ' · listing expires ' + listing.opening.expires.slice(0, 10))
-  }
   for (const { listing, job } of matches)
     if (dayOf(listing.first) === today) add('New matches', job.role + ' · ' + job.company)
   if (p.digest)

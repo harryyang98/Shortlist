@@ -83,6 +83,10 @@ try {
   await docs.getByLabel(/Use my profile/).check()
   await previewButton.click()
   assert.match(await docs.getByLabel('Editable preview').inputValue(), /Demo cover letter/)
+  await docs.getByLabel('Editable preview').fill('Dear Pacific Works team,')
+  assert.equal(await docs.getByText('Use preview in editor').isDisabled(), true)
+  await docs.getByLabel(/I verified these/).check()
+  assert.equal(await docs.getByText('Use preview in editor').isDisabled(), false)
   await docs.getByLabel(/Use my profile/).uncheck()
   assert.equal(await docs.getByLabel('Editable preview').count(), 0)
   assert.equal(await docs.getByLabel('Document text').inputValue(), 'Demo cover letter')
@@ -109,6 +113,7 @@ try {
   await calendar.getByText('Today', { exact: true }).click()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)
   await navigate(page, 'Applications')
+  assert.ok(await page.locator('.pages').evaluate((e) => e.clientHeight < 75))
   const rows = page.locator('.row')
   await rows.first().waitFor()
   assert.equal(await rows.count(), 12)
@@ -278,7 +283,10 @@ try {
   assert.equal(await skills.getByLabel('Skills I have').inputValue(), '')
   await page.reload()
   await skills.waitFor()
-  assert.equal(await page.locator('.pages [aria-current=page]').innerText(), 'Skills')
+  assert.equal(
+    await page.locator('.pages [aria-current=page]').getAttribute('aria-label'),
+    'Skills',
+  )
   await page.evaluate(() => {
     location.hash = 'unknown'
   })

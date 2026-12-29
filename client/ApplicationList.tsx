@@ -1,3 +1,4 @@
+import { kindOf } from './stages.ts'
 import { eligible, recentEligibility, type ApplicationRow, type Job } from './rules.ts'
 import { colors } from './stages.ts'
 import { useContext } from 'react'
@@ -32,10 +33,11 @@ export function ApplicationList({
       {visible.map(({ j, i }) => {
         const until = eligible(dates, j)
         const row = items?.[i]
-        const due =
-          row?.rounds?.filter(
-            (r) => !r.done && r.due && r.due <= today && r.status !== 'Cancelled',
-          ) ?? []
+        const due = ['Closed', 'Rejected'].includes(kindOf(j.stage))
+          ? []
+          : (row?.rounds?.filter(
+              (r) => !r.done && r.due && r.due <= today && r.status !== 'Cancelled',
+            ) ?? [])
         return (
           <div className="row" key={row?.id ?? i}>
             <div className="company">
@@ -60,6 +62,9 @@ export function ApplicationList({
                   </a>
                 ) : (
                   j.company
+                )}
+                {row?.deadline && kindOf(j.stage) === 'Saved' && !row.submitted && (
+                  <p>Apply by {row.deadline}</p>
                 )}
                 {until && <div className="alert">Reapply from {until}</div>}
                 {!until && recentEligibility(j, today) && (
