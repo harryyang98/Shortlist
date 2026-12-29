@@ -1,0 +1,274 @@
+import { useState, useMemo } from 'react'
+import { compareSkills, demand, practice, type Source } from './skillDemand.ts'
+import type { Job } from './rules.ts'
+import type { Listing } from './discovery.ts'
+
+type Props = {
+  today: string
+  jobs: Job[]
+  openings?: Listing[]
+  demo?: boolean
+  versions?: { id: string; name: string; version: number; body: string }[]
+  libraryMessage?: string
+  loadVersions?: () => void
+}
+export function SkillInsights({
+  today,
+  jobs,
+  openings,
+  demo,
+  versions,
+  loadVersions,
+  libraryMessage,
+}: Props) {
+  const [open, toggle] = useState(false)
+  const [source, setSource] = useState<Source>(openings ? 'published' : 'board')
+  const [days, range] = useState(30)
+  const [title, role] = useState('')
+  const [region, location] = useState('')
+  const [manual, declareSkills] = useState('')
+  const [selected, select] = useState('')
+  const [all, expand] = useState(false)
+  const resume = versions?.find((v) => v.id === selected)
+  const result = useMemo(
+    () => (open ? demand(openings ?? [], jobs, today, source, days, title, region) : null),
+    [open, openings, jobs, today, source, days, title, region],
+  )
+  const { rows, total, from, missingDate, missingText } = result ?? {
+    rows: [],
+    total: 0,
+    from: '',
+    missingDate: 0,
+    missingText: 0,
+  }
+  const { evidence, declared, covered, priorities, hasProfile } = compareSkills(
+    rows,
+    resume?.body ?? '',
+    manual,
+  )
+  const label = source === 'published' ? 'Published' : source === 'seen' ? 'First seen' : 'Board'
+  return (
+    <details className="insights skill-insights" onToggle={(e) => toggle(e.currentTarget.open)}>
+      <summary>Skill insights · What to learn next</summary>
+      {open && (
+        <>
+          <p>
+            {demo ? 'Fictional demo data. ' : ''}
+            {openings
+              ? 'Analyze unique openings from Discover jobs or your saved applications.'
+              : 'This board has no publication dates. All saved applications are included.'}{' '}
+            Each description counts once per skill.
+          </p>
+          <div className="skill-controls">
+            {openings && (
+              <label>
+                Job sample
+                <select value={source} onChange={(e) => setSource(e.target.value as Source)}>
+                  <option value="published">Recently published</option>
+                  <option value="seen">Recently first seen</option>
+                  <option value="board">Board · all dates</option>
+                </select>
+              </label>
+            )}
+            {source !== 'board' && (
+              <label>
+                Time window
+                <select value={days} onChange={(e) => range(Number(e.target.value))}>
+                  {[7, 14, 30].map((n) => (
+                    <option value={n} key={n}>
+                      Last {n} days
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              Job titles
+              <input
+                value={title}
+                maxLength={160}
+                onChange={(e) => role(e.target.value)}
+                placeholder="Backend, full stack"
+              />
+            </label>
+            {source !== 'board' && (
+              <label>
+                Location contains
+                <input
+                  maxLength={120}
+                  value={region}
+                  onChange={(e) => location(e.target.value)}
+                  placeholder="Canada"
+                />
+              </label>
+            )}
+          </div>
+          <p className="sample-size">
+            <b>
+              {total} {total === 1 ? 'description' : 'descriptions'}
+            </b>{' '}
+            · {label} {source === 'board' ? '· all dates' : from + ' – ' + today}
+          </p>
+          {!!missingDate && (
+            <p>
+              {missingDate} without a known publication date. Choose “Recently first seen” to
+              include recent imports.
+            </p>
+          )}
+          {!!missingText && <p>{missingText} without a description excluded.</p>}
+          {total < 5 && total > 0 && (
+            <p>Small sample. Check the postings before choosing a learning goal.</p>
+          )}
+          {!total ? (
+            <p>
+              No matching descriptions. Broaden the filters
+              {openings
+                ? ', change the job sample or add postings in Discover jobs.'
+                : ' or add job descriptions to the board.'}
+            </p>
+          ) : !rows.length ? (
+            <p>No recognized skill keywords in these descriptions.</p>
+          ) : (
+            <>
+              <div className="skill-controls">
+                <label>
+                  Skills I have
+                  <input
+                    value={manual}
+                    onChange={(e) => declareSkills(e.target.value)}
+                    maxLength={2000}
+                    placeholder="React, SQL, C#"
+                  />
+                </label>
+                {loadVersions &&
+                  (versions?.length ? (
+                    <label>
+                      Compare with resume
+                      <select value={resume?.id ?? ''} onChange={(e) => select(e.target.value)}>
+                        <option value="">No resume</option>
+                        {versions.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name} v{v.version}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <button type="button" onClick={loadVersions}>
+                      Load saved resumes
+                    </button>
+                  ))}
+              </div>
+              {libraryMessage && <p role="status">{libraryMessage}</p>}
+              <p>
+                Comparison runs in your browser. Skills entered here are temporary. A missing
+                keyword may mean your resume needs a clearer example.
+              </p>
+              {(manual.trim() || resume) && !hasProfile && (
+                <p role="alert">
+                  No recognized skills in your input. Check the names in the list below.
+                </p>
+              )}
+              <div className="skill-grid">
+                <div>
+                  <h3>Skills in demand</h3>
+                  <p>Open a skill to see up to three examples.</p>
+                  {(all ? rows : rows.slice(0, 8)).map((r) => (
+                    <details className="skill-line" key={r.skill}>
+                      <summary>
+                        {r.skill}{' '}
+                        <span>
+                          {r.count}/{total} · {Math.round((r.count / total) * 100)}%
+                        </span>
+                        <progress value={r.count} max={total} aria-label={r.skill + ' demand'} />
+                        <em>
+                          {r.required} required · {r.preferred} preferred ·{' '}
+                          {r.count - r.required - r.preferred} mentioned
+                          {evidence.has(r.skill)
+                            ? ' · On resume'
+                            : declared.has(r.skill)
+                              ? ' · Self-reported'
+                              : hasProfile
+                                ? ' · No evidence'
+                                : ''}
+                        </em>
+                      </summary>
+                      {r.examples.map((x, i) => (
+                        <p key={i}>
+                          <b>
+                            {x.company} · {x.role}
+                          </b>
+                          {x.date && ' · ' + x.date}
+                          <br />
+                          {x.level} · {x.excerpt}
+                        </p>
+                      ))}
+                    </details>
+                  ))}
+                  {rows.length > 8 && (
+                    <button type="button" onClick={() => expand(!all)}>
+                      {all ? 'Show fewer skills' : 'Show all ' + rows.length + ' skills'}
+                    </button>
+                  )}
+                </div>
+                <div className="learning">
+                  <h3>{hasProfile ? 'What to learn next' : 'Learning priorities'}</h3>
+                  <p>
+                    {hasProfile
+                      ? covered.length +
+                        ' of ' +
+                        rows.length +
+                        ' skills have evidence. ' +
+                        priorities.length +
+                        ' to review.'
+                      : 'Enter skills or select a resume for a personal comparison.'}
+                  </p>
+                  {hasProfile && covered.length > 0 && (
+                    <p>
+                      <b>Covered</b> · {covered.map((r) => r.skill).join(', ')}
+                    </p>
+                  )}
+                  {hasProfile && resume && covered.some((r) => !evidence.has(r.skill)) && (
+                    <p>
+                      <b>Show on your resume</b> ·{' '}
+                      {covered
+                        .filter((r) => !evidence.has(r.skill))
+                        .map((r) => r.skill)
+                        .join(', ')}
+                      . Add an example from real work.
+                    </p>
+                  )}
+                  <p>Ranked by explicit requirements, then by posting count.</p>
+                  {priorities.length === 0 && (
+                    <p>
+                      All detected skills have evidence. Review the examples for depth and
+                      experience requirements.
+                    </p>
+                  )}
+                  {priorities.slice(0, 3).map((r, i) => (
+                    <div className="practice" key={r.skill}>
+                      <b>
+                        {i + 1}. {r.skill}
+                      </b>
+                      <p>
+                        {r.required} required · {r.count} of {total} postings
+                      </p>
+                      <p>{practice(r.skill)}</p>
+                      <p>
+                        {r.examples[0].company} · {r.examples[0].role}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <p>
+                Keyword estimates from available descriptions only. Required and preferred labels
+                use wording in the posting. Unlabeled mentions do not imply a requirement.
+              </p>
+            </>
+          )}
+        </>
+      )}
+    </details>
+  )
+}

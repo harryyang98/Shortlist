@@ -1,3 +1,4 @@
+import { SkillInsights } from './SkillInsights.tsx'
 import { StageContext, StageChoices } from './StageOptions.tsx'
 import { StageEditor } from './StageEditor.tsx'
 import { standardStages, type Catalog } from './stages.ts'
@@ -52,6 +53,7 @@ function App({ expired = false }: { expired?: boolean }) {
   const board = snapshot && snapshot.kind !== 'readonly' ? snapshot.board : null
   const [busy, lock] = useState(false)
   const [notice, say] = useState('')
+  const [demoRevision, resetInsights] = useState(0)
   const [sampleStages, setSampleStages] = useState(standardStages)
   const [catalog, setCatalog] = useState<Catalog>({ revision: '', stages: standardStages })
   const [customizing, customize] = useState(false)
@@ -287,6 +289,7 @@ function App({ expired = false }: { expired?: boolean }) {
             <div className="controls">
               <button
                 onClick={() => {
+                  resetInsights((n) => n + 1)
                   setSampleStages(standardStages)
                   update(sample.map((j) => exampleRow(j, undefined, true)))
                   reset()
@@ -397,10 +400,11 @@ function App({ expired = false }: { expired?: boolean }) {
           skill={skill}
           filter={filter}
         />
+        {!items && <SkillInsights today={today} jobs={jobs} />}
         {items && (
           <Discovery
             libraryRevision={libraryRevision}
-            key={String(demo)}
+            key={demo ? demoRevision : 'personal'}
             demo={demo}
             busy={busy}
             items={items}

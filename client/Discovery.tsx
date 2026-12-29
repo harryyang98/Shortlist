@@ -1,3 +1,4 @@
+import { SkillInsights } from './SkillInsights.tsx'
 import { useStageName } from './StageOptions.tsx'
 import { Watchlist, changeDiscovery } from './Watchlist.tsx'
 import { groupOpenings } from './openingGroups.ts'
@@ -36,9 +37,9 @@ const examples: Feed = {
       currency: 'CAD',
       url: 'https://example.org/jobs/' + i,
       description: [
-        'React and PostgreSQL, building APIs for enterprise SaaS.',
-        'AWS, Spark and Python.',
-        'TypeScript and .NET.',
+        'Required: .NET, PostgreSQL and REST APIs. Preferred: Docker and Azure.',
+        'Required: Python, SQL and Spark. Preferred: AWS and Docker.',
+        'Required: React, TypeScript, .NET and REST APIs. Preferred: PostgreSQL and CI/CD.',
       ][i],
     },
   })),
@@ -82,6 +83,7 @@ export function Discovery({
   )
   const [revision, reload] = useState(0)
 
+  const [libraryMessage, setLibraryMessage] = useState('')
   const [requested, requestLibrary] = useState(false)
   const [loadedAt, markLoaded] = useState('')
   const stamp = libraryRevision + ':' + revision
@@ -89,19 +91,20 @@ export function Discovery({
   useEffect(() => {
     if (demo || (!requested && !libraryRevision)) return
     let active = true
+    setLibraryMessage('Loading saved resumes…')
     get<{ versions: typeof versions }>('resumes')
       .then(({ versions: list }) => {
         if (!active) return
         load(list)
         markLoaded(stamp)
         choose((old) => (list.some((v) => v.id === old) ? old : ''))
-        if (!list.length && requested) warn('Save a resume in application details first.')
+        setLibraryMessage(list.length ? '' : 'Save a resume in application details first.')
       })
       .catch(() => {
         if (active) {
           load([])
           choose('')
-          warn('Could not load resumes.')
+          setLibraryMessage('Could not load resumes. Try again.')
         }
       })
     return () => {
@@ -167,174 +170,184 @@ export function Discovery({
         warn('Preferences are temporary in this browser.')
       }
   }
+  const jobs = useMemo(() => items.map((i) => i.job), [items])
+  const openings = useMemo(() => groupOpenings(data?.jobs ?? []), [data])
+  function loadResumes() {
+    if (requested) reload((n) => n + 1)
+    requestLibrary(true)
+  }
   const ranked = useMemo(() => {
-    const jobs = items.map((i) => i.job),
-      body = versions.find((v) => v.id === resume)?.body ?? ''
+    const body = versions.find((v) => v.id === resume)?.body ?? ''
     const history = historyIndex(jobs, body)
-    return groupOpenings(data?.jobs ?? [])
+    return openings
       .map((row) => recommend(row, p, history, dates))
       .sort((a, b) => Number(a.tracked) - Number(b.tracked) || b.score - a.score)
-  }, [data, items, p, dates, resume, versions])
+  }, [openings, jobs, p, dates, resume, versions])
   const notices = reminders(items, ranked, p, today)
   return (
-    <details className="insights discovery">
-      <summary>
-        Discover jobs · {ranked.length}
-        {notices.length > 0 && ' · ' + notices.length + ' reminders'}
-      </summary>
-      <p>
-        {demo ? 'Fictional examples. ' : ''}Review a role before adding it to {stageName('Saved')}.
-        No automatic applications.
-      </p>
-      {error && <p role="alert">{error}</p>}
-      {!data && !error && <p>Checking sources…</p>}
-      {data && !data.sources.length && (
+    <>
+      <SkillInsights
+        today={today}
+        jobs={jobs}
+        openings={openings}
+        demo={demo}
+        versions={loadedAt === stamp ? versions : []}
+        loadVersions={demo ? undefined : loadResumes}
+        libraryMessage={libraryMessage}
+      />
+      <details className="insights discovery">
+        <summary>
+          Discover jobs · {ranked.length}
+          {notices.length > 0 && ' · ' + notices.length + ' reminders'}
+        </summary>
         <p>
-          Follow an employer or import a posting below. JOBICY_ENABLED adds Canadian remote
-          listings.
+          {demo ? 'Fictional examples. ' : ''}Review a role before adding it to {stageName('Saved')}
+          . No automatic applications.
         </p>
-      )}
-      {!demo && data && <Watchlist data={data} refresh={() => reload((n) => n + 1)} />}
-      {data?.feeds.map((feed) => (
-        <p key={feed.source}>
-          {feed.source} · {feed.state} · Last success{' '}
-          {feed.last ? new Date(feed.last).toLocaleString() : 'pending'} · Next attempt{' '}
-          {new Date(feed.next).toLocaleString()}
-        </p>
-      ))}
-      <details>
-        <summary>Ranking preferences & reminders</summary>
-        <p>
-          {demo
-            ? 'Temporary preferences.'
-            : 'Save your preferences and optional resume selection to reuse them on this board.'}{' '}
-          Preferences affect order. Missing information requires review.
-        </p>
-        <div className="options">
-          {(
-            [
-              ['roles', 'Titles, comma separated'],
-              ['skills', 'Skills, comma separated'],
-              ['location', 'Preferred region'],
-              ['level', 'Experience phrase'],
-              ['cad', 'Annual minimum (CAD)'],
-              ['authorization', 'Work eligibility phrase'],
-            ] as const
-          ).map(([key, name]) => (
-            <label key={key}>
-              {name}
-              <input
-                maxLength={500}
-                type={key === 'cad' ? 'number' : 'text'}
-                min={0}
-                value={p[key]}
-                onChange={(e) => change({ [key]: e.target.value })}
-              />
-            </label>
-          ))}
-          <label>
-            Work arrangement
-            <select value={p.mode} onChange={(e) => change({ mode: e.target.value })}>
-              <option value="">Any</option>
-              {['Remote', 'Hybrid', 'On-site'].map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          </label>
-          {!demo &&
-            (versions.length ? (
-              <label>
-                Rank using saved skills
-                <select
-                  value={resume}
-                  onChange={(e) => {
-                    choose(e.target.value)
-                    notify('')
-                  }}
-                >
-                  <option value="">No resume</option>
-                  {versions.map((v) => (
-                    <option value={v.id} key={v.id}>
-                      {v.name} v{v.version}
-                    </option>
-                  ))}
-                </select>
+        {error && <p role="alert">{error}</p>}
+        {!data && !error && <p>Checking sources…</p>}
+        {data && !data.sources.length && (
+          <p>
+            Follow an employer or import a posting below. JOBICY_ENABLED adds Canadian remote
+            listings.
+          </p>
+        )}
+        {!demo && data && <Watchlist data={data} refresh={() => reload((n) => n + 1)} />}
+        {data?.feeds.map((feed) => (
+          <p key={feed.source}>
+            {feed.source} · {feed.state} · Last success{' '}
+            {feed.last ? new Date(feed.last).toLocaleString() : 'pending'} · Next attempt{' '}
+            {new Date(feed.next).toLocaleString()}
+          </p>
+        ))}
+        <details>
+          <summary>Ranking preferences & reminders</summary>
+          <p>
+            {demo
+              ? 'Temporary preferences.'
+              : 'Save your preferences and optional resume selection to reuse them on this board.'}{' '}
+            Preferences affect order. Missing information requires review.
+          </p>
+          <div className="options">
+            {(
+              [
+                ['roles', 'Titles, comma separated'],
+                ['skills', 'Skills, comma separated'],
+                ['location', 'Preferred region'],
+                ['level', 'Experience phrase'],
+                ['cad', 'Annual minimum (CAD)'],
+                ['authorization', 'Work eligibility phrase'],
+              ] as const
+            ).map(([key, name]) => (
+              <label key={key}>
+                {name}
+                <input
+                  maxLength={500}
+                  type={key === 'cad' ? 'number' : 'text'}
+                  min={0}
+                  value={p[key]}
+                  onChange={(e) => change({ [key]: e.target.value })}
+                />
               </label>
-            ) : (
-              <button
-                onClick={() => {
-                  if (requested) reload((n) => n + 1)
-                  requestLibrary(true)
-                }}
-              >
-                Load resumes for local ranking
-              </button>
             ))}
-        </div>
-        <p>In-app reminders on this board · no email or push</p>
-        <div className="options">
-          {alertTypes.map((kind) => (
-            <label key={kind}>
-              <input
-                type="checkbox"
-                checked={p.alerts.includes(kind)}
-                onChange={(e) =>
-                  change({
-                    alerts: e.target.checked
-                      ? [...p.alerts, kind]
-                      : p.alerts.filter((a) => a !== kind),
-                  })
-                }
-              />{' '}
-              {kind}
+            <label>
+              Work arrangement
+              <select value={p.mode} onChange={(e) => change({ mode: e.target.value })}>
+                <option value="">Any</option>
+                {['Remote', 'Hybrid', 'On-site'].map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
             </label>
-          ))}
-          <label>
-            Match summary
-            <select value={p.digest} onChange={(e) => change({ digest: e.target.value })}>
-              <option value="">Off</option>
-              <option>Daily</option>
-              <option>Weekly</option>
-            </select>
-          </label>
-        </div>
-        <button
-          onClick={() => {
-            change(defaults)
-            choose('')
-          }}
-        >
-          Reset preferences
-        </button>{' '}
-        {!demo && (
+            {!demo &&
+              (versions.length ? (
+                <label>
+                  Rank using saved skills
+                  <select
+                    value={resume}
+                    onChange={(e) => {
+                      choose(e.target.value)
+                      notify('')
+                    }}
+                  >
+                    <option value="">No resume</option>
+                    {versions.map((v) => (
+                      <option value={v.id} key={v.id}>
+                        {v.name} v{v.version}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <button onClick={loadResumes}>Load resumes for local ranking</button>
+              ))}
+          </div>
+          {libraryMessage && <p role="status">{libraryMessage}</p>}
+          <p>In-app reminders on this board · no email or push</p>
+          <div className="options">
+            {alertTypes.map((kind) => (
+              <label key={kind}>
+                <input
+                  type="checkbox"
+                  checked={p.alerts.includes(kind)}
+                  onChange={(e) =>
+                    change({
+                      alerts: e.target.checked
+                        ? [...p.alerts, kind]
+                        : p.alerts.filter((a) => a !== kind),
+                    })
+                  }
+                />{' '}
+                {kind}
+              </label>
+            ))}
+            <label>
+              Match summary
+              <select value={p.digest} onChange={(e) => change({ digest: e.target.value })}>
+                <option value="">Off</option>
+                <option>Daily</option>
+                <option>Weekly</option>
+              </select>
+            </label>
+          </div>
           <button
-            disabled={!data || busy || (!!selected && loadedAt !== stamp)}
-            onClick={async () => {
-              try {
-                await changeDiscovery('ranking', 'PUT', {
-                  preferences: p,
-                  resumeId: resume || null,
-                })
-                notify('Ranking saved.')
-              } catch (e) {
-                notify((e as Error).message)
-              }
+            onClick={() => {
+              change(defaults)
+              choose('')
             }}
           >
-            Save ranking
-          </button>
-        )}
-        {saveMessage && <p role="status">{saveMessage}</p>}
-      </details>
-      {notices.length > 0 && (
-        <details>
-          <summary>Reminders · {notices.length}</summary>
-          {notices.map((n, i) => (
-            <p key={i}>{n}</p>
-          ))}
+            Reset preferences
+          </button>{' '}
+          {!demo && (
+            <button
+              disabled={!data || busy || (!!selected && loadedAt !== stamp)}
+              onClick={async () => {
+                try {
+                  await changeDiscovery('ranking', 'PUT', {
+                    preferences: p,
+                    resumeId: resume || null,
+                  })
+                  notify('Ranking saved.')
+                } catch (e) {
+                  notify((e as Error).message)
+                }
+              }}
+            >
+              Save ranking
+            </button>
+          )}
+          {saveMessage && <p role="status">{saveMessage}</p>}
         </details>
-      )}
-      <DiscoveryResults ranked={ranked} today={today} demo={demo} review={review} busy={busy} />
-    </details>
+        {notices.length > 0 && (
+          <details>
+            <summary>Reminders · {notices.length}</summary>
+            {notices.map((n, i) => (
+              <p key={i}>{n}</p>
+            ))}
+          </details>
+        )}
+        <DiscoveryResults ranked={ranked} today={today} demo={demo} review={review} busy={busy} />
+      </details>
+    </>
   )
 }
