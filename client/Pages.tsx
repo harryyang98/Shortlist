@@ -1,6 +1,7 @@
-import { useSyncExternalStore, useLayoutEffect } from 'react'
+import { useState, useSyncExternalStore, useLayoutEffect } from 'react'
 
 const pages = [
+  { id: 'today', label: 'Today', title: 'Today' },
   { id: 'applications', label: 'Applications', title: 'Application dashboard' },
   { id: 'discover', label: 'Discover', title: 'Discover jobs' },
   { id: 'skills', label: 'Skills', title: 'Skill insights' },
@@ -14,9 +15,12 @@ function subscribe(change: () => void) {
 }
 const hash = () => location.hash.slice(1)
 export function usePages(fullBoard: boolean) {
+  const [compact, collapse] = useState(false)
   const requested = useSyncExternalStore(subscribe, hash)
   const available = pages.filter((p) => fullBoard || p.id === 'applications' || p.id === 'skills')
-  const current = available.find((p) => p.id === requested) ?? pages[0]
+  const current =
+    available.find((p) => p.id === requested) ??
+    (requested ? available.find((p) => p.id === 'applications')! : available[0])
   useLayoutEffect(() => {
     document.title = current.title + ' · Shortlist'
     window.scrollTo(0, 0)
@@ -26,11 +30,27 @@ export function usePages(fullBoard: boolean) {
     page: current.id,
     title: current.title,
     navigation: (
-      <nav className="pages" aria-label="Main pages">
+      <nav className={compact ? 'pages compact' : 'pages'} aria-label="Main pages">
         <div>
+          <button
+            aria-expanded={!compact}
+            aria-label="Toggle sidebar"
+            onClick={() => collapse(!compact)}
+          >
+            {compact ? '»' : '«'}
+          </button>
           {available.map((p) => (
-            <a key={p.id} href={'#' + p.id} aria-current={current === p ? 'page' : undefined}>
-              {p.label}
+            <a
+              title={p.label}
+              aria-label={p.label}
+              key={p.id}
+              href={'#' + p.id}
+              aria-current={current === p ? 'page' : undefined}
+            >
+              <span className="nav-icon" aria-hidden="true">
+                {{ today: '◷', applications: '▤', discover: '◎', skills: '◇', outcomes: '▥' }[p.id]}
+              </span>
+              <span>{p.label}</span>
             </a>
           ))}
         </div>

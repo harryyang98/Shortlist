@@ -1,3 +1,4 @@
+import { exampleRow } from './tracking.ts'
 import { blank } from './rules.ts'
 export const sample = [
   ['Cedar Labs', 'Backend Engineer', 'Interview', 'C# .NET PostgreSQL AWS'],
@@ -13,3 +14,24 @@ export const sample = [
   ['Fern Works', 'Backend Developer', 'Applied', 'C# .NET PostgreSQL'],
   ['Daymark', 'Software Developer', 'Saved', 'TypeScript React Java'],
 ].map(([company, role, stage, jd]) => ({ ...blank, company, role, stage, jd }))
+
+export function sampleBoard() {
+  const now = new Date()
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+  return sample.map((j) => {
+    const row = exampleRow(j, undefined, true)
+    if (j.stage === 'Interview')
+      row.rounds = [
+        {
+          kind: 'Coding',
+          date: today,
+          status: 'Scheduled',
+          notes: '',
+          outcome: '',
+          followUp: 'Send a thank-you note',
+          due: today,
+        },
+      ]
+    return row
+  })
+}

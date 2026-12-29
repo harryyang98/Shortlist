@@ -25,7 +25,7 @@ export async function checkEditor(browser, origin) {
   const keep = button('Keep editing')
   const save = button('Save application')
   try {
-    await page.goto(origin)
+    await page.goto(origin + '/#applications')
     await add.press('Enter')
     await focused(company)
     await press('Escape')

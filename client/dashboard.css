@@ -250,3 +250,33 @@ nav .controls{width:auto}
 nav .controls a{font-size:13px}
 nav .controls button{font-size:13px;padding:7px}
 }
+
+.today{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:start}
+.agenda-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 0;border-top:1px solid #e6ebf0;margin-top:10px;overflow-wrap:anywhere}
+.agenda-line strong{display:block;margin-top:5px}
+.agenda-line small{margin:0}
+.agenda-line button{flex:none}
+.pages .nav-icon{display:none}
+@media(min-width:960px){
+#root:has(.pages){padding-left:186px}
+#root:has(.compact){padding-left:70px}
+.pages{position:fixed;inset:0 auto 0 0;width:186px;border-right:1px solid #e1e6ed}
+.pages>div{flex-direction:column;align-items:stretch;padding:14px 0;gap:5px}
+.pages button{align-self:flex-end;border:none;font-size:22px;padding:4px 14px;margin-bottom:16px}
+.pages a{display:flex;align-items:center;gap:12px;padding:11px;border:0;border-radius:9px}
+.pages a[aria-current]{background:#dcf2ea}
+.pages .nav-icon{display:inline-block;font-size:21px;line-height:1;width:20px;text-align:center}
+.pages.compact{width:70px}
+.compact a,.compact>div{justify-content:center}
+.compact a span:last-child{display:none}
+}
+@media(max-width:959px){
+.pages button{display:none}
+.pages{position:fixed;bottom:0;left:0;right:0;z-index:3;border-top:1px solid #dde5ed;padding-bottom:env(safe-area-inset-bottom)}
+.pages>div{width:100%;justify-content:space-evenly;gap:0}
+.pages a{font-size:12px;flex:1;text-align:center;padding:10px 2px;border-bottom:none;border-top:3px solid transparent}
+.pages a[aria-current]{border-color:#197469}
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:96px}
+.today{grid-template-columns:1fr}
+}

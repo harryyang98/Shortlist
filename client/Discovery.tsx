@@ -1,3 +1,4 @@
+import { Today } from './Today.tsx'
 import type { Page } from './Pages.tsx'
 import { SkillInsights } from './SkillInsights.tsx'
 import { useStageName } from './StageOptions.tsx'
@@ -51,6 +52,7 @@ async function get<T>(url: string): Promise<T> {
 }
 export function Discovery({
   page,
+  details,
   libraryRevision,
   demo,
   items,
@@ -59,6 +61,7 @@ export function Discovery({
   review,
   busy,
 }: {
+  details: (i: number) => void
   page: Page
   libraryRevision: number
   demo: boolean
@@ -189,6 +192,12 @@ export function Discovery({
   const notices = reminders(items, ranked, p, today)
   return (
     <>
+      {page === 'today' && (
+        <Today
+          {...{ items, ranked, today, busy, details, review }}
+          feed={error || (!data ? 'Checking sources…' : '')}
+        />
+      )}
       <SkillInsights
         open={page === 'skills'}
         today={today}

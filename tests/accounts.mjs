@@ -151,7 +151,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'
 try {
   const page = await browser.newPage()
   page.setDefaultTimeout(7000)
-  await page.goto(origin)
+  await page.goto(origin + '/#applications')
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
   await click('My board')
   await page.getByLabel('Private access key').fill(a)
