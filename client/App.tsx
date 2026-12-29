@@ -6,7 +6,9 @@ import { Offers } from './Offers.tsx'
 import { Companies } from './Companies.tsx'
 import { Career } from './Career.tsx'
 import { Documents } from './Documents.tsx'
-import { usePages } from './Pages.tsx'
+import { QuickFind } from './QuickFind.tsx'
+import { RotateCcw, ExternalLink } from 'lucide-react'
+import { Brand, usePages } from './Pages.tsx'
 import { SkillInsights } from './SkillInsights.tsx'
 import { StageContext, StageChoices } from './StageOptions.tsx'
 import { StageEditor } from './StageEditor.tsx'
@@ -90,7 +92,8 @@ function App({ expired = false }: { expired?: boolean }) {
   const importButton = useRef<HTMLButtonElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const items = demo ? examples : board?.items
-  const { page, title, navigation } = usePages(!!items)
+  const { page, title, subtitle, navigation } = usePages(!!items)
+  useLayoutEffect(() => say(''), [page])
   const sampleJobs = useMemo(() => examples.map((x) => x.job), [examples])
   const jobs = demo ? sampleJobs : snapshot?.kind === 'ready' ? snapshot.board.jobs : []
   const filter = (s = '', k = '') => {
@@ -330,7 +333,19 @@ function App({ expired = false }: { expired?: boolean }) {
       if (demo)
         update(examples.map((r) => (r === row ? exampleRow(r.job, r, false, today, plan) : r)))
       else setSnapshot({ kind: 'ready', board: await saveTracking(board!, full, plan, false) })
-      say('Updated ' + full.job.company)
+      say(
+        full.job.company +
+          ' · ' +
+          event.title +
+          (postpone
+            ? ' moved to ' +
+              (event.task !== undefined
+                ? plan.tasks[event.task].due
+                : plan.rounds[event.round!].due)
+            : event.kind === 'Deadline'
+              ? ' cleared'
+              : ' completed'),
+      )
     } catch (e) {
       say((e as Error).message)
     } finally {
@@ -428,11 +443,16 @@ function App({ expired = false }: { expired?: boolean }) {
   }
   return (
     <StageContext.Provider value={options}>
-      <nav aria-label="Board controls">
+      <nav className="topbar" aria-label="Board controls">
         <div>
-          <strong>
-            <span>✓</span> Shortlist
-          </strong>
+          <Brand />
+          <QuickFind jobs={jobs} items={items} busy={busy} open={openDetails} />
+          {demo && (
+            <span className="demo-flag">
+              <b>{publicDemo ? 'Demo' : 'Sample'}</b>{' '}
+              <span>Fictional data · Resets on refresh</span>
+            </span>
+          )}
           {publicDemo ? (
             <div className="controls">
               <button
@@ -445,6 +465,7 @@ function App({ expired = false }: { expired?: boolean }) {
                   say('Sample data restored.')
                 }}
               >
+                <RotateCcw />
                 Reset demo
               </button>
               <a
@@ -452,7 +473,7 @@ function App({ expired = false }: { expired?: boolean }) {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                GitHub ↗
+                GitHub <ExternalLink />
               </a>
             </div>
           ) : (
@@ -472,33 +493,41 @@ function App({ expired = false }: { expired?: boolean }) {
         </div>
       </nav>
       {navigation}
-      <main aria-busy={busy}>
+      <main aria-busy={busy} data-page={page}>
+        {demo && (
+          <div className="sample-note">Use fictional data only. Changes reset on refresh.</div>
+        )}
         <header>
           <div>
             <h1 tabIndex={-1}>{title}</h1>
             <p>
-              {publicDemo
-                ? 'Interactive demo · Use fictional data only. Changes disappear on refresh.'
-                : demo
-                  ? 'Fictional sample data · Resets on refresh'
-                  : 'Personal data · Saved on your local server'}
+              {page === 'today'
+                ? new Date(today + 'T12:00:00').toLocaleDateString('en-US', {
+                    weekday: 'long',
+                    month: 'long',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })
+                : subtitle}
             </p>
           </div>
-          <button
-            ref={addButton}
-            className={page === 'today' || page === 'applications' ? 'primary' : ''}
-            disabled={busy}
-            onClick={(event) => {
-              trigger.current = event.currentTarget
-              say('')
-              prior.current = null
-              deadline.current = ''
-              suggest(blank)
-              edit(-1)
-            }}
-          >
-            + Add job
-          </button>
+          {(page === 'applications' || page === 'today') && (
+            <button
+              ref={addButton}
+              className="primary"
+              disabled={busy}
+              onClick={(event) => {
+                trigger.current = event.currentTarget
+                say('')
+                prior.current = null
+                deadline.current = ''
+                suggest(blank)
+                edit(-1)
+              }}
+            >
+              + Add job
+            </button>
+          )}
         </header>
         <div role="status">{busy ? 'Working…' : notice}</div>
         {!publicDemo && demo && login && (
@@ -560,6 +589,8 @@ function App({ expired = false }: { expired?: boolean }) {
             key={demo ? 'career' + demoRevision : 'private'}
             demo={demo}
             profile={page === 'profile'}
+            items={items}
+            details={openDetails}
           >
             <Offers active={page === 'offers'} items={items} />
             <Companies active={page === 'companies'} items={items} details={openDetails} />
@@ -652,6 +683,14 @@ function App({ expired = false }: { expired?: boolean }) {
               <h2>
                 Applications <small>{visible.length}</small>
               </h2>
+              <button
+                type="button"
+                className="reset-filters"
+                disabled={!(action || company || skill || stage || query)}
+                onClick={reset}
+              >
+                Reset filters
+              </button>
               <details className="filter-panel" open>
                 <summary>Filters</summary>
                 <div className="controls filters">
@@ -788,11 +827,7 @@ function App({ expired = false }: { expired?: boolean }) {
                 Undo batch · {undo.length}
               </button>
             )}
-            {(action || company || skill || stage || query) && (
-              <button className="clear" onClick={reset}>
-                Clear filters {skill} ×
-              </button>
-            )}
+
             {!visible.length && (
               <p>
                 {jobs.length

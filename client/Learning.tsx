@@ -12,10 +12,10 @@ export function Learning({ skills }: { skills: string[] }) {
     void save('learning', next)
   }
   return (
-    <details className="learning">
-      <summary>
+    <section className="learning">
+      <h2>
         Learning plan · {done} of {names.length} completed
-      </summary>
+      </h2>
       <p>
         Add a skill from this sample. Practice suggestions stay available when the sample changes.
         Completion does not change your profile.
@@ -35,11 +35,13 @@ export function Learning({ skills }: { skills: string[] }) {
       </label>
       <progress aria-label="Learning progress" value={done} max={names.length || 1} />
       {names.map((s, i) => (
-        <div className="practice" key={s}>
-          <strong>
-            {i + 1}. {s}
-          </strong>
-          <p>{practice(s)}</p>
+        <div className="practice plan-row" key={s}>
+          <div>
+            <strong>
+              {i + 1}. {s}
+            </strong>
+            <p>{practice(s)}</p>
+          </div>
           <label>
             Progress for {s}
             <select disabled={busy} value={plan[s]} onChange={(e) => update(s, e.target.value)}>
@@ -53,6 +55,6 @@ export function Learning({ skills }: { skills: string[] }) {
           </button>
         </div>
       ))}
-    </details>
+    </section>
   )
 }

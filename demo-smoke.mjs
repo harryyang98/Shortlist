@@ -1,3 +1,4 @@
+import { zipSync, strToU8 } from 'fflate'
 import { navigate } from './tests/navigate.mjs'
 import { checkStages } from './tests/stages-browser.mjs'
 import { checkFavicon } from './tests/favicon.mjs'
@@ -13,13 +14,35 @@ try {
   page.on('request', (r) => requests.push(new URL(r.url()).pathname))
   await page.route('https://demo.invalid/Shortlist/**', (route) => {
     const file = new URL(route.request().url()).pathname.split('/').pop() || 'index.html'
-    if (!['index.html', 'dashboard.js', 'dashboard.css', 'favicon.svg'].includes(file))
+    if (
+      ![
+        'index.html',
+        'dashboard.js',
+        'pdf.js',
+        'pdf.worker.js',
+        'dashboard.css',
+        'workspace.css',
+        'inter.woff2',
+        'favicon.svg',
+      ].includes(file)
+    )
       return route.abort()
     return route.fulfill({ path: 'dist/Shortlist/' + file })
   })
   await page.goto('https://demo.invalid/Shortlist/')
   await checkFavicon(page)
   await page.getByRole('heading', { name: /Next seven days/ }).waitFor()
+  await page.keyboard.press('Control+k')
+  const find = page.getByLabel('Company, role or page')
+  await find.fill('Pine Systems')
+  await find.press('Enter')
+  await page.locator('.detail h2').getByText('Software Engineer II').waitFor()
+  await page.locator('.detail').getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Find a job or page' }).click()
+  await find.fill('Calendar')
+  await find.press('Enter')
+  await page.locator('main[data-page="calendar"]').waitFor()
+  await navigate(page, 'Today')
   await page.locator('.today').getByRole('button', { name: 'Details' }).first().click()
   await page.getByText('Interview prep and debrief').click()
   await page.getByLabel('Interview notes').fill('Original')
@@ -34,7 +57,22 @@ try {
   await page.getByLabel('Task title').fill('Prepare notes')
   await page.getByText('Postpone one day', { exact: true }).click()
   await page.getByText('Save details', { exact: true }).click()
-  await page.getByText('Prepare notes', { exact: true }).waitFor()
+  const task = page.locator('.agenda-line').filter({ hasText: 'Prepare notes' })
+  await task.getByText(/Tomorrow/).waitFor()
+  page.once('dialog', (d) => d.accept())
+  await task.getByText('Postpone').click()
+  const moved = (await task.locator('small').innerText()).slice(0, 10)
+  assert.match(moved, /^\d{4}-\d\d-\d\d$/)
+  await navigate(page, 'Calendar')
+  const targetDay = page.locator('.month-grid button[aria-label^="' + moved + '"]')
+  if (!(await targetDay.count())) await page.getByLabel('Next month').click()
+  await targetDay.click()
+  await task.waitFor()
+  page.once('dialog', (d) => d.accept())
+  await task.getByText('Complete').click()
+  await task.waitFor({ state: 'detached' })
+  await navigate(page, 'Today')
+  assert.equal(await task.count(), 0)
   assert.equal(await page.getByText('Send a thank-you note', { exact: true }).count(), 1)
   await page.getByText('Reset demo', { exact: true }).click()
   await navigate(page, 'Applications')
@@ -51,6 +89,8 @@ try {
   assert.equal(await page.locator('.row').count(), dueRows)
   await page.getByLabel('Filter next action').selectOption('')
   await navigate(page, 'Offers')
+  assert.equal(await page.getByText('+ Add job').count(), 0)
+  await page.getByText('+ Add offer').click()
   await page.getByLabel('Copy employer and role').selectOption({ index: 1 })
   await page.getByLabel('Annual base salary').fill('100000')
   await page.getByLabel('One-time signing bonus').fill('5000')
@@ -76,6 +116,7 @@ try {
   await page.getByLabel('Decision').selectOption('Negotiating')
   await page.getByText('Save offer').click()
   await navigate(page, 'Companies')
+  await page.getByText('+ Add company').click()
   await page.getByLabel('Company name').fill('Cedar Labs')
   await page.getByText('Add contact').click()
   await page.getByLabel('Contact name').fill('Demo contact')
@@ -93,6 +134,8 @@ try {
   await page.getByLabel('Work experience and achievements').fill('Developed internal tools')
   await page.getByText('Save profile').click()
   await page.getByText('Profile saved.').waitFor()
+  await page.getByText('Interview questions', { exact: true }).click()
+  await page.getByText('+ Add question').click()
   await page
     .getByLabel('Interview question', { exact: true })
     .fill('How did you improve performance?')
@@ -103,6 +146,7 @@ try {
   await page.locator('summary').filter({ hasText: 'How did you improve performance' }).waitFor()
   await navigate(page, 'Documents')
   const docs = page.locator('.documents')
+  await docs.getByRole('button', { name: 'New resume', exact: true }).click()
   await docs.getByText('Generate a draft').click()
   await docs.getByLabel('Target application').selectOption({ index: 1 })
   const previewButton = docs.getByText('Create preview')
@@ -112,10 +156,27 @@ try {
   assert.equal(await docs.getByLabel('Document text').inputValue(), '')
   await docs.getByText('Use preview in editor').click()
   assert.match(await docs.getByLabel('Document text').inputValue(), /Developed internal tools/)
-  assert.equal(await docs.getByLabel('Saved versions').inputValue(), '')
+  assert.equal(await docs.getByText('Delete version').count(), 0)
+  await docs.getByLabel('Document text').fill('Alex Demo\nSkills\nSQL, AWS, C#')
+  await docs.getByText('Tailor', { exact: true }).click()
+  await docs.getByLabel('Target application').selectOption({ index: 1 })
+  for (const width of [1175, 375]) {
+    await page.setViewportSize({ width, height: 850 })
+    const entry = docs.locator('.profile-picks label span').first()
+    assert.ok((await entry.boundingBox()).width > 120)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  }
+  await docs.getByLabel(/Developed internal tools/).check()
+  await docs.getByLabel(/Use my profile/).check()
+  await previewButton.click()
+  const tailoredText = await docs.locator('.reviewing .document-sheet').innerText()
+  assert.match(tailoredText, /Developed internal tools/)
+  assert.doesNotMatch(tailoredText, /Target role|Cedar Labs/)
+  await docs.getByText('Discard preview').click()
+  await docs.getByText('Edit', { exact: true }).click()
   await docs.getByLabel('Document name').fill('General')
   await docs.getByLabel('Document text').fill('Sample resume')
-  await docs.getByText('Preview, compare and save PDF').click()
+  await docs.getByText('Preview', { exact: true }).click()
   assert.equal(await docs.locator('.paper-preview section:visible').innerText(), 'Sample resume')
   await page.emulateMedia({ media: 'print' })
   await page.evaluate(() => {
@@ -126,31 +187,49 @@ try {
   await docs.getByRole('button', { name: 'Print or save PDF' }).click()
   assert.equal(await page.evaluate(() => window.printCapture), 'Sample resume')
   await page.emulateMedia({ media: 'screen' })
-  await docs.getByText('Preview, compare and save PDF').click()
+  await docs.getByText('Edit', { exact: true }).click()
   await docs.getByText('Save new version').click()
   await docs.getByText('Cover letters').click()
+  await docs.getByRole('button', { name: 'New cover letter', exact: true }).click()
   await docs.getByLabel('Document name').fill('Intro')
   await docs.getByLabel('Document text').fill('Demo cover letter')
   await docs.getByLabel('Related application').selectOption({ index: 1 })
   await docs.getByText('Save new version').click()
-  await docs.getByText('Tailor current document').click()
+  await docs.locator('.doc-row').filter({ hasText: 'Intro' }).click()
+  await docs.getByText('Tailor', { exact: true }).click()
   await docs.getByLabel('Target application').selectOption({ index: 1 })
   await docs.getByLabel(/Use my profile/).check()
   await previewButton.click()
+  await docs.getByText('Original', { exact: true }).click()
+  assert.equal(await docs.locator('.reviewing .document-sheet').innerText(), 'Demo cover letter')
+  await docs.getByText('Changes', { exact: true }).click()
+  assert.match(await docs.locator('.word-changes div ins').first().innerText(), /applying/)
+  await docs.getByText('Edit draft').click()
   assert.match(await docs.getByLabel('Editable preview').inputValue(), /Demo cover letter/)
   await docs.getByLabel('Editable preview').fill('Dear Pacific Works team,')
   assert.equal(await docs.getByText('Use preview in editor').isDisabled(), true)
+  await docs.getByText('Tailored', { exact: true }).click()
+  assert.equal(
+    await docs.locator('.reviewing .document-sheet').innerText(),
+    'Dear Pacific Works team,',
+  )
+  await docs.getByText('Edit draft').click()
   await docs.getByLabel(/I verified these/).check()
   assert.equal(await docs.getByText('Use preview in editor').isDisabled(), false)
   await docs.getByLabel(/Use my profile/).uncheck()
   assert.equal(await docs.getByLabel('Editable preview').count(), 0)
   assert.equal(await docs.getByLabel('Document text').inputValue(), 'Demo cover letter')
+  await docs.getByText('Edit', { exact: true }).click()
   await docs.getByLabel('Document text').fill('Second draft')
+  await page.goBack()
+  await docs.locator('.doc-row.unsaved').click()
+  assert.equal(await docs.getByLabel('Document text').inputValue(), 'Second draft')
   await docs.getByText('Save new version').click()
-  assert.equal(await docs.locator('option:checked').first().innerText(), 'Intro · v2')
+  await docs.locator('.doc-row').filter({ hasText: 'Version 2' }).click()
   page.once('dialog', (d) => d.accept())
   await docs.getByText('Delete version').click()
   await docs.getByText('Resumes', { exact: true }).click()
+  await docs.locator('.doc-row').filter({ hasText: 'General' }).click()
   assert.equal(await docs.getByLabel('Document text').inputValue(), 'Sample resume')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)
   await navigate(page, 'Calendar')
@@ -176,6 +255,12 @@ try {
   assert.equal(await page.locator('input[type=file]').count(), 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)
   await navigate(page, 'Discover')
+  await page.getByLabel('Find openings').fill('Birch')
+  assert.equal(await page.locator('.opening').count(), 1)
+  await page.getByLabel('Filter openings by work arrangement').selectOption('Hybrid')
+  assert.equal(await page.locator('.opening').count(), 0)
+  await page.getByRole('button', { name: 'Reset filters' }).click()
+  assert.equal(await page.locator('.opening').count(), 3)
   await page.getByText('Hiring trends').click()
   await page.getByLabel('Publication window').selectOption('7')
   await page.getByText(/3 published · 1 remote · 1 hybrid/).waitFor()
@@ -221,7 +306,28 @@ try {
   await navigate(page, 'Applications')
   await search.fill('no matching company')
   await page.getByText('No results for these filters.').waitFor()
-  await page.getByRole('button', { name: /Clear filters/ }).click()
+  await page.getByRole('button', { name: /Reset filters/ }).click()
+  assert.equal(await rows.count(), 12)
+  const ring = page.locator('.ring')
+  await ring.scrollIntoViewIfNeeded()
+  const box = await ring.boundingBox()
+  for (const [stage, angle, count] of [
+    ['Saved', 45, 3],
+    ['Applied', 150, 4],
+    ['Interview', 240, 2],
+    ['Offer', 285, 1],
+    ['Rejected', 315, 1],
+    ['Closed', 345, 1],
+  ]) {
+    const radians = (angle * Math.PI) / 180
+    await page.mouse.click(
+      box.x + box.width * (0.5 + 0.435 * Math.sin(radians)),
+      box.y + box.height * (0.5 - 0.435 * Math.cos(radians)),
+    )
+    assert.equal(await page.getByLabel('Filter stage').inputValue(), stage)
+    assert.equal(await rows.count(), count)
+  }
+  await ring.click()
   assert.equal(await rows.count(), 12)
   await page.locator('.legend button').nth(2).click()
   assert.equal(await rows.count(), 2)
@@ -319,7 +425,8 @@ try {
   await skills.getByText(/Learning plan ·/).click()
   await skills.getByLabel('Add skill to plan').selectOption('React')
   await skills.getByLabel('Progress for React').selectOption('Completed')
-  await skills.getByText('Learning plan · 1 of 1 completed').click()
+  await skills.getByText('Learning plan · 1 of 1 completed').waitFor()
+  await skills.getByText('← Back to skill insights').click()
   await skills.getByLabel('Skills I have').fill('React, .NET, PostgreSQL')
   await skills.getByText('1. REST APIs', { exact: true }).waitFor()
   const line = skills.locator('.skill-line').filter({ hasText: /^REST APIs/ })
@@ -352,6 +459,37 @@ try {
     location.hash = 'unknown'
   })
   await rows.first().waitFor()
+  await navigate(page, 'Documents')
+  const pdfPage = await browser.newPage()
+  await pdfPage.setContent('<p>Sample Developer</p>')
+  const buffer = await pdfPage.pdf()
+  await pdfPage.close()
+  await docs
+    .getByLabel(/Import resume/)
+    .setInputFiles({ name: 'Demo.pdf', mimeType: 'application/pdf', buffer })
+  await page.waitForFunction(() =>
+    document
+      .querySelector('.documents textarea[maxlength="50000"]')
+      ?.value.includes('Sample Developer'),
+  )
+  await docs.getByText('Save new version').click()
+  await docs.getByText('Cover letters').click()
+  await docs.getByLabel(/Import cover letter/).setInputFiles({
+    name: 'Example.docx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    buffer: Buffer.from(
+      zipSync({
+        'word/document.xml': strToU8(
+          '<w:document xmlns:w="urn:test"><w:p><w:t>Hello hiring team</w:t></w:p></w:document>',
+        ),
+      }),
+    ),
+  })
+  await page.waitForFunction(() =>
+    document
+      .querySelector('.documents textarea[maxlength="50000"]')
+      ?.value.includes('Hello hiring team'),
+  )
   assert.deepEqual(errors, [])
   assert.ok(requests.every((path) => path.startsWith('/Shortlist/') && !path.includes('/api/')))
 } finally {

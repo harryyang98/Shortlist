@@ -4,6 +4,7 @@ COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY contract.json tsconfig.json build.mjs ./
 COPY client client
+COPY local-ai/analysis.ts local-ai/letter.ts ./local-ai/
 RUN npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build

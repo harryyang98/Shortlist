@@ -73,6 +73,7 @@ jobs:
           docker compose up -d --build accounts
           export TEST_ORIGIN=http://127.0.0.1:5190
           curl --retry 12 --retry-all-errors --retry-delay 1 -fsS "$TEST_ORIGIN/health"
+          bash tests/ollama-ci.sh
           node tests/accounts.mjs
           db() { docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U shortlist -d "shortlist_test_member_$1" -Atc "$2"; }
           test "$(db alpha 'SELECT (SELECT count(*) FROM shortlist.resumes)+(SELECT count(*) FROM shortlist.applications)')" = 0

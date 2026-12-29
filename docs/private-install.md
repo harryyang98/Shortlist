@@ -18,6 +18,8 @@ bash ops/private.sh check
 
 Open http://127.0.0.1:5187 and use the contents of `invite-owner` in the state directory. Save the key in a password manager and remove the invitation file. Each login key grants full access to that member. Only digests reach the app. To revoke a key, run `bash ops/private.sh rotate owner` with the stack running. It refuses to overwrite an invitation. If recreation fails, keep the app stopped until `up` succeeds with the new digest. Never reuse an ID for a different person.
 
+For optional [local AI](../local-ai/README.md), the browser can connect to 127.0.0.1 on ports 11434 (Ollama), 5190 (Qwen) and 8080 (llama.cpp). Set `SHORTLIST_LLAMA_PORT` before `up` to replace the llama.cpp port. Keep this setting consistent during rotation. Use only trusted local model servers.
+
 Use `bash ops/private.sh stop` for maintenance. Back up before changing versions, record the deployed Git revision separately and use `up` to rebuild. Do not remove database volumes. An incomplete init or recovery requires investigation and a new destination for a retry.
 
 ## Optional daily off-site backup

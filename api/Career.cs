@@ -7,6 +7,7 @@ static class Career
 {
     record Quote(DateOnly Day,string Currency,int Base,int Bonus,int Signing,int Equity,int Benefits,int Vacation,string Vesting);
     record Offer(string Employer, string Role, string Currency, int Base, int Bonus, int Equity, int Benefits, int Signing, int Vacation, string Notes, string Decision="Pending", DateOnly? ReplyBy=null, DateOnly? Start=null, string Location="", string Negotiation="", string Vesting="", Guid? ApplicationId=null, string Commute="",string Visa="",string Probation="",string[]? Checklist=null,Quote[]? Quotes=null);
+    record SavedAnswer(string Question,string Answer,Dictionary<Guid,string> Uses);
     record Story(string Question,string Situation,string Task,string Action,string Result,string Skill);
     record Contact(string Name, string Channel, string Referral, DateOnly? Last=null, DateOnly? Next=null, Guid? ApplicationId=null);
     record Company(string CompanyName, string Notes, Contact[] Contacts, string Aliases="");
@@ -17,7 +18,7 @@ static class Career
         if (fields.Count > 50) return false;
         try
         {
-            return fields.All(p => Guid.TryParseExact(p.Key, "D", out _) && p.Value.Length <= (typeof(T)==typeof(Offer)?20000:12000) &&
+            return fields.All(p => Guid.TryParseExact(p.Key, "D", out _) && p.Value.Length <= (typeof(T)==typeof(SavedAnswer)?300000:typeof(T)==typeof(Offer)?20000:12000) &&
                 JsonSerializer.Deserialize<T>(p.Value, JsonSerializerOptions.Web) is T value && check(value));
         }
         catch (JsonException) { return false; }
@@ -39,6 +40,8 @@ static class Career
             "companies" => Records<Company>(fields, c => Required(c.CompanyName, 120) && Text(c.Notes, 1000) &&
                 Text(c.Aliases,500) && c.Contacts is { Length: <= 10 } && c.Contacts.All(x => x != null && Required(x.Name, 100) &&
                 x.Last!=DateOnly.MinValue && x.Next!=DateOnly.MinValue && !(x.Next<x.Last) && Text(x.Channel, 200) && x.Referral is "None" or "Requested" or "Referred" or "Declined")),
+            "answers" => Records<SavedAnswer>(fields, a => Required(a.Question,40000) && Required(a.Answer,1200) &&
+                a.Uses is { Count: <= 1000 } && a.Uses.Values.All(kind => kind is "resume" or "letter" or "both")),
             "stories" => Records<Story>(fields, q=>Required(q.Question,300) && Text(q.Skill,100) && Text(q.Situation,750) && Text(q.Task,750) && Text(q.Action,750) && Text(q.Result,750)),
             "feedback" => fields.Count <= 500 && fields.All(p => p.Key.Length is > 0 and <= 4096 && p.Value is "hidden" or "favorite"),
             "learning" => fields.Count <= 80 && fields.All(p => p.Key.Length is > 0 and <= 80 && p.Value is "Planned" or "Practicing" or "Completed"),

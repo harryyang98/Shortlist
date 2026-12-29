@@ -1,0 +1,114 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { checkLocal, localRequest, pullModel, recommendedModel } from '../client/localConnection.ts'
+import { modelUrl, defaults } from '../client/aiPreferences.ts'
+import { writeLetter } from '../client/coverLetterAI.ts'
+import { rewrite } from '../client/resumeReview.ts'
+import { analyze } from '../client/semanticReview.ts'
+const settings = { ...defaults, engine: 'ollama', model: recommendedModel }
+const model = {
+  name: recommendedModel,
+  details: { format: 'gguf', family: 'qwen2' },
+  capabilities: ['completion'],
+  model_info: { 'general.architecture': 'qwen2' },
+}
+const signal = new AbortController().signal
+test('checks only local metadata and excludes remote and embedding models', async (t) => {
+  const seen = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    seen.push(url)
+    assert.equal(init.redirect, 'error')
+    assert.equal(init.credentials, 'omit')
+    if (url.endsWith('/tags'))
+      return Response.json({
+        models: [
+          model,
+          { ...model, name: 'abc:cloud' },
+          { ...model, name: 'remote', remote_host: 'remote' },
+          { ...model, name: 'nomic-embed-text' },
+        ],
+      })
+    assert.deepEqual(JSON.parse(init.body), { model: recommendedModel })
+    return Response.json(model)
+  })
+  assert.equal((await checkLocal({ ...settings, engine: 'off' }, signal)).state, 'off')
+  assert.equal(seen.length, 0)
+  const health = await checkLocal(settings, signal)
+  assert.equal(health.state, 'ready')
+  assert.deepEqual(health.models, [recommendedModel])
+  assert.deepEqual(seen, ['http://127.0.0.1:11434/api/tags', 'http://127.0.0.1:11434/api/show'])
+})
+test('offline and missing models do not initiate downloads', async (t) => {
+  let offline = true
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.ok(url.endsWith('/tags'))
+    if (offline) throw new TypeError()
+    return Response.json({ models: [] })
+  })
+  assert.equal((await checkLocal(settings, signal)).state, 'offline')
+  offline = false
+  assert.equal((await checkLocal(settings, signal)).state, 'missing')
+})
+test('a remote alias cannot receive document data even after saving preferences', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push(url)
+    assert.ok(!init.body.includes('private'))
+    return Response.json({ ...model, remote_host: 'remote' })
+  })
+  await assert.rejects(
+    localRequest(settings, modelUrl(settings), { body: 'private' }),
+    /local chat model/,
+  )
+  assert.deepEqual(calls, ['http://127.0.0.1:11434/api/show'])
+})
+test('downloads require a complete success response', async (t) => {
+  let done = false
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'http://127.0.0.1:11434/api/pull')
+    assert.equal(JSON.parse(init.body).model, recommendedModel)
+    return new Response('{"completed":5,"total":10}\n' + (done ? '{"status":"success"}\n' : ''))
+  })
+  await assert.rejects(pullModel(signal, () => {}))
+  done = true
+  let progress = ''
+  await pullModel(signal, (s) => (progress = s))
+  assert.match(progress, /50%/)
+})
+test('Ollama supports semantic review, resume selection and letter paragraphs through local chat', async (t) => {
+  const answers = [
+    { J1: 'Required' },
+    { rating: 'Supported', reason: 'Same duty', resumeId: 'R3', profileId: 'none' },
+    { summary: 'I built reporting tools in Python.' },
+    { paragraph2: 'I built reporting tools in Python.' },
+  ]
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.endsWith('/show')) return Response.json(model)
+    assert.equal(url, 'http://127.0.0.1:11434/v1/chat/completions')
+    const body = JSON.parse(init.body)
+    assert.equal(body.model, recommendedModel)
+    assert.equal(body.response_format.type, 'json_object')
+    return Response.json({ choices: [{ message: { content: JSON.stringify(answers.shift()) } }] })
+  })
+  const resume = 'Alex\nExperience\n• Built reporting tools in Python.'
+  const jd = 'Build tools in Python.'
+  const results = await analyze(jd, resume, [], settings, signal, () => {})
+  assert.equal(results[0].label, 'Evidence found')
+  assert.equal(
+    (await rewrite(resume, 'Developer', jd, [], signal, { ...settings, scope: 'Summary only' }))[0]
+      .key,
+    'summary',
+  )
+  const draft = await writeLetter(
+    '',
+    { role: 'Developer', company: 'Example', jd },
+    { resume, name: 'Alex', jobs: [] },
+    [],
+    [],
+    undefined,
+    settings,
+    signal,
+  )
+  assert.match(draft[1].text, /reporting/)
+  assert.equal(answers.length, 0)
+})

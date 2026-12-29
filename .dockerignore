@@ -5,6 +5,10 @@ api/**
 !api/Shortlist.csproj
 !client/
 !client/**
+!local-ai/
+local-ai/**
+!local-ai/analysis.ts
+!local-ai/letter.ts
 !contract.json
 !tsconfig.json
 !package.json

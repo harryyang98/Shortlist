@@ -1,3 +1,4 @@
+import { skillNames } from './rules.ts'
 import { careerEvents } from './agenda.ts'
 import { Market } from './Market.tsx'
 import { useCareer } from './Career.tsx'
@@ -196,12 +197,7 @@ export function Discovery({
     change({
       roles: profile.target?.trim() || p.roles,
       location: profile.location?.trim() || p.location,
-      skills:
-        profile.skills
-          ?.split(/[\n,]/)
-          .map((s) => s.split('·')[0].trim())
-          .filter(Boolean)
-          .join(', ') || p.skills,
+      skills: skillNames(profile.skills ?? '').join(', ') || p.skills,
     })
   }
   const results = useMemo(() => {
@@ -242,8 +238,8 @@ export function Discovery({
           {notices.length > 0 && ' · ' + notices.length + ' reminders'}
         </h2>
         <p>
-          {demo ? 'Fictional examples. ' : ''}Review a role before adding it to {stageName('Saved')}
-          . No automatic applications.
+          Review a posting before adding it to {stageName('Saved')}. You apply on the employer’s
+          site.
         </p>
         <Market groups={openings} today={today} />
         {error && <p role="alert">{error}</p>}
@@ -308,6 +304,12 @@ export function Discovery({
                 />
               </label>
             ))}
+            {p.skills && (
+              <p className="skill-readout">
+                Ranking skills · {skillNames(p.skills).join(' · ') || 'Enter a skill name'}
+                {p.skills.length > 500 && ' · Shorten the list to 500 characters to save.'}
+              </p>
+            )}
             <label>
               Work arrangement
               <select value={p.mode} onChange={(e) => change({ mode: e.target.value })}>
@@ -401,7 +403,9 @@ export function Discovery({
           </button>{' '}
           {!demo && (
             <button
-              disabled={!data || busy || (!!selected && loadedAt !== stamp)}
+              disabled={
+                p.skills.length > 500 || !data || busy || (!!selected && loadedAt !== stamp)
+              }
               onClick={async () => {
                 try {
                   await changeDiscovery('ranking', 'PUT', {

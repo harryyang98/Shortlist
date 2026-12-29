@@ -1,0 +1,93 @@
+# Shortlist user guide
+
+[Open the public demo](https://harryyang98.github.io/Shortlist/). Use fictional details and stay in the same tab. Refreshing resets the demo. On a running [local installation](../README.md#run-locally), select **My board** and check for “Personal data” before doing work you want to keep. If you see only Applications and Skills, you're on the legacy board. On a small screen, check **More** for additional pages.
+
+## Getting around
+
+Press **Ctrl+K** (or **⌘K** on Mac) or select the magnifying glass to find a page or application. Type part of a company or role, use the arrow keys to select a result, then press Enter. Escape closes the search. On smaller screens, **More** opens the rest of the navigation.
+
+On **Today**, the four summaries link to the application board, calendar and offer comparison. In **Discover**, filter openings by role, company, keyword, location or work arrangement. **Reset filters** clears that search while keeping your saved ranking preferences.
+
+## First run · follow one job from discovery to interview
+
+1. **Profile** → enter a target role such as Frontend Developer, a location and one skill per line, such as “React · Advanced”. Add a project achievement and choose **Save profile**.
+2. **Discover** → expand **Ranking preferences & reminders** → **Copy profile targets and skills**. The demo applies preferences temporarily. On My board, choose **Save ranking**. Future profile edits don't automatically change these preferences.
+3. Open **All openings**. Pick an untracked role → **Review for Saved** → check the posting → **Save application**. If there are no openings, use **+ Add job** instead. Try the fictional posting below in **Job description**, then expand **Fill from pasted posting** → **Fill missing fields**. Check the results, select **Saved** and save.
+
+       Company: Juniper Example
+       Title: Frontend Developer
+       URL: https://example.org/jobs/frontend-42
+       Location: Toronto
+       Build accessible dashboards. React and TypeScript required. SQL preferred.
+
+4. **Applications** → click the **job title**. Enter an **Application deadline**, add a task due tomorrow called “Tailor resume” and choose **Save details**. Open **Today** to see the task. **Edit** on the board changes the posting, stage and notes. The **title** opens the rest of the tracking tools.
+5. Reopen the title → **Resume & job match**. Paste “Built a React dashboard with TypeScript” and select **Compare locally**. Look for the evidence it found and what it missed. For instance, SQL may be absent because the example doesn't mention it. Only add experience you can support.
+6. Pretend you've applied in the demo. In real use, submit through the employer first. Enter **Actual submission date**, expand **Submission materials**, record the channel and confirmation number, then **Save details**. A date moves a Saved job to Applied. Check **Outcomes** to see the submission count.
+7. Record a recruiter reply in **Communication history**. Add an interview round for tomorrow, enter the meeting time and set a follow-up date. Save details. Check the stage on the board and select **Interview** if needed. Open **Calendar** and select tomorrow to find the round.
+
+## Find and organize opportunities
+
+| Where | What to do |
+| --- | --- |
+| Discover → Ranking preferences & reminders | Set titles, skills, region, work arrangement, experience, minimum annual CAD pay and eligibility wording. Load a saved resume where available. Mark must-haves under **Required for daily picks**. Unknown conditions may keep jobs out of picks, so check **All openings** too. |
+| Discover → Today's picks | Review up to ten recent matches. Already tracked roles and active reapplication waits are excluded. Inspect the excerpt, alternate links and original listing. **Favorite** bookmarks a lead. **Not interested** hides it. Use **Hidden openings → Restore opening** to bring it back. |
+| Discover → Hiring trends | Review the available listings before drawing conclusions about demand. Check source coverage if results are sparse. |
+| My board → Discover → Company watchlist | Enter an employer, provider and board identifier. For jobs.lever.co/example, enter example. Greenhouse, Lever and Lever EU are supported. Confirm permission. **Refresh results** reads the latest cached results. Unfollowing keeps saved applications. |
+| My board → Discover → Import from LinkedIn or Indeed | Enter company and role plus a direct posting link or pasted text. Shortlist doesn't fetch those sites. Review the imported lead and save it to Applications separately. Canadian remote and employer feeds depend on server settings. |
+| Companies | Choose **+ Add company**, or select an existing name to edit it. Save a company, alternate names and notes. **Add contact** records a person, contact method, referral status, related role and last and next contact dates. **Save company** and review matching applications. Use the Discover watchlist separately to follow openings. |
+
+## Manage the board and your day
+
+- **Today** shows the next seven days, overdue work, expired saved postings and top matches. Complete or postpone actions, open the linked record or join a scheduled meeting. Daily and weekly match summaries are in-app only.
+- **Calendar** lets you filter by event type and choose a date. Use **Today** to jump back. Check for overlapping interviews. For external reminders, download and import the interview calendar file described below. Postponing moves a task to the day after its due date, or tomorrow if overdue. Tasks still within the next seven days stay visible under the new date.
+- **Applications** shows current stages and skills across the whole board. Click a colored slice or its matching stage name, then select a skill to narrow the results. Click the slice again to remove that stage filter. Click the chart centre to clear those selections. Use **Reset filters** to reset the list. Each description counts once per skill.
+- Open **Filters** to search or narrow by company, stage or next action. Try **No response recorded** for applications awaiting a reply. Check the filtered set before selecting all to complete or postpone actions together. **Undo batch** reverses the batch while available.
+- **Application stages → Customize** lets you rename and recolor the six standard stages or add a stage such as Technical screen. Choose Interview as its type to count it in interview reports. Types are fixed after saving. Resetting defaults keeps added stages.
+- In **Edit**, review posting comparisons before saving a possible repeat. For another hiring cycle at the same company, open a **Rejected** or **Closed** job → **New application here**. Enter the new posting URL when available. The linked attempt has separate history and materials.
+
+## Prepare documents and keep a record of what you sent
+
+1. **Documents** → choose a resume or cover letter. Select an existing version to open its preview. Choose **Import resume** or **Import cover letter** for PDF, DOCX or TXT files up to 3 MiB, or choose **New resume** or **New cover letter** to paste text. The preview formats extracted text and does not retain the original file layout. Import runs in the browser. Check the extracted text before saving. Scans without selectable text need transcription. Reuse the name for revisions. Link a letter to a job if appropriate. **Save new version** preserves earlier versions.
+2. Open a resume and select **Tailor**. Choose an application. Use **Review or paste full job description** if the posting only lists skills. This text is temporary and does not update the saved application. Choose a local engine in **Profile → AI settings** or in the tailoring panel. Click **Analyze requirements** for a semantic comparison using the full posting, resume, and all saved Profile skills and achievements. This resets your previous evidence selections. With AI off you get a rule-based comparison. Expand each item to check supporting resume passages. **Missing** means no matching example was detected. **Check evidence** means the match may be incomplete. Review suggestions from saved Profile experience and choose **Use Profile example** (or **Use this experience** in the rule-based review). **Prioritize for AI** directs tailoring to the selected duty when supporting evidence exists.
+
+   Open **Profile → AI settings** or configure the model inside **Tailor with local AI**. For guided setup choose **Ollama**, open the installer and follow the on-screen steps. Use **Test connection**, choose an installed model or download the recommended one, and save. You can also choose the Shortlist Qwen helper, your own local llama.cpp server, or rules only. If a model goes offline, choose **Retry connection** or **Continue without AI**. Save your section, style, length and instruction preferences. Review the selected Profile entries, confirm consent and choose **Tailor with local AI → Generate suggestions**. Answer a missing requirement with a specific example and choose **Use this answer**, or **Skip this question**. After using an answer, choose **Save to Profile** to keep the original question and answer in **Profile → Saved answers**. Future resume and cover letter reviews can preselect matching examples. Uncheck an example to exclude it. Edit or delete answers in **Saved answers**. Expand **Used in** to open applications where you applied the answer to a resume or cover letter. Usage includes older wording and does not indicate submission. Removing an answer leaves existing documents unchanged. Earlier answers stored as achievements have no recorded question or usage. You can add them manually and remove the old copy from Career profile. Demo saves last until refresh. The model helps choose source passages. Summaries can include selected examples. Experience edits stay within their original role. Check the quoted source before accepting. If wording lacks a source, choose **Restore supported wording**, supply a complete verified sentence under **Add missing details**, or reject the change. **Preview accepted** shows your choices. **Apply accepted** copies just those changes into the editor. Save a new version to keep them. See [local model setup](../local-ai/README.md).
+3. Open a document and select **Edit** to change its name or text. **Tailor** compares keywords with a target application. For resumes, save achievements (one per line) and skills in **Profile** first. Choose which details to include under **From your Profile**. Creating a preview prioritizes matching skills and complete bullet points within their lists. An import keeps its existing header. The employer and job title are shown only in the review controls. With consent, a local template creates a full-width preview. Switch between **Tailored** and **Original**, or open **Changes** for highlighted edits. Use **Edit draft** to revise the suggestion. Check the facts, use **Use preview in editor**, then **Save new version**. For a blank document, choose **Generate a draft**. Use **Preview → Compare versions & PDF settings** to review changed passages. Comparisons ignore line wrapping and extra spaces. **Print or save PDF** opens the browser print dialog. Going back keeps editor drafts in the tab until a reload. Save any work you want to keep.
+4. On My board, open the job title → **Resume & job match**. Select the resume version or extract a PDF or DOCX up to 3 MiB. Review extracted text, save any new version, then **Save details** to retain the link. Editing the analysis posting doesn't change the original job.
+5. **Compare locally** checks named skills in your browser. If external OpenAI analysis is configured, it requires consent, sends both text fields and may cost money. Remove contact details first.
+6. When recording the submission, select **Letter actually sent** and enter referral and channel details. The first submission captures a copy. Use **Record an additional copy** to correct materials and **Download submission** to review past versions. Demo copies retain only posting and role. On My board, deleting a document doesn't remove historical submission copies.
+
+### Draft a cover letter with local AI
+
+Open **Documents → Cover letters**. Choose **New cover letter → Generate a draft**, or open a letter and choose **Tailor**. Pick a target application and optionally a saved supporting resume. With a resume selected you can analyze requirements and prioritize examples. Add selected Profile entries. Check consent and choose **Draft with local AI** for a new letter or **Tailor with local AI** for an existing one. Use the same local engine and writing preferences as resumes.
+
+Review the source beside each proposed paragraph. The job posting guides relevance. Only resume passages, selected Profile details and explicit answers supply personal claims. An older letter is not proof. **Possible match** indicates shared language with the job description. Answer missing requirements or skip them. Review and accept or reject each suggestion. Existing text left unchanged is not audited. References stay out of the saved letter. **Preview accepted** shows the resulting letter. **Apply accepted** updates the editor and links the application. Check names, claims, greeting and signature before saving a new version. Existing letters use blank lines between paragraphs and support up to nine body paragraphs. Nothing is sent to employers.
+
+## Follow up, interview and decide
+
+- **Job title → Communication history** lets you log receipts, replies and calls manually. A human reply or call ends the initial wait. Add a follow-up task and edit the draft before sending it yourself. Shortlist doesn't read your inbox or send messages.
+- **Tasks** can be completed, reopened or postponed. Use **Save details** after changing tasks, rounds or follow-ups inside the job.
+- **Profile → Interview questions → + Add question** stores practice questions and answers. Structure examples around Situation, Task, Action and Result. In an interview round, expand **Interview prep and debrief** to reuse examples, schedule practice, capture lessons and prepare a thank-you note.
+- **Interviews → Time, meeting and calendar export** lets you record the time zone, duration, interviewer, location and meeting link. Check local time, save details and use **Download calendar event (.ics)** to import the event into your calendar. Open the downloaded file with Outlook or Apple Calendar, or use Google Calendar's import option. Update your external calendar if the interview moves. The file is a snapshot. Record the round outcome and clear completed follow-ups.
+- **Reapplication** lets you enter a rejection date and either set eligibility directly or calculate it in months. Choose **Company** or **Same role here**. Reminders are advisory. Change the board stage to reopen an application and review the confirmation. Use **Closed** for an ended process such as a withdrawal.
+- **Offers → + Add offer** opens the form. Move the application to **Offer** first if you want to link it. Enter base pay, annual bonus, equity, benefits, signing bonus, vacation, decision deadline and start date. Compare within a currency. Changing currency doesn't convert amounts. Edit terms during negotiations, inspect **Previous quotes**, record the decision and review **Closing steps** after acceptance.
+
+## Weekly review
+
+**Outcomes** → expand **Weekly review** for the past seven days. For longer comparisons, set the submission date range. Reports use the actual submission date or the first dated Applied event. Missing dates are excluded. Backfill them from the job title. A job that reached Interview and then Offer can count in both, while multiple rounds don't inflate its interview count.
+
+Use **Compare by** to check company, job title, submission month, posting site or application channel. **Resume performance** uses the latest confirmed copy when available. Compare similar roles and time periods before drawing conclusions.
+
+**Skills** → choose **Recently published**, **Recently first seen** or **Board · all dates**. Use first seen for imports with unknown publication dates. Filter by title and location, then compare against your skills or a saved resume. Expand individual skills for source excerpts. Review demand trends, distinguish missing resume evidence from skills to learn and pick one exercise. In **Learning plan**, move it from Planned to Practicing to Completed. Update Profile separately.
+
+### How to interpret the Skills screen
+
+- **Profile → Discover** accepts skills on separate lines or separated by commas. If formatting is inconsistent, check the preview before copying. Common forms such as “JS (Advanced)” become JavaScript. Check unfamiliar abbreviations manually.
+- **3 descriptions matched** means three job descriptions passed the filters. A first-seen window from November 30 through December 29 covers 30 calendar days, including both endpoints. First seen is the day Shortlist found the listing. Publication uses the employer’s date instead.
+- Suggested practice uses built-in exercises. The app considers required skills and skills mentioned by multiple jobs, prioritizes explicit requirements, then frequency, and skips skills already in your plan or recognized in your input. Check the source excerpt before adding a skill. A missing keyword does not measure your ability.
+
+## Import, export and recovery
+
+- **Applications → Export JSON** saves basic job rows. **Export with history**, where available, includes tracking information. A flat export omits documents.
+- On the local app, choose the destination board → **Import JSON** → preview a job array. Exact repeats are skipped. Expand conflicts to compare fields, then correct the file or acknowledge skips. Invalid rows block the import. **Download skipped rows** produces a review report. Confirm only after checking the counts.
+- In invite-only mode, **Private account** offers account export, local archive verification, sign-out and permanent deletion. Keep the access key for returning after refresh. Exports can contain plaintext notes and historical documents. Store them privately.
+- If a save conflicts with another tab, copy your draft before reloading. For a recovery screen, follow the [board recovery instructions](../README.md#recover-a-personal-board).

@@ -62,12 +62,17 @@ if (rows)
     app.MapGet("/api/v1/discovery", Discovery.List);
 }
 StageSettings.Map(app, rows);
+// Only the configured loopback endpoints may receive browser-side model requests.
+var llamaPort = builder.Configuration.GetValue<int?>("SHORTLIST_LLAMA_PORT") ?? 8080;
+if (llamaPort is < 1024 or > 65535)
+    throw new InvalidOperationException("SHORTLIST_LLAMA_PORT must be between 1024 and 65535.");
+var connections = $"connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:5190 http://127.0.0.1:{llamaPort}";
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>
 {
     var headers = context.Response.Headers;
-    headers.ContentSecurityPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+    headers.ContentSecurityPolicy = $"default-src 'self'; {connections}; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
     headers.XContentTypeOptions = "nosniff";
     headers["Referrer-Policy"] = "no-referrer";
     if (context.Request.Path.StartsWithSegments("/api"))

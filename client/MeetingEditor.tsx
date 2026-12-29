@@ -102,9 +102,13 @@ export function MeetingEditor({
           )
         }
       >
-        Download ICS
+        Download calendar event (.ics)
       </button>
-      <p>Save details to keep edits. Import the file into your calendar for notifications.</p>
+      <p>
+        Enter the date, start time and time zone. Open the downloaded file in Apple Calendar or
+        Outlook, or import it in Google Calendar. Save details here too. This is a one-time copy.
+        Changes won’t sync.
+      </p>
     </details>
   )
 }

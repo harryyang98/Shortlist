@@ -16,6 +16,7 @@ export async function checkCooldowns(browser, origin) {
       await page.goto(origin + '/#applications')
       const button = (name) => page.getByRole('button', { name, exact: true })
       await button('Edit Backend Engineer at Cedar Labs').click()
+      await page.locator('#stage').selectOption('Rejected')
       await page.getByLabel('Reapply from').fill(eligible)
       await button('Save application').click()
       const list = page.locator('.row .alert', { hasText: 'Reapply from ' + eligible })
