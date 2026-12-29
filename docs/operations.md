@@ -2,6 +2,8 @@
 
 Status: planning and local rehearsal only. Keep the [public sample](https://harryyang98.github.io/Shortlist/) on GitHub Pages. No private deployments run from GitHub Actions. Do not provision resources, enable paid integrations or purchase a domain without approval.
 
+For the self-hosted option, see [private installation and recovery](private-install.md).
+
 ## Topology and operating envelope
 
 ```mermaid
