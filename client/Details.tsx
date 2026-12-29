@@ -54,6 +54,8 @@ export function Details({
     rejected: row.rejected,
     roleOnly: row.roleOnly,
     until: job.until || null,
+    submitted: row.submitted ?? null,
+    setSubmitted: true,
     tasks: row.tasks ?? [],
     rounds: row.rounds,
   }
@@ -169,6 +171,20 @@ export function Details({
           }}
         >
           <fieldset disabled={busy}>
+            <label>
+              Actual submission date
+              <input
+                type="date"
+                min="0001-01-02"
+                max={plan.rejected && plan.rejected < today ? plan.rejected : today}
+                value={plan.submitted ?? ''}
+                onChange={(e) => set({ ...plan, submitted: e.target.value || null })}
+              />
+            </label>
+            <p>
+              Optional correction for Outcomes. Leave blank to use the first recorded application
+              date. Stage history stays unchanged.
+            </p>
             <Tasks tasks={plan.tasks} today={today} change={(tasks) => set({ ...plan, tasks })} />
             <header>
               <h3>Interviews</h3>

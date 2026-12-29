@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Npgsql;
 
-record ApplicationRow(Guid Id, long Version, Job Job, DateTime CreatedAt, DateTime UpdatedAt, JsonElement History, DateOnly? Rejected, bool RoleOnly, JsonElement Rounds, Guid? ResumeId, int? CooldownMonths, JsonElement Tasks);
+record ApplicationRow(Guid Id, long Version, Job Job, DateTime CreatedAt, DateTime UpdatedAt, JsonElement History, DateOnly? Rejected, bool RoleOnly, JsonElement Rounds, Guid? ResumeId, int? CooldownMonths, JsonElement Tasks, DateOnly? Submitted);
 record ApplicationList(Guid Revision, ApplicationRow[] Items);
 record ImportRequest(Guid Revision, Job[] Jobs);
 
@@ -30,7 +30,7 @@ static class Applications
                     FROM {history} h)::text,a.rejected_on,a.role_only,
                    coalesce((SELECT jsonb_agg(jsonb_build_object('kind',i.kind,'date',i.scheduled_on,'status',i.status,
                      {details}'followUp',i.follow_up,'due',i.due_on,'done',i.follow_up_done) ORDER BY i.round)
-                   FROM shortlist.interviews i WHERE i.application_id=a.id),'[]')::text,a.resume_id,a.cooldown_months,a.tasks::text
+                   FROM shortlist.interviews i WHERE i.application_id=a.id),'[]')::text,a.resume_id,a.cooldown_months,a.tasks::text,a.submitted_on
             FROM page a ORDER BY a.position DESC
             """, db);
         command.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, (object?)id ?? DBNull.Value);
@@ -44,7 +44,7 @@ static class Applications
             rows.Add(new(reader.GetGuid(0), reader.GetInt64(1),
                 new(reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetString(5),
                     reader.GetString(6), reader.GetString(7), reader.GetString(8)),
-                reader.GetDateTime(9), reader.GetDateTime(10), JsonSerializer.Deserialize<JsonElement>(reader.GetString(11)), reader.IsDBNull(12) ? null : reader.GetFieldValue<DateOnly>(12), reader.GetBoolean(13), JsonSerializer.Deserialize<JsonElement>(reader.GetString(14)), reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetInt32(16), JsonSerializer.Deserialize<JsonElement>(reader.GetString(17))));
+                reader.GetDateTime(9), reader.GetDateTime(10), JsonSerializer.Deserialize<JsonElement>(reader.GetString(11)), reader.IsDBNull(12) ? null : reader.GetFieldValue<DateOnly>(12), reader.GetBoolean(13), JsonSerializer.Deserialize<JsonElement>(reader.GetString(14)), reader.IsDBNull(15) ? null : reader.GetGuid(15), reader.IsDBNull(16) ? null : reader.GetInt32(16), JsonSerializer.Deserialize<JsonElement>(reader.GetString(17)), reader.IsDBNull(18) ? null : reader.GetFieldValue<DateOnly>(18)));
         return rows.ToArray();
     }
 

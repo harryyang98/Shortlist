@@ -12,8 +12,9 @@ export function Insights({ active, items }: { active: boolean; items: Applicatio
     <article hidden={!active} className="insights outcomes">
       <h2>Submission history</h2>
       <p>
-        First recorded {name('Applied')} date · UTC · inclusive dates. Each application counts once
-        per later stage through today. Custom stages count under their type.
+        Actual submission date or first recorded {name('Applied')} date (UTC). Dates are inclusive.
+        Each application counts once per later stage through today. Custom stages count under their
+        type.
       </p>
       <div className="pair">
         <label>
@@ -30,8 +31,10 @@ export function Insights({ active, items }: { active: boolean; items: Applicatio
       ) : (
         <>
           <p>
-            {submitted} submissions in range · {unknown} without a recorded submission excluded.
+            {submitted} submissions in range · {unknown} without a recorded submission excluded. Add
+            missing dates in application details.
           </p>
+          {submitted === 0 && <p>No submissions in this range. Rates are unavailable.</p>}
           {Object.entries(metrics).map(([key, count]) => (
             <div className="metric" key={key}>
               <strong>{name(key)}</strong>
