@@ -84,6 +84,15 @@ try {
     await page.getByLabel('Interview notes').inputValue(),
     'Prepare a portfolio walkthrough',
   )
+  await button('Clear reapply date').click()
+  assert.equal(await page.getByLabel('Months after rejection').inputValue(), '')
+  assert.equal(await page.getByLabel('Rejection date').inputValue(), '2024-08-31')
+  await button('Save details').click()
+  await page.reload()
+  await button('My board').click()
+  await button('Details for Engineer at Example Labs').click()
+  assert.equal(await page.getByLabel('Eligible from').inputValue(), '')
+  assert.equal(await page.getByLabel('Rejection date').inputValue(), '2024-08-31')
   await checkResumes(page, origin)
   const downloaded = page.waitForEvent('download')
   await button('Export with history').click()
@@ -136,7 +145,7 @@ try {
   await page.locator('#notes').fill('Unsubmitted draft')
   const result = await fetch(path + '/' + row.id, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'If-Match': '"5"' },
+    headers: { 'Content-Type': 'application/json', 'If-Match': '"6"' },
     body: JSON.stringify({ ...row.job, role: 'Updated engineer' }),
   })
   assert.equal(result.status, 200)

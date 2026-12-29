@@ -206,6 +206,13 @@ export function eligible(dates: ReadonlyMap<string, string>, job: Job) {
   return [dates.get(company) ?? '', dates.get(company + '\n' + norm(job.role)) ?? ''].sort()[1]
 }
 
+// Compare calendar dates independently of daylight-saving transitions.
+export function recentEligibility(job: Job, today: string) {
+  if (!job.until || (job.stage !== 'Rejected' && job.stage !== 'Closed')) return false
+  const age = Date.parse(today) - Date.parse(job.until)
+  return age >= 0 && age < 7 * 86400000
+}
+
 export function checkSize(jobs: Job[]) {
   if (jobs.length > limits.jobs)
     throw Error('A board holds at most ' + limits.jobs + ' applications.')

@@ -329,6 +329,14 @@ export function Details({
                 />
               </label>
             </div>
+            {plan.until && (
+              <button
+                type="button"
+                onClick={() => set({ ...plan, until: null, cooldownMonths: null })}
+              >
+                Clear reapply date
+              </button>
+            )}
             <div className="pair">
               <label>
                 Scope

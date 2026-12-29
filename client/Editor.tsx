@@ -227,6 +227,18 @@ export function Editor({
                 {serverError('until')}
               </label>
             </div>
+            {job.until && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setPartialDate(false)
+                  update('until', '')
+                }}
+              >
+                Clear reapply date
+              </button>
+            )}
             <label>
               Job description
               <textarea maxLength={limits.jd} rows={4} {...props('jd')} />

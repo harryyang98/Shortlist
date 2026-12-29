@@ -19,6 +19,7 @@ Each exact company spelling has a local ID. Attempts have independent UUIDs and 
 
 On sample and relational boards, changing the stage to Rejected defaults the date to the current local day. Edit the date in application details. Entering a rejection date also marks an active application Rejected on save. Future rejection dates are invalid. Closing a rejected application keeps the date and its eligibility rule. Correcting a date on such a closed record leaves it closed.
 
+- **Eligible to reapply** appears on rejected and closed attempts for seven days starting on the eligibility date, unless a later applicable hold is active. Changing to an active stage hides the reminder. **Clear date** removes the stored eligibility date and calculated months after confirmation. The rejection date and stage history remain. In details or Edit, use **Clear reapply date** and save.
 - Enter **Eligible from** directly to keep a manual date independently of a rejection. It must not precede the rejection. If an expired reminder prevents a new rejection, edit or remove that reminder first.
 - Enter **Months after rejection** (1–120) to calculate eligibility. Calendar months clamp to the last day of the target month. Editing the eligibility date directly switches back to manual.
 - Change the stage to an active stage to reopen the same attempt. Confirm to remove its current rejection date and any calculated hold. Manual dates and stage history stay intact.

@@ -1,4 +1,4 @@
-import { eligible, stages, type ApplicationRow, type Job } from './rules.ts'
+import { eligible, recentEligibility, stages, type ApplicationRow, type Job } from './rules.ts'
 import { colors } from './Overview.tsx'
 export function ApplicationList({
   visible,
@@ -57,8 +57,31 @@ export function ApplicationList({
                   j.company
                 )}
                 {until && <div className="alert">Reapply from {until}</div>}
-                {!until && j.until && j.until <= today && (
-                  <div className="due">Eligible to reapply</div>
+                {!until && recentEligibility(j, today) && (
+                  <div className="due">
+                    <span>Eligible to reapply</span>{' '}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={'Clear reapply date for ' + j.role + ' at ' + j.company}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            'Clear the reapply date (' +
+                              j.until +
+                              ') for ' +
+                              j.role +
+                              ' at ' +
+                              j.company +
+                              '? The rejection date and stage history will be kept.',
+                          )
+                        )
+                          save(jobs.map((x) => (x === j ? { ...j, until: '' } : x)))
+                      }}
+                    >
+                      Clear date
+                    </button>
+                  </div>
                 )}
                 {due.map((r, k) => (
                   <div className="alert" key={k}>
