@@ -92,9 +92,10 @@ Use Google Chrome and a separate test stack. These suites write and delete recor
     curl --retry 15 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:5188/health
     docker compose -p shortlist-tests -f compose.test.yaml exec -T db psql -X -v ON_ERROR_STOP=1 -U shortlist -d shortlist_test < tests/relational-rehearsal.sql
     docker compose -p shortlist-tests -f compose.test.yaml run --rm --build migration
+    COMPOSE_PROJECT_NAME=shortlist-tests node tests/migration/restore.mjs
     npm run test:integration
     npm run browser
-    docker compose -p shortlist-tests -f compose.test.yaml down
+    docker compose -p shortlist-tests -f compose.test.yaml --profile rehearsal down
 
 Run the final command even after failure. The test stack uses PostgreSQL temporary storage and never mounts the personal volume. CI uses a separate project per run. If a test leaves records behind, recreate the test stack. Do not empty a personal board to satisfy a test.
 

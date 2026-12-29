@@ -2,11 +2,13 @@ using System.Text.Json;
 using Npgsql;
 
 // This executable accepts only built-in synthetic fixtures on the isolated test stack.
-if (args is not (["seed"] or ["verify"])) throw new ArgumentException("Expected seed or verify.");
+if (args is not (["seed"] or ["verify"] or ["replay"])) throw new ArgumentException("Expected seed, verify or replay.");
 var connection = new NpgsqlConnectionStringBuilder(
     Environment.GetEnvironmentVariable("REHEARSAL_DATABASE") ?? throw new InvalidOperationException("Missing test database."));
 if (connection.Host is not ("db" or "127.0.0.1") || connection.Database != "shortlist_test")
     throw new InvalidOperationException("Use the dedicated test stack.");
+
+if (args[0] == "replay") connection.Host = "restore-db";
 
 await using var db = new NpgsqlConnection(connection.ConnectionString);
 await db.OpenAsync();
@@ -37,6 +39,12 @@ await using (var reader = await before.ExecuteReaderAsync())
     while (await reader.ReadAsync()) saved.Add(reader.GetGuid(0));
 if (saved.Count != 2 || !saved.SequenceEqual(await Snapshot.Import(db, board, revision, original)))
     throw new Exception("Identity changed across process restart.");
+
+if (args[0] == "replay")
+{
+    Console.WriteLine("Restored snapshot replay preserved application identities.");
+    return;
+}
 
 // Deliberate ledger drift stays in an uncommitted transaction.
 await using (var tx = await db.BeginTransactionAsync())

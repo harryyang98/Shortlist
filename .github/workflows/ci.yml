@@ -33,9 +33,11 @@ jobs:
         run: docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U shortlist -d shortlist_test < tests/relational-rehearsal.sql
       - name: Verify migration ledger across process restarts
         run: docker compose run --rm --build migration
+      - name: Restore the synthetic backup in an isolated PostgreSQL cluster
+        run: node tests/migration/restore.mjs
       - run: npm run test:integration
       - run: npm run browser
       - if: failure()
         run: docker compose logs
       - if: always()
-        run: docker compose down
+        run: docker compose --profile rehearsal down
