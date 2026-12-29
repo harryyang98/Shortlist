@@ -7,11 +7,13 @@ export type ScheduleProps = {
   ranked: Match[]
   today: string
   busy: boolean
-  details: (i: number) => void
+  quick: (event: EventItem, postpone: boolean) => void
+  details: (i: number, event?: EventItem) => void
   review: (j: Job, expires?: string) => void
 }
 export function EventList({
   events,
+  quick,
   items,
   review,
   details,
@@ -33,17 +35,42 @@ export function EventList({
               <a href={'#' + e.route}>Open {e.route}</a>
             </div>
           )
+        const meeting =
+          e.kind === 'Interview' && e.round !== undefined
+            ? items[e.index].rounds[e.round].meeting
+            : null
         const job = e.match?.job ?? items[e.index].job
         return (
           <div className="agenda-line" key={i}>
             <div>
               <small className={e.day < today && e.kind === 'Follow-up' ? 'alert' : ''}>
+                {e.day < today && e.kind !== 'Reapply' ? 'Overdue · ' : ''}
                 {e.day === today ? 'Today' : e.day} · {e.kind}
               </small>
               <strong>{e.title}</strong>
               <p>
                 {job.company} · {job.role}
               </p>
+              {meeting?.link && /^https:\/\//i.test(meeting.link) && (
+                <a href={meeting.link} target="_blank" rel="noopener noreferrer">
+                  Join meeting ↗
+                </a>
+              )}
+              {['Task', 'Follow-up'].includes(e.kind) && (
+                <div className="task-actions">
+                  <button disabled={busy} onClick={() => quick(e, false)}>
+                    Complete
+                  </button>
+                  <button disabled={busy || e.day === '9999-12-31'} onClick={() => quick(e, true)}>
+                    Postpone
+                  </button>
+                </div>
+              )}
+              {e.kind === 'Deadline' && !e.match && e.day < today && (
+                <button disabled={busy} onClick={() => quick(e, false)}>
+                  Clear expired date
+                </button>
+              )}
             </div>
             <button
               aria-label={
@@ -59,7 +86,7 @@ export function EventList({
               onClick={() =>
                 e.match
                   ? review(e.match.job, e.match.listing.opening.expires?.slice(0, 10))
-                  : details(e.index)
+                  : details(e.index, e)
               }
             >
               {e.match ? 'Review' : 'Details'}
@@ -100,7 +127,10 @@ export function Today(props: ScheduleProps & { feed: string }) {
           <h2>
             Next seven days <small>{events.length}</small>
           </h2>
-          <p>Starting {today} · Includes overdue tasks and follow-ups and recent reapply dates.</p>
+          <p>
+            Starting {today} · Includes expired saved postings, overdue tasks and follow-ups and
+            recent reapply dates.
+          </p>
           {!events.length && (
             <p>No scheduled actions. Add a task, interview or follow-up in application details.</p>
           )}
@@ -112,11 +142,12 @@ export function Today(props: ScheduleProps & { feed: string }) {
           </h2>
           <p>{feed || 'New in the last seven days · Up to three picks'}</p>
           {!feed && !picks.length && <p>No new matches. Check your preferences in Discover.</p>}
-          {picks.map(({ job, listing }, i) => (
+          {picks.map(({ job, listing, warnings }, i) => (
             <div key={i} className="agenda-line">
               <div>
                 <strong>{job.role}</strong>
                 <p>{job.company}</p>
+                <small>{warnings.join(' · ')}</small>
               </div>
               <button
                 disabled={busy}

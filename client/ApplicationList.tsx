@@ -34,6 +34,7 @@ export function ApplicationList({
       {visible.map(({ j, i }) => {
         const until = eligible(dates, j)
         const row = items?.[i]
+        const last = row?.communications?.slice().sort((a, b) => b.day.localeCompare(a.day))[0]
         const next = row && actions(row).find((a) => a.due > today)
         const due = ['Closed', 'Rejected'].includes(kindOf(j.stage))
           ? []
@@ -64,6 +65,11 @@ export function ApplicationList({
                   </a>
                 ) : (
                   j.company
+                )}
+                {last && (
+                  <p>
+                    Last contact · {last.day} · {last.kind}
+                  </p>
                 )}
                 {row && waitingSince(row) && <p>Waiting since {waitingSince(row)}</p>}
                 {next && (

@@ -169,6 +169,12 @@ export function DiscoveryResults({
               {j.expires && ' · Expires ' + j.expires.slice(0, 10)}
             </p>
             <div className="tags">
+              {(m.excluded || m.reviewRequired) && (
+                <strong>{m.excluded ? 'Outside requirements' : 'Review required'}</strong>
+              )}
+              {m.warnings.map((w) => (
+                <span key={w}>{w}</span>
+              ))}
               {reasons.map((r) => (
                 <span key={r}>{r}</span>
               ))}

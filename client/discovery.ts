@@ -49,6 +49,7 @@ export const defaults = {
   cad: '',
   authorization: '',
   level: '',
+  required: [] as string[],
   alerts: [] as string[],
   digest: '',
 }
@@ -121,7 +122,51 @@ export function recommend(
       : reasons.push('Check work eligibility')
   if (history.companies.has(norm(j.company))) add(-1, 'Company on board')
   if (until) add(-12, 'Cooldown until ' + until)
-  return { listing, job, tracked, until, score, reasons }
+  const required = p.required ?? []
+  const warnings: string[] = []
+  const blocked: string[] = []
+  const unknown: string[] = []
+  function check(key: string, ok: boolean | null, label: string) {
+    if (ok === true) return
+    const msg = label + (ok === null ? ' · verify' : ' · mismatch')
+    warnings.push(msg)
+    if (required.includes(key)) (ok === null ? unknown : blocked).push(msg)
+  }
+  if (p.cad)
+    check(
+      'cad',
+      j.currency === 'CAD' && j.period === 'yearly' && j.max != null
+        ? j.max >= Number(p.cad)
+        : null,
+      'Salary',
+    )
+  if (p.mode)
+    check(
+      'mode',
+      ['Remote', 'Hybrid', 'On-site'].includes(j.mode) ? p.mode === j.mode : null,
+      'Work arrangement',
+    )
+  if (p.location.trim())
+    check(
+      'location',
+      !j.location.trim() || /^(unknown|unspecified)$/i.test(j.location)
+        ? null
+        : clean(j.location).includes(clean(p.location)) || clean(j.location) === 'anywhere',
+      'Region',
+    )
+  // A keyword cannot establish work authorization, even when present.
+  if (p.authorization.trim()) check('authorization', null, 'Work eligibility')
+  return {
+    listing,
+    job,
+    tracked,
+    until,
+    score,
+    reasons,
+    warnings,
+    excluded: blocked.length > 0,
+    reviewRequired: unknown.length > 0,
+  }
 }
 export const alertTypes = ['New matches', 'Interviews', 'Follow-ups', 'Cooldowns', 'Deadlines']
 export function reminders(
@@ -180,7 +225,9 @@ export function reminders(
       j.company + ' · ' + e.title + ' · ' + e.day,
     )
   }
-  const matches = ranked.filter((r) => !r.tracked && !r.until && r.score >= 5)
+  const matches = ranked.filter(
+    (r) => !r.tracked && !r.until && !r.excluded && !r.reviewRequired && r.score >= 5,
+  )
   for (const { listing, job } of matches)
     if (dayOf(listing.first) === today) add('New matches', job.role + ' · ' + job.company)
   if (p.digest)
@@ -201,6 +248,8 @@ export function dailyMatches(ranked: ReturnType<typeof recommend>[], today: stri
       (r) =>
         !r.tracked &&
         !r.until &&
+        !r.excluded &&
+        !r.reviewRequired &&
         r.score >= 5 &&
         dayOf(r.listing.first) >= week &&
         dayOf(r.listing.first) <= today,

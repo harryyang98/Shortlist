@@ -5,7 +5,8 @@ using System.Text.Json;
 record Meeting(Guid Id, string Time, string Zone, int Minutes, string Link, string Place, string Interviewer);
 record Interview(string Kind, DateOnly Date, string Status, string Notes, string Outcome, string FollowUp, DateOnly? Due, bool Done = false, Meeting? Meeting = null);
 record BoardTask(string Title, DateOnly Due, bool Done);
-record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId, int? CooldownMonths = null, BoardTask[]? Tasks = null, DateOnly? Submitted = null, bool SetSubmitted = false, DateOnly? Deadline = null, bool SetDeadline = false,string? Channel=null,string? ReferenceCode=null,string? Referral=null,bool Capture=false,Guid? LetterId=null);
+record Communication(DateOnly Day,string Kind,string Person,string Note);
+record TrackingPlan(DateOnly? Rejected, bool RoleOnly, DateOnly? Until, Interview[] Rounds, Guid? ResumeId, int? CooldownMonths = null, BoardTask[]? Tasks = null, DateOnly? Submitted = null, bool SetSubmitted = false, DateOnly? Deadline = null, bool SetDeadline = false,string? Channel=null,string? ReferenceCode=null,string? Referral=null,bool Capture=false,Guid? LetterId=null,Communication[]? Communications=null);
 
 static class Tracking
 {
@@ -24,6 +25,8 @@ static class Tracking
 
     public static async Task<IResult> Save(Guid id, TrackingPlan plan, HttpContext context, Workspace workspace, CancellationToken ct)
     {
+        if (plan.Communications is { Length: > 100 } || plan.Communications?.Any(c=>c==null || c.Day==default || c.Day>Lifecycle.Today(context.Request) ||
+            c.Kind is not ("Sent" or "Reply" or "Receipt" or "Call" or "Referral") || !Valid(c.Person,120) || !Valid(c.Note,1000))==true) return Results.BadRequest();
         if (!Valid(plan.Channel??"",120)||!Valid(plan.ReferenceCode??"",120)||!Valid(plan.Referral??"",120)) return Results.BadRequest();
         if (plan.Submitted > Lifecycle.Today(context.Request) || plan.Submitted > plan.Rejected || plan.Submitted == DateOnly.MinValue)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["submitted"] = ["Check submission date."] });
@@ -80,7 +83,7 @@ static class Tracking
         await using var save = new NpgsqlCommand("""
             UPDATE shortlist.applications SET version=version+1, updated_at=clock_timestamp(),
                 rejected_on=$1, role_only=$2, reapply_on=$3, resume_id=$6, stage=$7, cooldown_months=$8, tasks=coalesce($9,tasks),
-                channel=coalesce($14,channel),reference_code=coalesce($15,reference_code),referral=coalesce($16,referral),deadline=CASE WHEN $12 THEN $13 ELSE deadline END, submitted_on=CASE WHEN $10 THEN $11 ELSE submitted_on END
+                communications=coalesce($17,communications),channel=coalesce($14,channel),reference_code=coalesce($15,reference_code),referral=coalesce($16,referral),deadline=CASE WHEN $12 THEN $13 ELSE deadline END, submitted_on=CASE WHEN $10 THEN $11 ELSE submitted_on END
             WHERE id=$4 AND '"'||version::text||'"'=$5
             """, db);
         save.Parameters.AddWithValue(NpgsqlDbType.Date, (object?)plan.Rejected ?? DBNull.Value);
@@ -97,6 +100,7 @@ static class Tracking
         save.Parameters.AddWithValue(plan.SetDeadline);
         save.Parameters.AddWithValue(NpgsqlDbType.Date,(object?)plan.Deadline ?? DBNull.Value);
         foreach(var s in new[]{plan.Channel,plan.ReferenceCode,plan.Referral}) save.Parameters.AddWithValue(NpgsqlDbType.Text,(object?)s??DBNull.Value);
+        save.Parameters.AddWithValue(NpgsqlDbType.Jsonb,plan.Communications==null?DBNull.Value:JsonSerializer.Serialize(plan.Communications,JsonSerializerOptions.Web));
         try { if (await save.ExecuteNonQueryAsync(ct) != 1) return Results.StatusCode(412); }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation) { return Results.Conflict(); }
         if((plan.Capture || newDate) && !await Packets.Capture(db,workspace,id,plan.Capture,ct,plan.LetterId)) return Results.BadRequest();

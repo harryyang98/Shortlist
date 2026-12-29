@@ -46,7 +46,13 @@ export type Packet = {
   letter?: string
   posting?: string
 }
-export type Materials = { channel?: string; referenceCode?: string; referral?: string }
+export type Communication = { day: string; kind: string; person: string; note: string }
+export type Materials = {
+  communications?: Communication[]
+  channel?: string
+  referenceCode?: string
+  referral?: string
+}
 export type Plan = Materials & {
   capture?: boolean
   letterId?: string | null

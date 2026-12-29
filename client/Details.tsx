@@ -1,3 +1,4 @@
+import { CommunicationLog } from './CommunicationLog.tsx'
 import { planFor } from './actions.ts'
 import { submission } from './tracking.ts'
 import { Submission } from './Submission.tsx'
@@ -36,6 +37,7 @@ const empty: Round = {
 }
 
 export function Details({
+  focusEvent,
   editJob,
   reapply,
   libraryChanged,
@@ -44,6 +46,7 @@ export function Details({
   close,
   save,
 }: {
+  focusEvent?: import('./agenda.ts').EventItem
   editJob: () => void
   reapply: () => void
   libraryChanged: () => void
@@ -56,6 +59,20 @@ export function Details({
   const name = useStageName()
   const kind = kindOf(job.stage)
   const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!focusEvent) return
+    const selector =
+      focusEvent.round !== undefined
+        ? '[data-interview]'
+        : focusEvent.task !== undefined
+          ? '[data-task]'
+          : focusEvent.kind === 'Deadline'
+            ? 'input[name=submitted]'
+            : '#reapply-heading'
+    const el =
+      ref.current?.querySelectorAll<HTMLElement>(selector)[focusEvent.round ?? focusEvent.task ?? 0]
+    el?.scrollIntoView({ block: 'center' })
+  }, [focusEvent])
   const initial = planFor(row)
   const [plan, set] = useState<Plan>(initial)
   const today = useLocalDay()
@@ -235,6 +252,7 @@ export function Details({
             </label>
             <p>Reminders stop after submission. Dates follow the listing calendar day.</p>
             <Submission row={row} plan={plan} set={set} personal={personal} />
+            <CommunicationLog job={job} plan={plan} set={set} today={today} />
             <Tasks tasks={plan.tasks} today={today} change={(tasks) => set({ ...plan, tasks })} />
             <header>
               <h3 id="rounds-heading" tabIndex={-1}>
@@ -250,7 +268,7 @@ export function Details({
             </header>
             {!plan.rounds.length && <p>Record an interview and its next action.</p>}
             {plan.rounds.map((r, i) => (
-              <fieldset className="round" key={i}>
+              <fieldset data-interview="" className="round" key={i}>
                 <legend>Round {i + 1}</legend>
                 <div className="pair">
                   <label>

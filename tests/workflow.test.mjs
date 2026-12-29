@@ -78,3 +78,63 @@ test('favorites cannot cross the daily match threshold', () => {
   assert.equal(ranked[0].score, 1)
   assert.deepEqual(dailyMatches(ranked, today), [])
 })
+
+import { changeEvent } from '../client/actions.ts'
+import { recommend, defaults, historyIndex } from '../client/discovery.ts'
+test('a human reply ends the wait, outbound messages and receipts do not', () => {
+  for (const kind of ['Reply', 'Call', 'Receipt', 'Sent'])
+    assert.equal(
+      matchesAction({ ...row, communications: [{ kind, day: today }] }, '7', today),
+      ['Sent', 'Receipt'].includes(kind),
+    )
+})
+test('quick actions target one task and keep overdue saved deadlines', () => {
+  const r = {
+    ...row,
+    job: { stage: 'Saved', company: 'Example', role: 'Dev', until: '' },
+    submitted: null,
+    deadline: '2026-03-04',
+    tasks: [
+      { title: 'one', due: today },
+      { title: 'two', due: today },
+    ],
+  }
+  const events = upcoming(agenda([r], []), today)
+  assert.equal(events[0].kind, 'Deadline')
+  const plan = changeEvent(r, events[2], today, false)
+  assert.equal(plan.tasks[1].done, true)
+  assert.ok(!plan.tasks[0].done)
+})
+test('required filters separate insufficient evidence from explicit mismatch', () => {
+  const listing = {
+    source: 'Example',
+    first: today,
+    opening: {
+      role: 'Backend Engineer',
+      company: 'Example',
+      id: '1',
+      description: 'No visa sponsorship',
+      url: '',
+      location: 'Canada',
+      mode: 'Remote',
+      max: 132000,
+      currency: 'CAD',
+      period: 'yearly',
+    },
+  }
+  const match = (patch) =>
+    recommend(
+      listing,
+      { ...defaults, mode: 'Remote', cad: '180000', ...patch },
+      historyIndex([], ''),
+      new Map(),
+    )
+  assert.equal(dailyMatches([match({})], today).length, 1)
+  assert.equal(dailyMatches([match({ required: ['cad'] })], today).length, 0)
+  listing.opening.currency = 'USD'
+  assert.equal(match({ required: ['cad'] }).reviewRequired, true)
+  assert.equal(
+    match({ authorization: 'sponsorship', required: ['authorization'] }).reviewRequired,
+    true,
+  )
+})
