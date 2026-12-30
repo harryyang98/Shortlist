@@ -1,3 +1,4 @@
+import { mockChat } from './chat-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gapReview } from '../client/requirements.ts'
@@ -37,7 +38,7 @@ test('a local model must be chosen and only loopback ports are allowed', () => {
 })
 test('custom chat provider respects scope, priority and isolates experience', async (t) => {
   const requests = []
-  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+  mockChat(t, async (url, opts) => {
     const payload = JSON.parse(opts.body)
     requests.push(payload)
     const input = JSON.parse(payload.messages[1].content)

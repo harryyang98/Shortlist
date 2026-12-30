@@ -29,8 +29,7 @@ function useAssistant() {
       )
       if (!request.signal.aborted) apply(result)
     } catch (e) {
-      if (!request.signal.aborted)
-        say((e as Error).message + ' Check your local model and restart an older helper.')
+      if (!request.signal.aborted) say((e as Error).message + ' Check your local model server.')
     } finally {
       if (!request.signal.aborted) set(false)
     }

@@ -1,6 +1,6 @@
 import { boardFromUrl } from './network.ts'
 import { useState, type FormEvent } from 'react'
-import { exchange } from './api.ts'
+import { desktop, exchange } from './api.ts'
 import type { Feed } from './discovery.ts'
 
 export async function changeDiscovery(path: string, method: string, body?: unknown) {
@@ -181,9 +181,11 @@ export function Watchlist({ data, refresh }: { data: Feed; refresh: () => void }
       </details>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      <button disabled={busy} onClick={refresh}>
-        Refresh results
-      </button>
+      {!desktop && (
+        <button disabled={busy} onClick={refresh}>
+          Refresh results
+        </button>
+      )}
     </div>
   )
 }

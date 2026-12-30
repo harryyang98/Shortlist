@@ -60,7 +60,7 @@ export function RequirementAnalysis({
       if (!request.signal.aborted)
         warn(
           e instanceof TypeError
-            ? 'Cannot reach the local model. Check AI settings and the local helper.'
+            ? 'Cannot reach the local model. Check AI settings and the local server.'
             : e instanceof Error
               ? e.message
               : 'Analysis failed.',
@@ -92,7 +92,7 @@ export function RequirementAnalysis({
     health.connection.state === 'checking'
   )
     return <Indicator connection={health.connection} />
-  if (rules || !['qwen', 'llama', 'ollama'].includes(settings.engine))
+  if (rules || !['llama', 'ollama'].includes(settings.engine))
     return (
       <>
         <button type="button" onClick={() => open(!setup)} aria-expanded={setup}>
@@ -109,9 +109,8 @@ export function RequirementAnalysis({
         <Indicator connection={health.connection} />
         <b>Compare requirements with local AI</b>
         <p>
-          {settings.engine === 'qwen' ? 'Qwen and BGE' : settings.model} will read the posting,
-          resume and all saved Profile skills and achievements on this computer. Review each match
-          before using it.
+          {settings.model} will read the posting, resume and all saved Profile skills and
+          achievements on this computer. Review each match before using it.
         </p>
         {busy ? (
           <>

@@ -135,7 +135,9 @@ export function EventList({
     </>
   )
 }
-export function Today(props: ScheduleProps & { feed: string }) {
+export function Today(
+  props: ScheduleProps & { feed: string; ranking: string; simulated: boolean },
+) {
   const { items, ranked, today, review, busy, feed, details } = props
   const events = upcoming(agenda(items, ranked, props.extra), today)
   const picks = dailyMatches(ranked, today)
@@ -187,14 +189,31 @@ export function Today(props: ScheduleProps & { feed: string }) {
             <Sparkles />
             Top matches <small>{Math.min(3, picks.length)}</small>
           </h2>
-          <p>{feed || 'Recent openings based on your preferences'}</p>
-          {!feed && !picks.length && <p>No new matches. Check your preferences in Discover.</p>}
-          {picks.slice(0, 3).map(({ job, listing, warnings, patterns }, i) => (
+          <p>{feed || props.ranking || 'Recent openings based on your preferences'}</p>
+          {!feed && !picks.length && (
+            <p>
+              {props.ranking
+                ? 'No strong matches from the last seven days yet.'
+                : 'No new matches. Check your preferences in Discover.'}
+            </p>
+          )}
+          {picks.slice(0, 3).map(({ job, listing, warnings, patterns, fit }, i) => (
             <div key={i} className="match-entry">
               <span className="monogram">{job.company.slice(0, 2).toUpperCase()}</span>
               <div>
                 <strong>{job.role}</strong>
                 <p>{job.company}</p>
+                {fit && (
+                  <>
+                    <p>
+                      <b>
+                        {props.simulated ? 'Simulated AI fit' : 'AI fit'} · {fit.score}/100
+                      </b>{' '}
+                      · {fit.reason}
+                    </p>
+                    <small>Check · {fit.gap}</small>
+                  </>
+                )}
                 <small>
                   {[listing.opening.mode, listing.opening.location].filter(Boolean).join(' · ')}
                 </small>

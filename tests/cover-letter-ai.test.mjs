@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { chatReply, chatInput, mockChat } from './chat-fixture.mjs'
 import { metricWarnings, letterParts, letterResult, writeLetter } from '../client/coverLetterAI.ts'
 import { defaults } from '../client/aiPreferences.ts'
 test('letter edits preserve header, greeting, wrapped lines, rejected paragraphs and signature', () => {
@@ -29,7 +30,7 @@ test('a new letter contains only the accepted paragraphs, in order', () => {
   )
 })
 test('custom local model receives the chosen evidence and produces pending paragraph edits', async (t) => {
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
+  mockChat(t, async (url, options) => {
     assert.equal(url, 'http://127.0.0.1:8080/v1/chat/completions')
     const input = JSON.parse(JSON.parse(options.body).messages[1].content)
     assert.equal(input.applicantEvidence.resume.R1, 'Example resume')
@@ -53,10 +54,10 @@ test('custom local model receives the chosen evidence and produces pending parag
 })
 
 test('new letters keep the greeting separate and identify missing model paragraphs', async (t) => {
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(url, 'http://127.0.0.1:5190/letter')
-    assert.doesNotMatch(JSON.stringify(JSON.parse(options.body).posting), /Kafka/)
-    return Response.json({
+  mockChat(t, async (url, options) => {
+    assert.equal(url, 'http://127.0.0.1:8080/v1/chat/completions')
+    assert.doesNotMatch(JSON.stringify(chatInput(options).posting), /Kafka/)
+    return chatReply({
       paragraph1: 'Dear hiring team,',
       paragraph2: 'I optimized queries.',
       paragraph3: 'Sincerely,',
@@ -69,7 +70,7 @@ test('new letters keep the greeting separate and identify missing model paragrap
     [],
     [],
     undefined,
-    { ...defaults, engine: 'qwen' },
+    { ...defaults, engine: 'llama', model: 'chat' },
     new AbortController().signal,
   )
   assert.deepEqual(

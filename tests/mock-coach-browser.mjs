@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { navigate } from './navigate.mjs'
 export async function mockCoach(page) {
   const requests = []
-  await page.route('http://127.0.0.1:5190/analyze', (route) => {
-    const data = route.request().postDataJSON()
+  await page.route('http://127.0.0.1:8080/v1/chat/completions', (route) => {
+    const payload = route.request().postDataJSON()
+    assert.equal(payload.model, 'large')
+    const data = JSON.parse(payload.messages[1].content)
     requests.push(data)
     const json = data.interview
       ? {
@@ -14,12 +16,75 @@ export async function mockCoach(page) {
       : data.screening
         ? { first: 'E1' }
         : { feedback: 'Describe the release.', star: 'Result', next: 'What did you measure?' }
-    return route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } })
+    return route.fulfill({
+      json: { choices: [{ message: { content: JSON.stringify(json) } }] },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    })
   })
-  await page.evaluate(() =>
-    localStorage.setItem('shortlist.localAI.v2', JSON.stringify({ engine: 'qwen' })),
-  )
+  const calls = []
+  for (const [endpoint, json] of [
+    ['8080/v1/models', { data: [{ id: 'small' }, { id: 'large' }] }],
+    ['11434/api/tags', { models: [] }],
+  ]) {
+    await page.route('http://127.0.0.1:' + endpoint, (route) => {
+      calls.push(endpoint)
+      return route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } })
+    })
+  }
+  await navigate(page, 'Profile')
+  await page.getByText('AI settings', { exact: true }).first().click()
+  const engine = page.getByLabel('Local AI engine')
+  const save = page.getByRole('button', { name: 'Save AI settings' })
+  assert.equal(await engine.inputValue(), 'off')
+  assert.doesNotMatch(await page.locator('.ai-settings').innerText(), /Qwen|Download/)
+  assert.deepEqual(calls, [])
+  await engine.selectOption('ollama')
+  await page.getByText(/No local chat models found/).waitFor()
+  assert.ok(await save.isDisabled())
+  assert.deepEqual(calls, ['11434/api/tags'])
+  const check = page.getByRole('button', { name: 'Test connection', exact: true })
+  await check.click()
+  await page.getByText(/Server reached.*Ollama.*11434/).waitFor({ timeout: 3000 })
+  assert.ok(await save.isDisabled())
+  await engine.selectOption('off')
+  assert.equal(await page.getByText(/Server reached/).count(), 0)
+  await page.getByRole('button', { name: 'Find models' }).click()
+  const results = page.getByRole('region', { name: 'Local model results' })
+  await results.getByText('small', { exact: true }).waitFor()
+  assert.equal(await engine.inputValue(), 'off')
+  const file = page.getByLabel('GGUF file')
+  await file.setInputFiles({
+    name: 'bad.gguf',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.alloc(32),
+  })
+  await page.getByText(/readable .gguf model file/).waitFor()
+  await file.setInputFiles({
+    name: 'my chat.gguf',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('GGUF' + '0'.repeat(32)),
+  })
+  await results.getByText('my chat.gguf', { exact: true }).waitFor()
+  assert.equal(await engine.inputValue(), 'off')
+  await results.getByRole('button', { name: /large.*Use model/ }).click()
+  const model = page.getByLabel('Installed model')
+  assert.equal(await engine.inputValue(), 'llama')
+  await page.getByText('Connected to large').waitFor()
+  await check.click()
+  await page.getByText(/Connection test passed.*llama\.cpp.*8080/).waitFor({ timeout: 3000 })
+  assert.equal(requests.length, 0)
+  await page.route('http://127.0.0.1:8080/v1/models', (route) => route.abort(), { times: 1 })
+  await check.click()
+  await page.getByText(/Connection test failed.*llama\.cpp.*8080/).waitFor({ timeout: 3000 })
+  assert.ok(await save.isDisabled())
+  await check.click()
+  await page.getByText(/Connection test passed.*llama\.cpp.*8080/).waitFor({ timeout: 3000 })
+  await save.click()
+  await page.getByText('AI settings saved.').waitFor()
   await page.reload()
+  assert.equal(await engine.inputValue(), 'llama')
+  await page.getByText('Connected to large').waitFor()
+  assert.equal(await model.inputValue(), 'large')
   await navigate(page, 'Today')
   await page
     .locator('.weekly-plan')
