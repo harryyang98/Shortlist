@@ -1,3 +1,4 @@
+import { PeopleSearch } from './PeopleSearch.tsx'
 import { useState } from 'react'
 import { useLocalDay } from './useLocalDay.ts'
 import { useRecords } from './useRecords.ts'
@@ -128,6 +129,21 @@ function ResearchForm({ row, company }: { row?: ApplicationRow; company?: string
           }}
         />
       </label>
+      <PeopleSearch
+        key={team}
+        row={row}
+        role={role}
+        company={employer}
+        team={team}
+        saved={saved.map((r) => r.value)}
+        select={(c, n, u, q) => {
+          fill()
+          kind(c === 'Hiring manager' && !row ? 'Possible team lead' : c)
+          person(n)
+          reference(u)
+          cite(q)
+        }}
+      />
       <label className="source-choice">
         <input type="checkbox" checked={search} onChange={(e) => allow(e.target.checked)} />
         <span>Show Google search links. Opening one shares the displayed query with Google.</span>

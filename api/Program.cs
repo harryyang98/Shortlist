@@ -59,6 +59,7 @@ if (rows)
     app.MapResumes();
     app.MapLetters();
     app.MapCareer();
+    app.MapPost("/api/v1/public-search", PublicSearch.Run);
     app.MapGet("/api/v1/discovery", Discovery.List);
 }
 StageSettings.Map(app, rows);

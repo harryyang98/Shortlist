@@ -1,3 +1,4 @@
+import { Conversations } from './Network.tsx'
 import { useRecords } from './useRecords.ts'
 import type { Research } from './research.ts'
 import { ResearchDesk } from './Research.tsx'
@@ -200,6 +201,7 @@ export function Companies({
             </button>
           </header>
           <p role="status">{message}</p>
+          <Conversations items={items} details={details} />
           {!rows.length && (
             <p>Save a company to see its contacts and matching applications here.</p>
           )}

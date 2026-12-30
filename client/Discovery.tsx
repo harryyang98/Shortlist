@@ -1,3 +1,4 @@
+import { EmployerSignals } from './EmployerSignals.tsx'
 import { skillNames } from './rules.ts'
 import { careerEvents } from './agenda.ts'
 import { Market } from './Market.tsx'
@@ -250,6 +251,7 @@ export function Discovery({
         </p>
         <PostingImport busy={busy} review={review} />
         <Market groups={openings} today={today} />
+        <EmployerSignals jobs={openings} today={today} />
         {error && <p role="alert">{error}</p>}
         {!data && !error && <p>Checking sources…</p>}
         {data && !data.sources.length && (

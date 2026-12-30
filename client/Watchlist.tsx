@@ -1,3 +1,4 @@
+import { boardFromUrl } from './network.ts'
 import { useState, type FormEvent } from 'react'
 import { exchange } from './api.ts'
 import type { Feed } from './discovery.ts'
@@ -70,6 +71,28 @@ export function Watchlist({ data, refresh }: { data: Feed; refresh: () => void }
         ))}
         <form onSubmit={(e) => submit(e, 'watches')}>
           <fieldset disabled={busy}>
+            <label>
+              Autofill from a public board URL (optional)
+              <input
+                type="url"
+                placeholder="https://jobs.lever.co/example"
+                onChange={(e) => {
+                  const input = e.currentTarget
+                  const board = boardFromUrl(input.value.trim())
+                  input.setCustomValidity(
+                    input.value && !board
+                      ? 'Use a supported HTTPS board URL or clear this field and enter the identifier below.'
+                      : '',
+                  )
+                  if (board && input.form) {
+                    const form = input.form
+                    ;(form.elements.namedItem('provider') as HTMLSelectElement).value =
+                      board.provider
+                    ;(form.elements.namedItem('board') as HTMLInputElement).value = board.board
+                  }
+                }}
+              />
+            </label>
             <div className="options">
               <label>
                 Employer name

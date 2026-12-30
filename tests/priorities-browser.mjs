@@ -24,8 +24,25 @@ export async function prioritiesAudit(page) {
   await button('Save research').click()
   await research.getByText(/Verified by you/).waitFor()
   assert.ok(await modal.evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
+  await modal.locator('.network summary').click()
+  await button('Jordan Example', modal).click()
+  await button('Draft outreach', modal).click()
+  assert.match(
+    await modal.getByLabel('Outreach draft').inputValue(),
+    /Jordan.*Backend Engineer.*Cedar Labs/,
+  )
+  await modal.getByLabel('Conversation summary').fill('Discussed platform team')
+  await button('Save interaction', modal).click()
+  await modal
+    .locator('.network')
+    .getByText(/Discussed platform team/)
+    .waitFor()
   await button('Close', modal).click()
   await navigate(page, 'Companies')
+  await page
+    .locator('.conversations')
+    .getByText(/Jordan Example/)
+    .waitFor()
   await page.locator('.research summary').click()
   await page.getByText('Jordan Example · Hiring manager').waitFor()
   await navigate(page, 'Discover')

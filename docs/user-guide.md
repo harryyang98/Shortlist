@@ -157,3 +157,13 @@ Use **Compare by** to check company, job title, submission month, posting site o
 - On the local app, choose the destination board → **Import JSON** → preview a job array. Exact repeats are skipped. Expand conflicts to compare fields, then correct the file or acknowledge skips. Invalid rows block the import. **Download skipped rows** produces a review report. Confirm only after checking the counts.
 - In invite-only mode, **Private account** offers account export, local archive verification, sign-out and permanent deletion. Keep the access key for returning after refresh. Exports can contain plaintext notes and historical documents. Store them privately.
 - If a save conflicts with another tab, copy your draft before reloading. For a recovery screen, follow the [board recovery instructions](../README.md#recover-a-personal-board).
+
+## From employer research to an application
+
+In Discover, paste a Greenhouse, Lever or Ashby posting URL into Company watchlist to fill the board details. Verify the employer and permission before following. Hiring signals compares two seven-day windows of still-listed jobs and highlights recent hiring news saved in Research. Unknown publication dates use first discovery. Counts depend on sync coverage and exclude manual imports. Use Explore employer to check openings and research a company before a suitable job appears.
+
+Open a saved job to review a suggested next step based on its stage, deadline, resume evidence, contacts and referral history. Under Find the hiring manager, scan cached postings or paste public excerpts. Review the original source for each name. Matching wording alone cannot verify a person’s identity or responsibility for your specific opening.
+
+Optional public search needs BRAVE_SEARCH_API_KEY on the private server. Each approved search sends the employer, role, team and topic to Brave Search and can consume paid quota. All members on that server share the quota. The public demo uses sample material only.
+
+Use Outreach and conversation history to choose a recipient and edit a draft. Copy and send it yourself, then log the interaction and optional reconnect date. Drafts are temporary. Companies lists conversations and the calendar shows reminders. Do not contact suppresses drafting for that name and employer. Each board supports 50 conversations and each conversation holds 30 events.
