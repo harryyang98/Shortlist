@@ -1,6 +1,6 @@
 import { letterSources, sourceGroup, traceLetter } from './letterSources.ts'
 import { letterPrompt } from '../local-ai/letter.ts'
-import { localRequest } from './localConnection.ts'
+import { localRequest, objectSchema, responseFormat } from './localConnection.ts'
 import { modelUrl, type Preferences } from './aiPreferences.ts'
 import { reviewText, type Passage, type Suggestion } from './resumeReview.ts'
 import type { Finding } from './semanticReview.ts'
@@ -116,37 +116,40 @@ export async function writeLetter(
       ]),
     ),
   }
-  const custom = settings.engine === 'llama' || settings.engine === 'ollama'
-  const request = custom
-    ? {
-        model: settings.model,
-        temperature: 0.15,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: letterPrompt },
-          { role: 'user', content: JSON.stringify(input) },
-        ],
-      }
-    : input
-  const response = await localRequest(
-    settings,
-    modelUrl(settings).replace(/\/rewrite$/, '/letter'),
-    {
-      method: 'POST',
-      signal,
-      credentials: 'omit',
-      redirect: 'error',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-    },
-  )
+  const reference = (group: Record<string, string>) => ({ enum: ['none', ...Object.keys(group)] })
+  const paragraph = objectSchema({
+    text: { type: 'string' },
+    jobId: reference(input.posting),
+    resumeId: reference(input.applicantEvidence.resume),
+    profileId: reference(input.applicantEvidence.profile),
+    letterId: reference(input.applicantEvidence.currentLetter),
+  })
+  const request = {
+    model: settings.model,
+    temperature: 0.15,
+    response_format: responseFormat(
+      settings,
+      Object.fromEntries(parts.map((p) => [p.key, paragraph])),
+    ),
+    messages: [
+      { role: 'system', content: letterPrompt },
+      { role: 'user', content: JSON.stringify(input) },
+    ],
+  }
+  const response = await localRequest(settings, modelUrl(settings), {
+    method: 'POST',
+    signal,
+    credentials: 'omit',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  })
   if (response.status === 413)
     throw Error('Shorten the posting or selected evidence to fit the local model.')
   if (response.status === 409) throw Error('The local model is busy. Retry shortly.')
-  if (!response.ok)
-    throw Error('Letter generation failed. Check that the updated local helper is running.')
+  if (!response.ok) throw Error('Letter generation failed. Check your local model server.')
   const output = await response.json()
-  const data = custom ? JSON.parse(output.choices[0].message.content) : output
+  const data = JSON.parse(output.choices[0].message.content)
   const results: Suggestion[] = []
   for (const part of parts) {
     const entry = data?.[part.key]

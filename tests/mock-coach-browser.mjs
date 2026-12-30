@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { navigate } from './navigate.mjs'
 export async function mockCoach(page) {
   const requests = []
-  await page.route('http://127.0.0.1:5190/analyze', (route) => {
-    const data = route.request().postDataJSON()
+  await page.route('http://127.0.0.1:8080/v1/chat/completions', (route) => {
+    const payload = route.request().postDataJSON()
+    assert.equal(payload.model, 'large')
+    const data = JSON.parse(payload.messages[1].content)
     requests.push(data)
     const json = data.interview
       ? {
@@ -14,13 +16,15 @@ export async function mockCoach(page) {
       : data.screening
         ? { first: 'E1' }
         : { feedback: 'Describe the release.', star: 'Result', next: 'What did you measure?' }
-    return route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } })
+    return route.fulfill({
+      json: { choices: [{ message: { content: JSON.stringify(json) } }] },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    })
   })
   const calls = []
   for (const [endpoint, json] of [
     ['8080/v1/models', { data: [{ id: 'small' }, { id: 'large' }] }],
     ['11434/api/tags', { models: [] }],
-    ['5190/health', { engine: 'qwen' }],
   ]) {
     await page.route('http://127.0.0.1:' + endpoint, (route) => {
       calls.push(endpoint)
@@ -30,7 +34,6 @@ export async function mockCoach(page) {
   await navigate(page, 'Profile')
   await page.getByText('AI settings', { exact: true }).first().click()
   const engine = page.getByLabel('Local AI engine')
-  const server = page.getByLabel('Server type')
   const save = page.getByRole('button', { name: 'Save AI settings' })
   assert.equal(await engine.inputValue(), 'off')
   assert.doesNotMatch(await page.locator('.ai-settings').innerText(), /Qwen|Download/)
@@ -39,20 +42,19 @@ export async function mockCoach(page) {
   await page.getByText(/No local chat models found/).waitFor()
   assert.ok(await save.isDisabled())
   assert.deepEqual(calls, ['11434/api/tags'])
-  await engine.selectOption('custom')
-  await server.selectOption('llama')
+  await engine.selectOption('llama')
   const model = page.getByLabel('Installed model')
   await model.waitFor()
   assert.equal(await model.inputValue(), '')
   assert.ok(await save.isDisabled())
   await model.selectOption('large')
   await page.getByText('Connected to large').waitFor()
-  await server.selectOption('qwen')
-  await page.getByText('Connected to your Shortlist helper').waitFor()
   await save.click()
   await page.getByText('AI settings saved.').waitFor()
   await page.reload()
-  assert.equal(await server.inputValue(), 'qwen')
+  assert.equal(await engine.inputValue(), 'llama')
+  await page.getByText('Connected to large').waitFor()
+  assert.equal(await model.inputValue(), 'large')
   await navigate(page, 'Today')
   await page
     .locator('.weekly-plan')

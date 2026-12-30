@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { chatReply, chatInput, mockChat } from './chat-fixture.mjs'
 import { analyze, verifyFinding } from '../client/semanticReview.ts'
 import { defaults } from '../client/aiPreferences.ts'
 import { rewrite } from '../client/resumeReview.ts'
@@ -9,24 +10,21 @@ test('analysis preserves posting excerpts, separates profile evidence and reject
     'Responsibilities\nSettle account discrepancies.\nPreferred qualifications\nTranslate research into plain language.'
   const resume = 'Alex\nExperience\n• Reconciled payments.'
   const entries = ['Briefed the board without jargon.']
-  const settings = { ...defaults, engine: 'qwen' }
+  const settings = { ...defaults, engine: 'llama', model: 'chat' }
   const signal = new AbortController().signal
   const calls = []
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
-    const body = JSON.parse(init.body)
+  mockChat(t, async (url, init) => {
+    const body = chatInput(init)
     calls.push(body)
     if (body.posting && typeof body.posting === 'object')
-      return Response.json({ J1: 'Skip', J2: 'Responsibility', J3: 'Skip', J4: 'Required' })
-    if (url.endsWith('/rank'))
-      return Response.json([
-        { resume: 2, profile: -1 },
-        { resume: 2, profile: 0 },
-      ])
-    if (body.check)
-      return Response.json({
-        answer: body.evidence === entries[0] || body.check.startsWith('Settle') ? 'Yes' : 'No',
-      })
-    return Response.json({
+      return chatReply({ J1: 'Skip', J2: 'Responsibility', J3: 'Skip', J4: 'Required' })
+    if (body.requirement)
+      return chatReply(
+        body.requirement.startsWith('Settle')
+          ? { resumeId: 'R3', profileId: 'none', rating: 'Supported', reason: 'Same duty' }
+          : { resumeId: 'none', profileId: 'P1', rating: 'Partial', reason: 'Profile only' },
+      )
+    return chatReply({
       summary: 'Briefed board members on complex findings.',
       bullet1: 'Reconciled payments for clients.',
     })

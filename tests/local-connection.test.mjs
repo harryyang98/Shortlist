@@ -73,6 +73,12 @@ test('llama.cpp lists served models and requires an explicit choice', async (t) 
   assert.deepEqual(result.models, ['small', 'large'])
   assert.equal(result.state, 'missing')
   assert.equal((await checkLocal({ ...local, model: 'large' }, signal)).state, 'ready')
+  assert.equal((await checkLocal({ ...local, model: 'removed' }, signal)).state, 'missing')
+  assert.throws(() => modelUrl({ ...defaults, engine: 'qwen' }))
+  await assert.rejects(
+    localRequest({ ...local, model: 'removed' }, modelUrl(local), { body: 'private' }),
+    /Choose a model/,
+  )
 })
 test('Ollama supports semantic review, resume selection and letter paragraphs through local chat', async (t) => {
   const answers = [

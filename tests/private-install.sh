@@ -15,7 +15,7 @@ reject() { if install_cmd "$@"; then echo "Unexpected success for $1"; exit 1; f
 install_cmd init alpha beta
 reject init alpha
 install_cmd up
-curl -fsS -D - -o /dev/null "http://127.0.0.1:$SHORTLIST_PORT/" | grep -Fi "connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:5190 http://127.0.0.1:18080;"
+curl -fsS -D - -o /dev/null "http://127.0.0.1:$SHORTLIST_PORT/" | grep -Fi "connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:18080;"
 node tests/private-probe.mjs seed
 mv "$SHORTLIST_HOME/invite-alpha" "$tmp/retired"
 install_cmd rotate alpha

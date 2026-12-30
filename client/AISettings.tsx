@@ -1,21 +1,51 @@
-import { desktop, privateAccount } from './api.ts'
+import { desktop, exchange, privateAccount } from './api.ts'
 import { Indicator, useConnection } from './Connection.tsx'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ask } from './semanticReview.ts'
 import { preferences, savePreferences, defaults, type Preferences } from './aiPreferences.ts'
 export function AISettings() {
   const [value, set] = useState(() => {
     const saved = preferences()
     return saved.engine ? saved : { ...saved, engine: 'off' }
   })
-  const choosing = value.engine === 'custom'
-  const custom = choosing || value.engine === 'llama' || value.engine === 'qwen'
-  const status = useConnection(choosing ? { ...value, engine: 'off' } : value)
+  const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState(false)
+  const probe = useRef<AbortController | null>(null)
+  useEffect(() => () => probe.current?.abort(), [])
+  const status = useConnection(value)
   const { connection: c } = status
   const active = value.engine !== 'off'
   const [message, say] = useState('')
   function update(next: Partial<Preferences>) {
+    probe.current?.abort()
     set((prev) => ({ ...prev, ...next }))
     say('')
+  }
+  async function testModel() {
+    const controller = new AbortController()
+    probe.current = controller
+    setTesting(true)
+    say('')
+    try {
+      const result = await ask(
+        { screening: 'What did you build?', sources: { E1: 'Built an internal reporting tool.' } },
+        value,
+        AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
+      )
+      if (!controller.signal.aborted)
+        say(
+          result.first === 'E1'
+            ? 'Model test passed.'
+            : 'The model missed the sample answer. Try another chat model.',
+        )
+    } catch {
+      if (!controller.signal.aborted)
+        say(
+          'Model test failed. Check that the server supports structured JSON chat completions and try again.',
+        )
+    } finally {
+      setTesting(false)
+    }
   }
   return (
     <article className="ai-settings">
@@ -25,66 +55,64 @@ export function AISettings() {
         Connection checks never send your documents.
       </p>
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
-          if (active && (status.pending || c.state !== 'ready')) return
+          if (saving || testing || (active && (status.pending || c.state !== 'ready'))) return
           try {
+            setSaving(true)
+            if (desktop)
+              await exchange('/api/v1/desktop/model', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ engine: value.engine, model: active ? value.model : '' }),
+              })
             savePreferences(value)
             window.dispatchEvent(new Event('shortlist-ai-settings'))
             say('AI settings saved.')
           } catch {
-            say('Browser storage is unavailable.')
+            say('Could not save AI settings. Try again.')
+          } finally {
+            setSaving(false)
           }
         }}
       >
         <label>
           Local AI engine
           <select
+            id="ai-engine"
             required
-            value={custom ? 'custom' : value.engine}
+            value={value.engine}
             onChange={(e) => update({ engine: e.target.value, model: '' })}
           >
             <option value="off">Off · rules only</option>
             <option value="ollama">Ollama</option>
-            <option value="custom">Custom local server</option>
+            <option value="llama">llama.cpp</option>
           </select>
         </label>
-        {custom && (
-          <label>
-            Server type
-            <select
-              required
-              value={choosing ? '' : value.engine}
-              onChange={(e) => update({ engine: e.target.value, model: '' })}
-            >
-              <option disabled value="">
-                Choose a server
-              </option>
-              <option value="llama">llama.cpp · Chat Completions</option>
-              <option value="qwen">Shortlist helper · port 5190</option>
-            </select>
-          </label>
-        )}
         {value.engine === 'off' && (
           <p>Use skill matching, saved answers and document templates. No model is contacted.</p>
         )}
         {value.engine === 'ollama' && (
           <p>Start Ollama with a local chat model on port 11434. Add or remove models in Ollama.</p>
         )}
-        {value.engine === 'qwen' && (
-          <p>
-            Use your separately installed Shortlist helper on 127.0.0.1:5190. It supplies its own
-            model.
-          </p>
-        )}
         {value.engine === 'llama' && (
           <>
             <p>
-              Use a trusted server on 127.0.0.1 that allows this app to list models and request JSON
-              chat completions. Avoid cloud proxies.
+              Run llama-server on this computer with your GGUF chat model. Use a server you trust
+              that supports structured JSON chat completions.
             </p>
             {desktop ? (
-              <p>Start llama.cpp on port 8080.</p>
+              <details>
+                <summary>How to start llama.cpp on port 8080</summary>
+                <p>
+                  In the folder containing llama-server.exe, run this command in PowerShell with the
+                  path to your model. Leave the server open, then test the connection.
+                </p>
+                <code>
+                  .\llama-server.exe -m "C:\Models\your-model.gguf" --host 127.0.0.1 --port 8080 -c
+                  8192 --parallel 1
+                </code>
+              </details>
             ) : (
               <label>
                 Local port
@@ -100,10 +128,11 @@ export function AISettings() {
             )}
           </>
         )}
-        {active && !choosing && !!c.models.length && (
+        {active && !!c.models.length && (
           <label>
             Installed model
             <select
+              id="ai-model"
               required
               value={c.models.includes(value.model) ? value.model : ''}
               onChange={(e) => update({ model: e.target.value })}
@@ -117,12 +146,12 @@ export function AISettings() {
             </select>
           </label>
         )}
-        {active && !choosing && <Indicator connection={c} />}
-        {active && !choosing && (
+        {active && <Indicator connection={c} />}
+        {active && (
           <div className="connection-actions">
             <button
               type="button"
-              disabled={status.pending}
+              disabled={testing || status.pending}
               onClick={() => {
                 say('')
                 status.retry()
@@ -130,13 +159,22 @@ export function AISettings() {
             >
               {status.pending ? 'Checking…' : 'Test connection'}
             </button>
+            {c.state === 'ready' && (
+              <button type="button" disabled={testing || status.pending} onClick={testModel}>
+                {testing ? 'Testing model…' : 'Test model'}
+              </button>
+            )}
             {c.state !== 'ready' && (
-              <button type="button" onClick={() => update({ engine: 'off' })}>
+              <button type="button" onClick={() => update({ engine: 'off', model: '' })}>
                 Continue without AI
               </button>
             )}
           </div>
         )}
+        {active && c.state === 'ready' && (
+          <p>Test model sends a fictional question and answer to the selected model.</p>
+        )}
+        <p role="status">{message}</p>
         {active && (
           <>
             <details>
@@ -185,21 +223,23 @@ export function AISettings() {
         )}
         <p>
           {desktop
-            ? 'These settings last for this window.'
+            ? 'Your model choice stays on this PC. Writing preferences last for this window.'
             : privateAccount()
               ? 'Settings expire on sign-out or reload.'
               : 'Settings stay in this browser.'}{' '}
           Shortlist never switches to a cloud service.
         </p>
         <div className="connection-actions">
-          <button disabled={active && (status.pending || c.state !== 'ready')} className="primary">
+          <button
+            disabled={saving || testing || (active && (status.pending || c.state !== 'ready'))}
+            className="primary"
+          >
             Save AI settings
           </button>{' '}
           <button type="button" onClick={() => update({ ...defaults, engine: 'off' })}>
             Reset form
           </button>
         </div>
-        <p role="status">{message}</p>
       </form>
     </article>
   )

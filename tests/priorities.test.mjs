@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { chatReply, chatInput, mockChat } from './chat-fixture.mjs'
 import { fit, compareFit } from '../client/fit.ts'
 import { researchQueries, peopleIn, directEvidence, sourceUrl } from '../client/research.ts'
 import { dailyMatches, defaults, recommend, historyIndex } from '../client/discovery.ts'
@@ -37,14 +38,14 @@ test('single-bullet rewrite isolates one passage even outside the top six', asyn
     body + Array.from({ length: 8 }, (_, i) => '\n- Maintained service ' + i + '.').join('')
   const target = passages(full, posting, [], undefined, true).at(-1)
   let calls = 0
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
+  mockChat(t, async (url, init) => {
     calls++
-    const data = JSON.parse(init.body)
+    const data = chatInput(init)
     assert.deepEqual(data.passages, { bullet1: target.original })
     assert.ok(
       !init.body.includes('private example') && !init.body.includes('Developed SQL reports'),
     )
-    return Response.json({ bullet1: 'Maintained the service 7.' })
+    return chatReply({ bullet1: 'Maintained the service 7.' })
   })
   const [p] = await rewrite(
     full,
@@ -52,7 +53,7 @@ test('single-bullet rewrite isolates one passage even outside the top six', asyn
     posting,
     ['private example'],
     new AbortController().signal,
-    { ...settings, engine: 'qwen' },
+    { ...settings, engine: 'llama', model: 'chat' },
     [],
     undefined,
     target.start,

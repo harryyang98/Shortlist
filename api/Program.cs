@@ -85,7 +85,7 @@ StageSettings.Map(app, rows);
 var llamaPort = builder.Configuration.GetValue<int?>("SHORTLIST_LLAMA_PORT") ?? 8080;
 if (llamaPort is < 1024 or > 65535)
     throw new InvalidOperationException("SHORTLIST_LLAMA_PORT must be between 1024 and 65535.");
-var connections = $"connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:5190 http://127.0.0.1:{llamaPort}";
+var connections = $"connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:{llamaPort}";
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>

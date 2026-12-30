@@ -13,4 +13,4 @@ if ($process.ExitCode) {
     Get-Content "$env:TEMP\Shortlist-self-test.log" -ErrorAction SilentlyContinue
     throw 'The desktop test failed.'
 }
-Write-Output 'Installer, private API, encrypted resume, snapshot restore and WebView2 login passed.'
+Write-Output 'Installer, private API, encrypted resume, snapshot restore WebView2 login and local model setup passed.'

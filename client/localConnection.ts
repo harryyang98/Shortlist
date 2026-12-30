@@ -1,6 +1,24 @@
 import { modelUrl, type Preferences } from './aiPreferences.ts'
 const base = 'http://127.0.0.1:11434/api/'
 const local = { credentials: 'omit', redirect: 'error', cache: 'no-store' } as const
+
+export function objectSchema(properties: Record<string, unknown>) {
+  return {
+    type: 'object',
+    properties,
+    required: Object.keys(properties),
+    additionalProperties: false,
+  }
+}
+
+export function responseFormat(settings: Preferences, properties: Record<string, unknown>) {
+  return settings.engine === 'llama'
+    ? {
+        type: 'json_schema',
+        json_schema: { name: 'answer', strict: true, schema: objectSchema(properties) },
+      }
+    : { type: 'json_object' }
+}
 type Model = {
   name: string
   remote_host?: string
@@ -42,10 +60,14 @@ async function verifyModel(model: string, signal: AbortSignal) {
 }
 // Validate on every request, even if the model was replaced after setup.
 export async function localRequest(settings: Preferences, url: string, init: RequestInit) {
-  if (settings.engine === 'ollama') {
-    const signal = AbortSignal.timeout(8000)
-    await verifyModel(settings.model, init.signal ? AbortSignal.any([init.signal, signal]) : signal)
-    if (url !== modelUrl(settings)) throw Error('Invalid local endpoint.')
+  if (url !== modelUrl(settings) || !settings.model.trim())
+    throw Error('Choose a local model in AI settings first.')
+  const timeout = AbortSignal.timeout(8000)
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
+  if (settings.engine === 'ollama') await verifyModel(settings.model, signal)
+  else {
+    const connection = await checkLocal(settings, signal)
+    if (connection.state !== 'ready') throw Error(connection.message)
   }
   return fetch(url, { ...init, ...local })
 }
@@ -79,9 +101,6 @@ export async function checkLocal(s: Preferences, signal: AbortSignal): Promise<C
           'Could not verify this local chat model. Try another model or update Ollama.',
         )
       }
-    } else if (s.engine === 'qwen') {
-      const r = await fetch(modelUrl(s).replace('/rewrite', '/health'), { ...local, signal })
-      if (!r.ok || (await r.json()).engine !== 'qwen') throw Error()
     } else {
       const r = await fetch(modelUrl(s).replace('/chat/completions', '/models'), {
         ...local,
@@ -96,18 +115,11 @@ export async function checkLocal(s: Preferences, signal: AbortSignal): Promise<C
       if (!models.length) return result('missing', 'Load a model in llama.cpp and test again.')
       if (!models.includes(s.model)) return result('missing', 'Choose a model served by llama.cpp.')
     }
-    return result(
-      'ready',
-      'Connected to ' + (s.engine === 'qwen' ? 'your Shortlist helper' : s.model),
-    )
+    return result('ready', 'Connected to ' + s.model)
   } catch {
     return result(
       'offline',
-      s.engine === 'ollama'
-        ? 'Ollama is unavailable'
-        : s.engine === 'qwen'
-          ? 'Shortlist helper is unavailable'
-          : 'Cannot reach llama.cpp',
+      s.engine === 'ollama' ? 'Ollama is unavailable' : 'Cannot reach llama.cpp',
     )
   }
 }

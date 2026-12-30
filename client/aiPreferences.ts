@@ -22,6 +22,7 @@ export function preferences(): Preferences {
   if (session) return { ...session }
   try {
     const data = JSON.parse(localStorage.getItem(settingsKey) ?? '{}')
+    if (!['off', 'ollama', 'llama'].includes(data.engine)) return defaults
     return { ...defaults, ...data }
   } catch {
     return defaults
@@ -29,7 +30,6 @@ export function preferences(): Preferences {
 }
 export function modelUrl(settings: Preferences) {
   if (settings.engine === 'ollama') return 'http://127.0.0.1:11434/v1/chat/completions'
-  if (settings.engine === 'qwen') return 'http://127.0.0.1:5190/rewrite'
   if (
     settings.engine === 'llama' &&
     Number.isInteger(settings.port) &&
