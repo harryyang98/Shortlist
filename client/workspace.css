@@ -2340,6 +2340,50 @@ main[data-page='today'] > .sample-note {
 .ai-settings code {
   overflow-wrap: anywhere;
 }
+.model-finder {
+  max-width: 710px;
+  margin-block: 16px;
+}
+.model-finder .connection-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--brand);
+}
+.model-results {
+  margin-top: 14px;
+  background: var(--wash);
+  padding: 0 16px 12px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.model-results section {
+  padding-block: 12px;
+}
+.model-results section + section {
+  border-top: 1px solid var(--edge);
+}
+.model-results p {
+  margin: 5px 0 0;
+}
+.model-results code {
+  display: block;
+  user-select: all;
+  margin-top: 8px;
+}
+.model-results section button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  margin: 6px 0 0;
+  text-align: left;
+}
+.model-results strong {
+  flex: none;
+  color: var(--brand);
+}
 
 .ai-review .letter-sources {
   margin: 16px 0;

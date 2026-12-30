@@ -15,10 +15,16 @@ Keep the server running while using AI. After restarting your computer, start th
 
 ## Choose and verify the model
 
-1. Open **Profile → AI settings** and select the server you started.
-2. Select a model from **Installed model**. Use **Test connection** to refresh the list after changing servers or models.
+1. Open **Profile → AI settings → Find models**. Shortlist checks both local servers. You can still choose the engine manually.
+2. Select **Use model** next to the model you want. Selecting a result fills in the engine and model. It only takes effect after saving.
 3. Choose **Test model**. It sends a fictional question and one sample answer to check structured output. It sends no personal documents.
 4. Choose **Save AI settings**. To disconnect, choose **Off · rules only** and save.
+
+### Browse for GGUF
+
+Choose **Browse for GGUF** to check a file you already have. Shortlist reads the header locally. It does not upload the file or scan other folders. On Windows an exact file path match identifies a model already served by llama.cpp. Otherwise check the list for an alias, or use the displayed PowerShell command in the llama-server folder. Stop any existing server on the same port before restarting it. Browsers hide the full path, so use the path on your computer. Choose **Find models** again once the server is ready. A GGUF header alone cannot confirm chat compatibility.
+
+### Saved choices
 
 Windows remembers your engine and model ID in your private desktop folder. Some servers use the model file path as the ID. Writing preferences last for this window. Private web settings expire on sign-out or reload. Demo settings stay in the browser.
 

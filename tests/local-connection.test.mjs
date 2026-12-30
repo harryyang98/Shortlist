@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkLocal, localRequest } from '../client/localConnection.ts'
+import { checkLocal, findModels, localRequest } from '../client/localConnection.ts'
 import { modelUrl, defaults } from '../client/aiPreferences.ts'
 import { writeLetter } from '../client/coverLetterAI.ts'
 import { rewrite } from '../client/resumeReview.ts'
@@ -14,6 +14,38 @@ const model = {
   model_info: { 'general.architecture': 'qwen2' },
 }
 const signal = new AbortController().signal
+test('Find models queries both local catalogs without sending data or mixing providers', async (t) => {
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    requests.push([url, init.body])
+    return url.endsWith('/tags')
+      ? Response.json({
+          models: [model, model, { ...model, name: 'remote', remote_host: 'remote' }],
+        })
+      : Response.json({ data: [{ id: modelName }, { id: 'other' }] })
+  })
+  const results = await findModels(18080, signal)
+  assert.deepEqual(requests, [
+    ['http://127.0.0.1:11434/api/tags', undefined],
+    ['http://127.0.0.1:18080/v1/models', undefined],
+  ])
+  assert.deepEqual(
+    results.map((r) => [r.engine, r.models]),
+    [
+      ['ollama', [modelName]],
+      ['llama', [modelName, 'other']],
+    ],
+  )
+})
+test('a stopped server leaves the other catalog available', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/tags')) throw Error('offline')
+    return Response.json({ data: [{ id: 'served' }] })
+  })
+  const [ollama, llama] = await findModels(8080, signal)
+  assert.equal(ollama.state, 'offline')
+  assert.deepEqual(llama.models, ['served'])
+})
 test('checks only local metadata and excludes remote and embedding models', async (t) => {
   const seen = []
   t.mock.method(globalThis, 'fetch', async (url, init) => {

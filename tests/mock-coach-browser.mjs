@@ -42,12 +42,28 @@ export async function mockCoach(page) {
   await page.getByText(/No local chat models found/).waitFor()
   assert.ok(await save.isDisabled())
   assert.deepEqual(calls, ['11434/api/tags'])
-  await engine.selectOption('llama')
+  await engine.selectOption('off')
+  await page.getByRole('button', { name: 'Find models' }).click()
+  const results = page.getByRole('region', { name: 'Local model results' })
+  await results.getByText('small', { exact: true }).waitFor()
+  assert.equal(await engine.inputValue(), 'off')
+  const file = page.getByLabel('GGUF file')
+  await file.setInputFiles({
+    name: 'bad.gguf',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.alloc(32),
+  })
+  await page.getByText(/readable .gguf model file/).waitFor()
+  await file.setInputFiles({
+    name: 'my chat.gguf',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('GGUF' + '0'.repeat(32)),
+  })
+  await results.getByText('my chat.gguf', { exact: true }).waitFor()
+  assert.equal(await engine.inputValue(), 'off')
+  await results.getByRole('button', { name: /large.*Use model/ }).click()
   const model = page.getByLabel('Installed model')
-  await model.waitFor()
-  assert.equal(await model.inputValue(), '')
-  assert.ok(await save.isDisabled())
-  await model.selectOption('large')
+  assert.equal(await engine.inputValue(), 'llama')
   await page.getByText('Connected to large').waitFor()
   await save.click()
   await page.getByText('AI settings saved.').waitFor()
