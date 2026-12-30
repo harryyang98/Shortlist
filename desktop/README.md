@@ -1,0 +1,34 @@
+# Shortlist for Windows
+
+Run the x64 installer and open **Shortlist** from the desktop or Start menu. Windows may warn that this preview is unsigned. Only use a trusted build. No administrator rights, Docker, .NET SDK, access key or database setup are required. Windows 11 x64 is recommended. If Microsoft Edge WebView2 is missing, the first launch uses Microsoft's signed Evergreen bootstrapper and needs internet access.
+
+## Personal board
+
+The desktop app uses the current Windows account. Lock Windows before leaving the PC. A new Windows user gets an empty board. Open **Profile** and **Documents** to add targets and a résumé, then use **Discover** to save ranking preferences. Saved data is available offline. The Canadian remote feed and employer watches refresh when due while the app runs. External job links open in your default browser. Applying and messaging stay manual.
+
+On the first run, a compatible existing installation in `%LOCALAPPDATA%\Shortlist\personal` is copied once. Shut down its local server and PostgreSQL first. The app refuses to copy a running database. The original is kept intact. Later edits are independent. Use the **Shortlist** icon for the new board. Opening it starts a private PostgreSQL 17 cluster, an in-process API on a dynamic loopback port and a WebView2 window. Only local API requests in that window get the owner credential. Closing the window stops the services.
+
+## Backups and recovery
+
+Save your edits, then choose **Shortlist → Back up and exit**. The app closes the database and snapshots its files, key ring and Windows-protected credentials. Use **Restore Shortlist** in the Start menu while the app is closed and select a dated folder. Restoring retains a copy of the previous board. Test recovery before relying on it.
+
+The board and snapshots stay under `%LOCALAPPDATA%\Shortlist\desktop`. They are separate from program files and survive upgrades and uninstall. These local snapshots are tied to this Windows user and machine through DPAPI. They do not protect against disk loss. Application data is not fully encrypted at rest. Private account exports are readable JSON and require secure storage. An export is not a full database restore.
+
+## Building and distribution
+
+From a clean checkout of the desktop branch on x64 Windows, use PowerShell 7.4+, .NET 10 SDK and Node 24.
+
+```powershell
+./desktop/build.ps1
+./desktop/test-install.ps1
+```
+
+The build downloads pinned PostgreSQL and Inno Setup versions and verifies the Microsoft bootstrapper signature. The compiler is installed in the ignored build directory. The test installs the real package on a clean user account, creates only temporary board data, verifies anonymous rejection, saves encrypted résumé versions, restores a snapshot, then checks the embedded My board view. To repeat on an installed machine run the installed executable with `--self-test`.
+
+Windows CI uploads a versioned setup executable and SHA-256 file as **Shortlist-Windows-x64**. To prepare a release, bump Version in Shortlist.Windows.csproj, merge into **desktop** after checks pass and use the Windows artifacts from that merged commit. Run the following in the downloaded artifact folder with the merged commit SHA. Review the draft before publishing. Only distribute the installer and checksum. Never include a personal data folder.
+
+```powershell
+gh release create windows-v0.1.0 ./Shortlist-0.1.0-win-x64.exe ./Shortlist-0.1.0-win-x64.exe.sha256 --repo harryyang98/Shortlist --target <merged-desktop-sha> --draft --title "Shortlist for Windows 0.1.0" --generate-notes
+```
+
+**Shortlist → Check for updates** opens GitHub Releases. Close the app and run a newer installer to update it in place. Updates are manual. The Pages deployment stays on main.

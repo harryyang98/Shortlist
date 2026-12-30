@@ -1,5 +1,7 @@
 # Shortlist
 
+**Windows desktop edition** · [Install, back up, restore and package Shortlist](desktop/README.md). This branch tracks the Windows app. The website stays on `main`.
+
 Track job applications across hiring cycles, spot repeat postings, and check company reapplication dates.
 
 [Try the public demo](https://harryyang98.github.io/Shortlist/) · [Build checks](https://github.com/harryyang98/Shortlist/actions)

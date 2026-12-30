@@ -25,6 +25,9 @@ export class BoardFieldError extends Error {
 
 export class AccessRequired extends Error {}
 let session = new AbortController()
+export const desktop =
+  typeof window !== 'undefined' &&
+  (window as Window & { shortlistDesktop?: boolean }).shortlistDesktop === true
 let access = ''
 export const sessionEnded = 'shortlist:session-ended'
 export function setAccessKey(value: string) {
@@ -34,7 +37,7 @@ export function setAccessKey(value: string) {
   resetAISettings(Boolean(value))
 }
 export function privateAccount() {
-  return Boolean(access)
+  return desktop || Boolean(access)
 }
 
 export async function exchange(path: string, options: RequestInit = {}) {
