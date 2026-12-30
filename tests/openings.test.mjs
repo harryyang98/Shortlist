@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFit } from '../client/jobFit.ts'
 import {
   dailyMatches,
   defaults,
@@ -42,6 +43,39 @@ test('job refresh distinguishes cached, new and failed sources and excludes manu
 })
 const rank = (p = defaults, jobs = [], dates = new Map()) =>
   recommend(listing, p, historyIndex(jobs, 'React'), dates)
+test('AI picks prioritize fit and reject level mismatches even with perfect keyword overlap', () => {
+  const evidence = {
+    experience: 10,
+    skills: 10,
+    direction: 10,
+    industry: 10,
+    seniority: 10,
+    reason: 'Experience building APIs matches the role.',
+    gap: 'Check leadership scope.',
+  }
+  const lead = {
+    ...rank(),
+    job: { ...rank().job, role: 'Data Platform Enablement Lead' },
+    fit: readFit({ ...evidence, seniority: 4 }),
+  }
+  assert.equal(lead.fit.score, 85)
+  const strong = {
+    ...rank(),
+    score: 0,
+    listing: { ...listing, first: '2026-12-28' },
+    fit: readFit(evidence),
+  }
+  const newer = { ...rank(), fit: readFit({ ...evidence, experience: 8 }) }
+  assert.deepEqual(dailyMatches([lead, newer, strong, { ...rank(), fit: null }], today), [
+    strong,
+    newer,
+  ])
+  for (const flag of ['reviewRequired', 'excluded', 'tracked', 'until'])
+    assert.deepEqual(dailyMatches([{ ...strong, [flag]: true }], today), [])
+  assert.equal(readFit({ ...evidence, direction: 4 }).strong, false)
+  assert.throws(() => readFit({ ...evidence, gap: '' }))
+  assert.throws(() => readFit({ ...evidence, skills: 11 }))
+})
 test('ranking separates leads from tracked applications and checks distinct currencies', () => {
   const result = rank({ ...defaults, cad: '100000' })
   assert.equal(result.job.stage, 'Saved')

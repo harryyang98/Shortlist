@@ -64,7 +64,13 @@ export function AISettings() {
   }
   return (
     <article className="ai-settings">
-      <h3>Local AI for your documents</h3>
+      <h3>Local AI for your documents{desktop && ' and job matches'}</h3>
+      {desktop && (
+        <p>
+          When AI ranking is enabled in Discover, your saved model automatically compares postings
+          with your career profile and selected résumé.
+        </p>
+      )}
       <p>
         Find models from Ollama and llama.cpp or choose a GGUF file on this computer. Discovery
         checks local servers without sending your documents.

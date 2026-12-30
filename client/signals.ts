@@ -41,7 +41,7 @@ export function learn(items: ApplicationRow[], matches: Match[], feedback: Recor
   }
   for (const m of matches) {
     const value = feedback[identity(m)]
-    if (value === 'hidden') record(m.job, 'dismissed', -2)
+    if (value && value !== 'favorite') record(m.job, 'dismissed', -2)
     else if (value === 'favorite' && !m.tracked) record(m.job, 'favorite', 1)
   }
   return scores

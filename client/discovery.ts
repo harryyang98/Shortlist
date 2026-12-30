@@ -1,4 +1,5 @@
 import { localMatch, requiredGaps } from './match.ts'
+import type { Fit } from './jobFit.ts'
 import { sourceNotes } from './posting.ts'
 import { agenda, upcoming } from './agenda.ts'
 import { dayOf, postingKey } from './openingGroups.ts'
@@ -231,6 +232,7 @@ export function recommend(
   return {
     listing,
     adjustment: 0,
+    fit: undefined as Fit | null | undefined,
     patterns: [] as string[],
     job,
     tracked,
@@ -253,7 +255,7 @@ function eligibleMatch(r: ReturnType<typeof recommend>, today: string) {
     !r.excluded &&
     !r.reviewRequired &&
     (!end || end >= today) &&
-    r.score >= 5
+    (r.fit === undefined ? r.score >= 5 : r.fit?.strong === true)
   )
 }
 export const alertTypes = ['New matches', 'Interviews', 'Follow-ups', 'Cooldowns', 'Deadlines']
@@ -341,6 +343,7 @@ export function dailyMatches(ranked: ReturnType<typeof recommend>[], today: stri
     )
     .sort(
       (a, b) =>
+        (b.fit?.score ?? 0) - (a.fit?.score ?? 0) ||
         Number(dayOf(b.listing.first) === today) - Number(dayOf(a.listing.first) === today) ||
         orderScore(b) - orderScore(a) ||
         b.listing.first.localeCompare(a.listing.first) ||

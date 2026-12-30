@@ -63,7 +63,8 @@ static class Career
                     _ => false
                 })),
             "stories" => Records<Story>(fields, q=>Required(q.Question,300) && Text(q.Skill,100) && Text(q.Situation,750) && Text(q.Task,750) && Text(q.Action,750) && Text(q.Result,750)),
-            "feedback" => fields.Count <= 500 && fields.All(p => p.Key.Length is > 0 and <= 4096 && p.Value is "hidden" or "favorite"),
+            "feedback" => fields.Count <= 500 && fields.All(p => p.Key.Length is > 0 and <= 4096 && p.Value is "hidden" or "favorite" or "Wrong seniority" or "Wrong role" or "Wrong skills"),
+            "jobRanking" => fields.Count == 1 && fields.TryGetValue("enabled", out var enabled) && enabled is "yes" or "no",
             "personalization" => fields.Count==1 && fields.TryGetValue("mode",out var mode) && mode is "Off" or "Light" or "Standard",
             "goals" => fields.Count == 2 && fields.All(p => (p.Key is "applications" or "messages") &&
                 int.TryParse(p.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var target) &&

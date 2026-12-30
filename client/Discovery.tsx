@@ -5,6 +5,7 @@ import { Market } from './Market.tsx'
 import { useCareer } from './Career.tsx'
 import { adapt } from './signals.ts'
 import { personalize } from './feedback.ts'
+import { useJobRanking } from './useJobRanking.ts'
 import { Calendar } from './Calendar.tsx'
 import { PostingImport } from './Intake.tsx'
 import { Today } from './Today.tsx'
@@ -248,10 +249,22 @@ export function Discovery({
   }, [openings, jobs, p, dates, resume, versions, today])
   const mode = career.data.personalization?.values.mode ?? 'Off'
   const feedback = career.data.feedback?.values
-  const { hidden, ranked } = useMemo(
+  const { hidden, ranked: baseline } = useMemo(
     () => personalize(adapt(results, items, feedback ?? {}, mode), feedback ?? {}),
     [results, items, feedback, mode],
   )
+  const enabled = desktop && !demo && career.data.jobRanking?.values.enabled !== 'no'
+  const ai = useJobRanking(
+    baseline,
+    hidden,
+    feedback,
+    p,
+    profile,
+    versions.find((v) => v.id === resume)?.body ?? '',
+    enabled,
+    !!(selected && loadedAt !== stamp) || (!profile && career.busy) || !data,
+  )
+  const ranked = ai.ranked
   const extra = careerEvents(career.data)
   const notices = reminders(items, ranked, p, today)
   return (
@@ -260,6 +273,7 @@ export function Discovery({
         <Today
           {...{ items, ranked, today, busy, details, review, extra, quick }}
           feed={error || (!data ? 'Checking sources…' : '')}
+          ranking={ai.active ? ai.status : ''}
         />
       )}
       <Calendar
@@ -291,6 +305,39 @@ export function Discovery({
               {refreshing ? 'Refreshing jobs…' : 'Refresh jobs'}
             </button>
             <p role="status">{refreshing ? 'Checking job sources…' : report}</p>
+            <label>
+              <input
+                type="checkbox"
+                checked={enabled}
+                disabled={career.busy}
+                onChange={(e) =>
+                  void career.save('jobRanking', { enabled: e.target.checked ? 'yes' : 'no' })
+                }
+              />
+              Rank jobs with local AI
+            </label>
+            <p>
+              {enabled ? ai.status : 'Using keyword ranking.'} <a href="#profile/ai">AI settings</a>
+            </p>
+            {enabled && ai.failure && <button onClick={ai.retry}>Retry AI ranking</button>}
+            {enabled && ai.cacheError && (
+              <p>Could not save AI results. They may need to be recalculated.</p>
+            )}
+            {enabled && (
+              <details>
+                <summary>How AI ranks jobs</summary>
+                <p>
+                  Your selected model compares job postings with excerpts from your profile and
+                  selected résumé, ranking preferences and dismissal reasons. Windows protects
+                  cached results for your account.
+                </p>
+                <p>
+                  Experience counts for 30%, skills 25%, seniority 25%, career direction 15% and
+                  industry 5%. Strong matches need 75/100 and at least 6/10 for both seniority and
+                  direction. Check the original posting before applying.
+                </p>
+              </details>
+            )}
           </div>
         )}
         <p>
@@ -334,12 +381,12 @@ export function Discovery({
             Saved immediately. Shared title words and skills from saved jobs, applications,
             interviews and favorites move similar openings up. Dismissals move them down. Light
             adjusts order by up to one point, Standard by up to three. Only current listings
-            contribute favorite and dismissal signals. Your eligibility checks and five-point
-            minimum always use the original score.
+            contribute favorite and dismissal signals. These adjustments affect keyword order and
+            break AI score ties. Required checks always apply.
           </p>
           <p>
-            Ranking uses the fields below and your selected resume. Profile changes never overwrite
-            these settings automatically.
+            Ranking uses the fields below and your selected resume. AI also uses your career
+            profile.
           </p>
           {profile ? (
             <>
@@ -509,6 +556,7 @@ export function Discovery({
           </details>
         )}
         <DiscoveryResults
+          ai={ai.active}
           prepare={(job, expires) => startPreparation(job, expires, resume)}
           version={versions.find((v) => v.id === resume)}
           details={details}
