@@ -1,5 +1,6 @@
 import { ReadyToApply } from './ReadyToApply.tsx'
 import { LinkedRecords } from './LinkedRecords.tsx'
+import { FollowUpDraft } from './FollowUpDraft.tsx'
 import { CommunicationLog } from './CommunicationLog.tsx'
 import { planFor } from './actions.ts'
 import { submission } from './tracking.ts'
@@ -71,20 +72,29 @@ export function Details({
   const name = useStageName()
   const kind = kindOf(job.stage)
   const ref = useRef<HTMLDialogElement>(null)
+  const focusDraft = focusEvent?.kind === 'Follow-up' && focusEvent.round === undefined
   useEffect(() => {
     if (!focusEvent) return
-    const selector =
-      focusEvent.round !== undefined
-        ? '[data-interview]'
-        : focusEvent.task !== undefined
-          ? '[data-task]'
-          : focusEvent.kind === 'Deadline'
-            ? 'input[name=submitted]'
-            : '#reapply-heading'
+    const selector = focusDraft
+      ? '.follow-draft summary'
+      : focusEvent.practice
+        ? '.round .prep > summary'
+        : focusEvent.round !== undefined
+          ? '[data-interview]'
+          : focusEvent.task !== undefined
+            ? '[data-task]'
+            : focusEvent.kind === 'Deadline'
+              ? 'input[name=submitted]'
+              : '#reapply-heading'
     const el =
       ref.current?.querySelectorAll<HTMLElement>(selector)[focusEvent.round ?? focusEvent.task ?? 0]
+    if (el && (focusEvent.practice || focusDraft)) {
+      const panel = el.closest('details')
+      if (panel) panel.open = true
+      el.focus({ preventScroll: true })
+    }
     el?.scrollIntoView({ block: 'center' })
-  }, [focusEvent])
+  }, [focusEvent, focusDraft])
   const initial = planFor(row)
   const [plan, set] = useState<Plan>(initial)
   const today = useLocalDay()
@@ -316,6 +326,7 @@ export function Details({
               </p>
             </details>
             <Submission row={row} plan={plan} set={set} personal={personal} />
+            <FollowUpDraft row={row} plan={plan} set={set} today={today} open={focusDraft} />
             <CommunicationLog job={job} plan={plan} set={set} today={today} />
             <Tasks tasks={plan.tasks} today={today} change={(tasks) => set({ ...plan, tasks })} />
             <header>

@@ -1,3 +1,4 @@
+import { InterviewCoach } from './InterviewCoach.tsx'
 import { useState } from 'react'
 import { hits } from './rules.ts'
 import { requirements, practice as exercise } from './skillDemand.ts'
@@ -43,6 +44,14 @@ export function InterviewPrep({
   return (
     <details className="prep">
       <summary>Interview prep and debrief</summary>
+      <InterviewCoach
+        key={round.kind}
+        jd={jd}
+        kind={round.kind}
+        practice={practice}
+        notes={round.notes}
+        edit={edit}
+      />
       <div className="prompt">
         <h4>{round.kind} · Practice a question</h4>
         <label>

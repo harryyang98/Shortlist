@@ -100,20 +100,6 @@ export function CommunicationLog({
       >
         Add follow-up task
       </button>
-      <label>
-        Follow-up draft · copy and edit before sending
-        <textarea
-          readOnly
-          rows={4}
-          value={
-            'Hello, I’m following up on my application for ' +
-            job.role +
-            ' at ' +
-            job.company +
-            '. Could you share any updates on next steps? Thank you.'
-          }
-        />
-      </label>
     </details>
   )
 }

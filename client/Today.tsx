@@ -13,6 +13,7 @@ import {
   BookOpen,
   ChevronRight,
 } from 'lucide-react'
+import { WeeklyPlan } from './WeeklyPlan.tsx'
 import { kindOf } from './stages.ts'
 import { shiftDay, agenda, upcoming, type Match, type EventItem } from './agenda.ts'
 import { dailyMatches } from './discovery.ts'
@@ -137,7 +138,7 @@ export function EventList({
   )
 }
 export function Today(props: ScheduleProps & { feed: string }) {
-  const { items, ranked, today, review, busy, feed } = props
+  const { items, ranked, today, review, busy, feed, details } = props
   const events = upcoming(agenda(items, ranked, props.extra), today)
   const active = items.filter((r) =>
     ['Applied', 'Interview', 'Offer'].includes(kindOf(r.job.stage)),
@@ -257,6 +258,7 @@ export function Today(props: ScheduleProps & { feed: string }) {
           </a>
         </article>
       </section>
+      {items.length > 0 && <WeeklyPlan {...{ items, today, busy, details, events }} />}
       <article className={items.length ? 'start' : 'start first-job'}>
         <details open={!items.length}>
           <summary>

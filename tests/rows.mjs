@@ -137,6 +137,24 @@ if (process.argv[2] === 'projected') {
       204,
     )
   await disposableOrigin()
+  const resumes = origin + '/api/v1/resumes'
+  const versionResponse = await send(resumes, 'POST', {
+    name: 'Preparation test',
+    body: 'Built Python pipelines.',
+  })
+  assert.equal(versionResponse.status, 200)
+  const resumeId = (await versionResponse.json()).id
+  const prepared = await send(path + '?deadline=2027-12-01&resume=' + resumeId, 'POST', job)
+  assert.equal(prepared.status, 201)
+  const application = await prepared.json()
+  assert.equal(application.resumeId, resumeId)
+  assert.equal(application.deadline, '2027-12-01')
+  assert.equal(application.submitted, null)
+  assert.equal(application.packets.length, 0)
+  assert.equal((await send(path + '/' + application.id, 'DELETE', undefined, tag)).status, 204)
+  assert.equal((await send(resumes + '/' + resumeId, 'DELETE')).status, 204)
+  assert.equal((await send(path + '?resume=' + resumeId, 'POST', job)).status, 409)
+  await disposableOrigin()
   const create = await send(path, 'POST', job)
   assert.equal(create.status, 201)
   assert.equal(create.headers.get('etag'), tag)

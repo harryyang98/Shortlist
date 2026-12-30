@@ -1,5 +1,6 @@
 import { zipSync, strToU8 } from 'fflate'
 import { navigate } from './tests/navigate.mjs'
+import { audit } from './tests/job-search-browser.mjs'
 import { checkStages } from './tests/stages-browser.mjs'
 import { checkFavicon } from './tests/favicon.mjs'
 import { chromium } from 'playwright-core'
@@ -560,6 +561,8 @@ try {
       .querySelector('.documents textarea[maxlength="50000"]')
       ?.value.includes('Hello hiring team'),
   )
+  await page.reload()
+  await audit(page)
   assert.deepEqual(errors, [])
   assert.ok(requests.every((path) => path.startsWith('/Shortlist/') && !path.includes('/api/')))
 } finally {

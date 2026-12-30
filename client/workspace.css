@@ -2825,3 +2825,104 @@ main[data-page='today'] > .sample-note {
     text-align: right;
   }
 }
+
+.opening > .daily .prepare-opening {
+  background: var(--soft);
+  color: var(--brand);
+  font-weight: 650;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.detail .coach select {
+  max-width: 100%;
+  min-width: 0;
+}
+.detail .coach blockquote {
+  margin: 12px 0;
+  border-left: 3px solid var(--brand);
+  padding-left: 12px;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.follow-draft textarea {
+  min-height: 180px;
+}
+.follow-draft button {
+  margin-right: 8px;
+}
+.weekly-plan {
+  margin-block: var(--space);
+}
+.week-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: var(--space);
+  margin-top: 16px;
+}
+.week-columns table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.week-columns caption {
+  text-align: left;
+  color: var(--muted);
+  padding-bottom: 8px;
+}
+.week-columns th,
+.week-columns td {
+  padding: 10px 5px;
+  border-bottom: 1px solid var(--edge);
+  text-align: right;
+}
+.week-columns th:first-child {
+  text-align: left;
+  padding-left: 0;
+  font-weight: 550;
+}
+.week-columns thead th {
+  font-size: 12px;
+  color: var(--muted);
+}
+.week-columns td:last-child {
+  font-weight: 700;
+  color: var(--brand);
+}
+.week-columns h3 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+.week-columns h3:not(:first-child) {
+  margin-top: 20px;
+}
+.week-columns button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  box-shadow: none;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--edge);
+  padding: 11px 6px;
+  overflow-wrap: anywhere;
+  color: var(--brand);
+}
+.week-columns button:hover {
+  background: var(--wash);
+}
+.week-columns small {
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  display: block;
+  color: var(--muted);
+  font-weight: 450;
+  font-size: 12px;
+  margin-top: 4px;
+}
+@media (max-width: 760px) {
+  .week-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
