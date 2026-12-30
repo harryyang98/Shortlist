@@ -26,6 +26,12 @@ export function FitReview({
       {report && (
         <>
           <h4>{hold || report.advice}</h4>
+          {report.incomplete && (
+            <p>
+              This posting is incomplete or combines several duties. Check the original listing for
+              requirements that could not be assessed.
+            </p>
+          )}
           <p>
             {body.trim()
               ? resume.trim()

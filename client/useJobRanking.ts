@@ -32,7 +32,7 @@ export function useJobRanking(
 ) {
   const [model, select] = useState(preferences)
   const [attempt, retry] = useState(0)
-  const [failure, fail] = useState(false)
+  const [failure, fail] = useState('')
   const [cacheError, warn] = useState(false)
   const cache = useRef<Promise<Cache> | null>(null)
   const writes = useRef(Promise.resolve())
@@ -65,7 +65,7 @@ export function useJobRanking(
   }, [active, loading, background, profile, resume, p, hidden, flags, ranked, model, attempt])
   const [results, setResults] = useState<{ plan: typeof plan; scores: Map<Match, Fit> }>()
   useEffect(() => {
-    fail(false)
+    fail('')
     if (!plan || !plan.jobs.length) return
     const controller = new AbortController()
     const { signal } = controller
@@ -79,7 +79,7 @@ export function useJobRanking(
       const saved = await cache.current
       const scope = await fitKey(
         JSON.stringify([
-          'job-fit-v1',
+          'job-fit-v2',
           model.engine,
           model.port,
           model.model,
@@ -105,6 +105,7 @@ export function useJobRanking(
       signal.throwIfAborted()
       publish()
       let failures = 0
+      let lastError = ''
       for (const { match, key } of pending) {
         signal.throwIfAborted()
         const { role, company, jd } = match.job
@@ -119,8 +120,14 @@ export function useJobRanking(
             model,
             AbortSignal.any([signal, AbortSignal.timeout(90000)]),
           )
-        } catch {
+        } catch (error) {
           signal.throwIfAborted()
+          lastError =
+            error instanceof DOMException && error.name === 'TimeoutError'
+              ? 'The model took over 90 seconds to respond.'
+              : error instanceof Error && error.message.startsWith('Model ')
+                ? error.message
+                : 'Check the selected model and local server in AI settings.'
           if (++failures >= 3) break
           continue
         }
@@ -142,12 +149,12 @@ export function useJobRanking(
           })
           .catch(() => warn(true))
       }
-      if (scores.size < queue.jobs.length) fail(true)
+      if (scores.size < queue.jobs.length) fail(lastError)
     }
     const timer = setTimeout(
       () =>
         void run(plan).catch(() => {
-          if (!signal.aborted) fail(true)
+          if (!signal.aborted) fail('Could not prepare the job data.')
         }),
       650,
     )
@@ -183,7 +190,7 @@ export function useJobRanking(
           : !background
             ? 'Add experience or skills to your profile, or select a résumé for AI matching.'
             : failure
-              ? `Reviewed ${count} of ${total}. Check your local model and retry. Unreviewed jobs stay in All openings.`
+              ? `Reviewed ${count} of ${total}. ${failure} Unreviewed jobs stay in All openings.`
               : count < total
                 ? `${model.model} · Reviewing jobs · ${count} of ${total}`
                 : `${model.model} · ${count} reviewed · ${sorted.filter((m) => m.fit?.strong).length} strong matches`

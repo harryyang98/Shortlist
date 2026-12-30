@@ -22,6 +22,17 @@ const job = {
   notes: '',
 }
 const row = { job, id: '1', rounds: [], history: [], submitted: null, rejected: null }
+test('a clipped feed ending and pay disclaimer are not missing responsibilities', () => {
+  const ending = 'Build data pipelines. The pay range includes bonuses. You’ll hav'
+  const excerpt = ending.padStart(6000, ' ')
+  const report = fit(excerpt, body)
+  assert.deepEqual(
+    report.duties.map((d) => d.quote),
+    ['Build data pipelines.'],
+  )
+  assert.equal(report.incomplete, true)
+  assert.equal(fit('You’ll manage production incidents', body).duties.length, 1)
+})
 test('evidence assessment separates optional skills, missing terms and actual duties', () => {
   const view = fit(posting, body)
   assert.deepEqual(view.required.map((s) => s.skill).sort(), ['Python', 'SQL'])

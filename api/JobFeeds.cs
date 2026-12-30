@@ -25,12 +25,20 @@ static class JobFeeds
         if (j.Id is not { Length: > 0 and <= 120 } || j.Id.Contains('\0') || j.Url == null ||
             !j.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
             j.Mode is not ("Remote" or "Hybrid" or "On-site" or "Unspecified") || j.Published == default) return null;
-        var description = Plain(j.Description);
+        // Keep list items and headings separate for requirement matching.
+        var blocks = Regex.Replace(j.Description ?? "", @"</?(?:li|p|div|br|h[1-6]|tr)\b[^>]*>",
+            "\n", RegexOptions.IgnoreCase | RegexOptions.NonBacktracking);
+        var description = string.Join("\n", blocks.Split('\n').Select(Plain).Where(s => s.Length > 0));
         var job = new Job(Plain(j.Company), Plain(j.Role), j.Url, "Saved", "", description, "");
         if (BoardValidation.Check(new(Guid.Empty, [job])) != null) return null;
         var location = Plain(j.Location);
-        var length = Math.Min(6000, description.Length);
-        if (length > 0 && char.IsHighSurrogate(description[length - 1])) length--;
+        if (description.Length > 6000)
+        {
+            var end = description.LastIndexOfAny(['.', '!', '?', '\n'], 5997);
+            if (end < 4500) end = description.LastIndexOf(' ', 5997);
+            if (end < 0) end = char.IsHighSurrogate(description[5997]) ? 5996 : 5997;
+            description = description[..(end + 1)].TrimEnd() + "\n…";
+        }
         if (location.Length > 240 || location.Contains('\0')) return null;
         var salary = j.Min >= 0 && j.Max >= j.Min && j.Currency?.Length == 3 &&
             j.Period is "yearly" or "monthly" or "hourly" or "weekly" or "daily";
@@ -39,7 +47,7 @@ static class JobFeeds
             Company = job.Company,
             Role = job.Role,
             Location = location,
-            Description = description[..length],
+            Description = description,
             Min = salary ? j.Min : null,
             Max = salary ? j.Max : null,
             Currency = salary ? j.Currency!.ToUpperInvariant() : null,

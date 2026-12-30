@@ -3,6 +3,12 @@ import { gapReview } from './requirements.ts'
 import { hits } from './rules.ts'
 
 export function fit(posting: string, body: string) {
+  // Old feed snapshots ended at the character limit, even inside a word.
+  const clipped = posting.endsWith('\n…') || [5999, 6000].includes(posting.length)
+  if (clipped) {
+    posting = posting.replace(/\n…$/, '')
+    if (!/[.!?]$/.test(posting)) posting = posting.replace(/(?:^|(?<=[.!?])\s+|\n)[^.!?\n]*$/, '')
+  }
   const lines = body
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -21,26 +27,31 @@ export function fit(posting: string, body: string) {
   const required = skills.filter((s) => s.level === 'Required')
   const missing = required.filter((s) => !s.line)
   const other = skills.filter((s) => s.level !== 'Required')
-  const duties = gapReview(posting, lines.join('\n'), []).filter(
+  const review = gapReview(posting, lines.join('\n'), [])
+  const incomplete = clipped || review.some((r) => r.quote.length > 600)
+  const duties = review.filter(
     (r) =>
+      r.quote.length <= 600 &&
       r.priority !== 'Posting skill' &&
       (r.goal.actions.length || r.goal.years || !r.goal.skills.length) &&
       !/not required|not necessary/i.test(r.quote),
   )
   const gaps = duties.filter((d) => d.priority === 'Required' && d.label !== 'Evidence found')
   const supported = duties.filter((d) => d.label === 'Evidence found')
-  const advice = !body.trim()
-    ? 'Add experience to assess this opening'
-    : !skills.length && !duties.length
-      ? 'Read the full posting before deciding'
-      : missing.length || gaps.length
-        ? 'Check required qualifications before applying'
-        : !required.length && !duties.some((d) => d.priority === 'Required')
-          ? 'Verify the minimum requirements'
-          : !supported.length && duties.some((d) => d.priority === 'Responsibility')
-            ? 'Add an example of the work before applying'
-            : 'Consider applying after verifying eligibility'
-  return { required, missing, other, duties, supported, advice }
+  const advice = incomplete
+    ? 'Check the full posting before applying'
+    : !body.trim()
+      ? 'Add experience to assess this opening'
+      : !skills.length && !duties.length
+        ? 'Read the full posting before deciding'
+        : missing.length || gaps.length
+          ? 'Check required qualifications before applying'
+          : !required.length && !duties.some((d) => d.priority === 'Required')
+            ? 'Verify the minimum requirements'
+            : !supported.length && duties.some((d) => d.priority === 'Responsibility')
+              ? 'Add an example of the work before applying'
+              : 'Consider applying after verifying eligibility'
+  return { required, missing, other, duties, supported, advice, incomplete }
 }
 export function compareFit(posting: string, body: string, edited: string) {
   const before = fit(posting, body),

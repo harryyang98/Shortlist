@@ -1,6 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFit } from '../client/jobFit.ts'
+import { evaluateJob, readFit } from '../client/jobFit.ts'
+import { chatReply, mockChat } from './chat-fixture.mjs'
+test('ranking bounds both explanations and checks experience claims against candidate evidence', async (t) => {
+  mockChat(t, (_, init) => {
+    const fields = JSON.parse(init.body).response_format.json_schema.schema.properties
+    assert.equal(fields.reason.maxLength, 180)
+    assert.equal(fields.gap.maxLength, 140)
+    return chatReply({
+      experience: 10,
+      skills: 10,
+      seniority: 10,
+      direction: 10,
+      industry: 10,
+      reason: 'The candidate has 8 years of experience.',
+      gap: 'Check scope.',
+    })
+  })
+  const result = await evaluateJob(
+    JSON.stringify({
+      candidate: { experience: '3 years building APIs' },
+      posting: { description: '8 years required' },
+    }),
+    { engine: 'llama', port: 8080, model: 'test' },
+    new AbortController().signal,
+  )
+  assert.equal(result.strong, false)
+  assert.doesNotMatch(result.reason, /8 years/)
+})
 import {
   dailyMatches,
   defaults,
