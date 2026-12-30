@@ -1,4 +1,4 @@
-import { modelUrl, type Preferences } from './aiPreferences.ts'
+import { defaults, modelUrl, type Preferences } from './aiPreferences.ts'
 const base = 'http://127.0.0.1:11434/api/'
 const local = { credentials: 'omit', redirect: 'error', cache: 'no-store' } as const
 
@@ -85,7 +85,9 @@ export async function checkLocal(s: Preferences, signal: AbortSignal): Promise<C
       const r = await fetch(base + 'tags', { ...local, signal })
       if (!r.ok) throw Error()
       const data = await r.json()
-      models.push(...data.models.filter(eligible).map((m: Model) => m.name))
+      for (const model of data.models) {
+        if (model && eligible(model) && !models.includes(model.name)) models.push(model.name)
+      }
       if (!models.includes(s.model))
         return result(
           'missing',
@@ -122,4 +124,14 @@ export async function checkLocal(s: Preferences, signal: AbortSignal): Promise<C
       s.engine === 'ollama' ? 'Ollama is unavailable' : 'Cannot reach llama.cpp',
     )
   }
+}
+
+// Discover only when requested. A stopped server must not hide the other one's models.
+export async function findModels(port: number, signal: AbortSignal) {
+  return Promise.all(
+    (['ollama', 'llama'] as const).map(async (engine) => {
+      const connection = await checkLocal({ ...defaults, engine, port }, signal)
+      return { engine, ...connection }
+    }),
+  )
 }

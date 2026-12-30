@@ -24,6 +24,7 @@ sealed class LocalBoard(string home)
     WebApplication? service;
     public string Token { get; private set; } = "";
     public string Origin => service!.Urls.Single();
+    public Func<Task<string?>>? PickModel { private get; set; }
 
     static void PrivateFolder(string path)
     {
@@ -213,6 +214,25 @@ sealed class LocalBoard(string home)
     {
         var path = Path.Combine(home, "model.json");
         const string route = "/api/v1/desktop/model";
+        // The client cannot supply a path. Only inspect the file the user chose.
+        app.MapPost(route + "/browse", async Task<IResult> () => {
+            if (PickModel == null) return Results.NotFound();
+            var file = await PickModel();
+            if (file == null) return Results.NoContent();
+            if (!file.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase)) return Results.BadRequest();
+            try
+            {
+                using var stream = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                var header = new byte[4];
+                if (stream.Length < 24 || stream.Read(header) != 4 || !header.AsSpan().SequenceEqual("GGUF"u8))
+                    return Results.BadRequest();
+                return Results.Ok(new { file });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Results.BadRequest();
+            }
+        });
         app.MapGet(route, () => {
             try
             {

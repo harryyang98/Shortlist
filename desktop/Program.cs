@@ -54,6 +54,14 @@ sealed class BoardWindow : Form
     {
         this.board = board;
         this.test = test;
+        board.PickModel = () => InvokeAsync<string?>(() => {
+            if (test) return SelfTest.SampleModel(board.Profile);
+            using var picker = new OpenFileDialog {
+                Title = "Choose a local GGUF model", Filter = "GGUF models (*.gguf)|*.gguf",
+                RestoreDirectory = true, CheckFileExists = true
+            };
+            return picker.ShowDialog(this) == DialogResult.OK ? picker.FileName : null;
+        });
         Text = "Shortlist";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Size = new Size(1280, 860);

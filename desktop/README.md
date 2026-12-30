@@ -10,7 +10,7 @@ On the first run, a compatible existing installation in `%LOCALAPPDATA%\Shortlis
 
 ## Optional local AI
 
-Shortlist starts with AI off. Tracking, resume autofill, skill matching and templates work without a model. To use AI, [run your own local chat model](../local-ai/README.md) and open **Profile → AI settings**. Choose **Ollama** (port 11434) or **llama.cpp** (port 8080), pick a model, choose **Test model**, then **Save AI settings**. Windows remembers the server type and model name. Writing instructions last for this window.
+Shortlist starts with AI off. Tracking, resume autofill, skill matching and templates work without a model. To use AI, [run your own local chat model](../local-ai/README.md) and open **Profile → AI settings**. Select **Find models** to check Ollama (port 11434) and llama.cpp (port 8080). Choose **Use model**, **Test model**, then **Save AI settings**. **Browse for GGUF** checks one file and shows how to serve it if its path is missing from llama.cpp. Windows remembers the server type and model name. Writing instructions last for this window.
 
 ## Backups and recovery
 
@@ -32,7 +32,7 @@ The build downloads pinned PostgreSQL and Inno Setup versions and verifies the M
 Windows CI uploads a versioned setup executable and SHA-256 file as **Shortlist-Windows-x64**. To prepare a release, bump Version in Shortlist.Windows.csproj, merge into **desktop** after checks pass and use the Windows artifacts from that merged commit. Run the following in the downloaded artifact folder with the merged commit SHA. Review the draft before publishing. Only distribute the installer and checksum. Never include a personal data folder.
 
 ```powershell
-gh release create windows-v0.1.2 ./Shortlist-0.1.2-win-x64.exe ./Shortlist-0.1.2-win-x64.exe.sha256 --repo harryyang98/Shortlist --target <merged-desktop-sha> --draft --title "Shortlist for Windows 0.1.2" --generate-notes
+gh release create windows-v0.1.3 ./Shortlist-0.1.3-win-x64.exe ./Shortlist-0.1.3-win-x64.exe.sha256 --repo harryyang98/Shortlist --target <merged-desktop-sha> --draft --title "Shortlist for Windows 0.1.3" --generate-notes
 ```
 
 **Shortlist → Check for updates** opens GitHub Releases. Close the app and run a newer installer to update it in place. Updates are manual. The Pages deployment stays on main.

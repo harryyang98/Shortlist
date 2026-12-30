@@ -6,6 +6,15 @@ namespace Shortlist.Windows;
 
 static class SelfTest
 {
+    public static string SampleModel(string folder)
+    {
+        var file = Path.Combine(folder, "sample chat.gguf");
+        var header = new byte[24];
+        "GGUF"u8.CopyTo(header);
+        File.WriteAllBytes(file, header);
+        return file;
+    }
+
     public static async Task RoundTrip(LocalBoard board)
     {
         async Task Visit(string? name, int expected)
@@ -69,6 +78,8 @@ static class SelfTest
             await core.AddScriptToExecuteOnDocumentCreatedAsync("""
                 const originalFetch = window.fetch.bind(window)
                 window.fetch = (url, options) => {
+                    if (url === 'http://127.0.0.1:11434/api/tags')
+                        return Promise.resolve(Response.json({models:[{name:'second-chat',details:{format:'gguf'}}]}))
                     if (url === 'http://127.0.0.1:8080/v1/models')
                         return Promise.resolve(Response.json({data: [{id: 'fixture-chat'}]}))
                     if (url === 'http://127.0.0.1:8080/v1/chat/completions') {
@@ -83,17 +94,14 @@ static class SelfTest
         await core.ExecuteScriptAsync("location.hash = 'profile/ai'");
         core.Reload();
         await Expect("document.querySelector('#ai-engine')?.value === 'off'");
-        await core.ExecuteScriptAsync("""
-            const engine = document.querySelector('#ai-engine')
-            engine.value = 'llama'
-            engine.dispatchEvent(new Event('change', {bubbles:true}))
-            """);
-        await Expect("document.querySelector('#ai-model')?.options.length > 1 && document.querySelector('.ai-settings .primary').disabled");
-        await core.ExecuteScriptAsync("""
-            const models = document.querySelector('#ai-model')
-            models.selectedIndex = 1
-            models.dispatchEvent(new Event('change', {bubbles:true}))
-            """);
+        await core.ExecuteScriptAsync("Array.from(document.querySelectorAll('.model-finder button')).find(b => b.textContent.includes('Find models')).click()");
+        await Expect("document.querySelectorAll('.model-results section').length === 2 && document.querySelector('#ai-engine').value === 'off'");
+        if (!live)
+            await Expect("document.querySelector('.model-results').innerText.includes('second-chat')");
+        await core.ExecuteScriptAsync("Array.from(document.querySelectorAll('.model-finder button')).find(b => b.textContent.includes('Browse for GGUF')).click()");
+        await Expect("document.querySelector('.model-results code')?.textContent.includes('sample chat.gguf')");
+        await core.ExecuteScriptAsync("document.querySelector('.model-results section:last-of-type button').click()");
+        await Expect("document.querySelector('#ai-engine').value === 'llama' && document.querySelector('#ai-model')?.value");
         await Expect("document.querySelector('.ai-settings .ai-state.ready')");
         await core.ExecuteScriptAsync("Array.from(document.querySelectorAll('.ai-settings button')).find(b => b.textContent === 'Test model').click()");
         await Expect("document.body.innerText.includes('Model test passed.')", live ? 650 : 100);

@@ -2,6 +2,7 @@ import { desktop, exchange, privateAccount } from './api.ts'
 import { Indicator, useConnection } from './Connection.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { ask } from './semanticReview.ts'
+import { ModelFinder } from './ModelFinder.tsx'
 import { preferences, savePreferences, defaults, type Preferences } from './aiPreferences.ts'
 export function AISettings() {
   const [value, set] = useState(() => {
@@ -51,9 +52,18 @@ export function AISettings() {
     <article className="ai-settings">
       <h3>Local AI for your documents</h3>
       <p>
-        AI is optional. Install and run a model on this computer, then choose how to connect.
-        Connection checks never send your documents.
+        Find models from Ollama and llama.cpp or choose a GGUF file on this computer. Discovery
+        checks local servers without sending your documents.
       </p>
+      <ModelFinder
+        key={value.port}
+        port={value.port}
+        disabled={saving || testing}
+        choose={(engine, model) => {
+          update({ engine, model })
+          status.retry()
+        }}
+      />
       <form
         onSubmit={async (e) => {
           e.preventDefault()
@@ -90,7 +100,7 @@ export function AISettings() {
           </select>
         </label>
         {value.engine === 'off' && (
-          <p>Use skill matching, saved answers and document templates. No model is contacted.</p>
+          <p>AI is off. Skill matching, saved answers and templates still work.</p>
         )}
         {value.engine === 'ollama' && (
           <p>Start Ollama with a local chat model on port 11434. Add or remove models in Ollama.</p>
