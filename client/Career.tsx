@@ -1,4 +1,6 @@
 import { AISettings } from './AISettings.tsx'
+import { ProfileAutofill } from './ProfileAutofill.tsx'
+import type { Version } from './Documents.tsx'
 import { SavedAnswers } from './SavedAnswers.tsx'
 import { skillNames, type ApplicationRow } from './rules.ts'
 import { useRoute } from './Pages.tsx'
@@ -10,11 +12,12 @@ export type Fields = Record<string, string>
 type Data = Record<string, { revision: string; values: Fields }>
 const path = '/api/v1/career'
 const Context = createContext<{
+  resumes: [Version[], (items: Version[]) => void]
   demo: boolean
   data: Data
   busy: boolean
   save: (key: string, values: Fields) => Promise<boolean>
-}>({ demo: false, data: {}, busy: true, save: async () => false })
+}>({ resumes: [[], () => {}], demo: false, data: {}, busy: true, save: async () => false })
 export const useCareer = () => useContext(Context)
 export function Career({
   demo,
@@ -34,6 +37,7 @@ export function Career({
   const ai = route === 'profile/ai'
   const questions = route.startsWith('profile/questions')
   const [data, set] = useState<Data>({})
+  const resumes = useState<Version[]>([])
   const [busy, lock] = useState(!demo)
   const [error, warn] = useState('')
   useEffect(() => {
@@ -82,7 +86,7 @@ export function Career({
     }
   }
   return (
-    <Context.Provider value={{ data, busy, save, demo }}>
+    <Context.Provider value={{ data, busy, save, demo, resumes }}>
       {error && <p role="alert">{error}</p>}
       <div className="profile-layout" hidden={!profile}>
         <div className="section-links">
@@ -108,16 +112,25 @@ export function Career({
     </Context.Provider>
   )
 }
+const emptyProfile: Fields = {}
 function Profile({ active }: { active: boolean }) {
   const [draft, edit] = useState<Fields | null>(null)
   const { data, busy, save } = useCareer()
   const [message, say] = useState('')
   useDraftGuard(!!draft)
   if (!active) return null
-  const values = draft ?? data.profile?.values ?? {}
+  const values = draft ?? data.profile?.values ?? emptyProfile
   return (
     <article>
       <h2>Career profile</h2>
+      <ProfileAutofill
+        key={data.profile?.revision}
+        values={values}
+        apply={(next) => {
+          edit(next)
+          say('')
+        }}
+      />
       <p>
         <a href="#discover">Copy your targets into Discover</a> under Ranking preferences. Separate
         skills with commas or new lines. Levels are optional.

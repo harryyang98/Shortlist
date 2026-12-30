@@ -158,6 +158,22 @@ try {
   await page.getByText('Open companies').waitFor()
   await navigate(page, 'Profile')
   await page.getByLabel('Target role', { exact: true }).fill('Developer')
+  const autofill = page.getByText('Autofill from resume', { exact: true })
+  await autofill.click()
+  await page.getByLabel(/Resume file \(PDF/).setInputFiles({
+    name: 'example.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Alex Lee\nTarget role: Consultant\nSkills: Python'),
+  })
+  await page.getByText('Fill blank fields').click()
+  assert.equal(await page.getByLabel('Display name', { exact: true }).inputValue(), 'Alex Lee')
+  assert.equal(await page.getByLabel('Target role', { exact: true }).inputValue(), 'Developer')
+  assert.equal(await page.getByLabel('Skills and proficiency').inputValue(), 'Python')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.getByText('Discard edits', { exact: true }).click()
+  assert.equal(await page.getByLabel('Display name', { exact: true }).inputValue(), '')
+  await autofill.click()
+  await page.getByLabel('Target role', { exact: true }).fill('Developer')
   await page.getByLabel('Work experience and achievements').fill('Developed internal tools')
   await page.getByText('Save profile').click()
   await page.getByText('Profile saved.').waitFor()
@@ -535,7 +551,7 @@ try {
   await rows.first().waitFor()
   await navigate(page, 'Documents')
   const pdfPage = await browser.newPage()
-  await pdfPage.setContent('<p>Sample Developer</p>')
+  await pdfPage.setContent('<p>Sample Developer</p><p>Skills: Python</p>')
   const buffer = await pdfPage.pdf()
   await pdfPage.close()
   await docs
@@ -547,6 +563,13 @@ try {
       ?.value.includes('Sample Developer'),
   )
   await docs.getByText('Save new version').click()
+  await navigate(page, 'Profile')
+  await autofill.click()
+  await page.getByLabel('Resume source').selectOption({ index: 1 })
+  await page.getByText('Fill blank fields').click()
+  assert.equal(await page.getByLabel('Skills and proficiency').inputValue(), 'Python')
+  await page.getByText('Discard edits', { exact: true }).click()
+  await navigate(page, 'Documents')
   await docs.getByText('Cover letters').click()
   await docs.getByLabel(/Import cover letter/).setInputFiles({
     name: 'Example.docx',
