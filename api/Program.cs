@@ -3,7 +3,25 @@ using System.Threading.RateLimiting;
 using Npgsql;
 
 if (args is ["--issue-key"]) { Accounts.Issue(); return; }
-var builder = WebApplication.CreateBuilder(args);
+var site = await ShortlistHost.Create(args);
+await site.RunAsync();
+
+public static class ShortlistHost
+{
+public static async Task<WebApplication> Create(string[] args, Dictionary<string,string?>? desktop = null)
+{
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions {
+    Args = args,
+    ContentRootPath = desktop == null ? null : AppContext.BaseDirectory,
+    EnvironmentName = desktop == null ? null : "Production"
+});
+if (desktop != null)
+{
+    builder.Configuration.Sources.Clear();
+    builder.Configuration.AddInMemoryCollection(desktop);
+    builder.Logging.ClearProviders();
+    builder.WebHost.ConfigureKestrel(server => server.Listen(System.Net.IPAddress.Loopback, 0));
+}
 builder.Configuration["AllowedHosts"] = "localhost;127.0.0.1";
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = Limits.Current.Bytes);
 builder.Services.AddProblemDetails();
@@ -125,4 +143,6 @@ app.MapPut("/api/board", async (Board board, BoardStore store, CancellationToken
         ? Results.Ok(next)
         : Results.Problem(statusCode: 409, title: "Another session updated this board.");
 });
-app.Run();
+return app;
+}
+}

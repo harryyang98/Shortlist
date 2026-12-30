@@ -1,6 +1,6 @@
 import { archiveBoard, digest, verifyArchive } from './archive.ts'
 import { useState } from 'react'
-import { exchange, reloadRows, stageSettings } from './api.ts'
+import { desktop, exchange, reloadRows, stageSettings } from './api.ts'
 import { downloadJson } from './download.ts'
 
 export function Account({ busy }: { busy: boolean }) {
@@ -92,27 +92,38 @@ export function Account({ busy }: { busy: boolean }) {
           }}
         />
       </label>
-      <p>Access lasts until you refresh or sign out. Use your private key to return.</p>
+      {desktop ? (
+        <p>
+          Only your Windows account can open this board. Use Shortlist → Back up and exit to make a
+          local recovery copy.
+        </p>
+      ) : (
+        <p>Access lasts until you refresh or sign out. Use your private key to return.</p>
+      )}
       <button disabled={busy || running} onClick={() => act(false)}>
         Export account data
       </button>{' '}
-      <button disabled={busy || running} onClick={() => location.reload()}>
-        Sign out
-      </button>
-      <details>
-        <summary>Delete account</summary>
-        <p>
-          This permanently removes all applications, interviews resumes, watchlists and imports from
-          the live database. Your key will stop working.
-        </p>
-        <label>
-          Type DELETE to confirm{' '}
-          <input autoComplete="off" value={confirm} onChange={(e) => set(e.target.value)} />
-        </label>
-        <button disabled={busy || running || confirm !== 'DELETE'} onClick={() => act(true)}>
-          Permanently delete account
-        </button>
-      </details>
+      {!desktop && (
+        <>
+          <button disabled={busy || running} onClick={() => location.reload()}>
+            Sign out
+          </button>
+          <details>
+            <summary>Delete account</summary>
+            <p>
+              This permanently removes all applications, interviews resumes, watchlists and imports
+              from the live database. Your key will stop working.
+            </p>
+            <label>
+              Type DELETE to confirm{' '}
+              <input autoComplete="off" value={confirm} onChange={(e) => set(e.target.value)} />
+            </label>
+            <button disabled={busy || running || confirm !== 'DELETE'} onClick={() => act(true)}>
+              Permanently delete account
+            </button>
+          </details>
+        </>
+      )}
       <p role="status">{status}</p>
     </details>
   )

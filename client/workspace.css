@@ -3261,3 +3261,16 @@ main[data-page='today'] > .sample-note {
   min-width: 0;
   max-width: 100%;
 }
+
+.desktop-status {
+  color: #5145bb;
+  font-weight: 600;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+@media (max-width: 780px) {
+  .desktop-status {
+    white-space: normal;
+    font-size: 0.75rem;
+  }
+}

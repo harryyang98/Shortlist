@@ -14,7 +14,13 @@ import { StageContext, StageChoices } from './StageOptions.tsx'
 import { StageEditor } from './StageEditor.tsx'
 import { standardStages, type Catalog } from './stages.ts'
 import { Account } from './Account.tsx'
-import { AccessRequired, privateAccount, sessionEnded, setAccessKey as setAccess } from './api.ts'
+import {
+  desktop,
+  AccessRequired,
+  privateAccount,
+  sessionEnded,
+  setAccessKey as setAccess,
+} from './api.ts'
 import { Discovery } from './Discovery.tsx'
 import { Details } from './Details.tsx'
 import { Insights } from './Insights.tsx'
@@ -118,6 +124,9 @@ function App({ expired = false }: { expired?: boolean }) {
     byCompany('')
   }
 
+  useLayoutEffect(() => {
+    if (desktop) void open(false)
+  }, [])
   async function open(isDemo: boolean) {
     if (publicDemo || busy) return false
     reset()
@@ -132,7 +141,7 @@ function App({ expired = false }: { expired?: boolean }) {
         setSnapshot(snapshot)
         promptLogin(false)
       } catch (error) {
-        if (demo && (error instanceof AccessRequired || privateAccount())) {
+        if (!desktop && demo && (error instanceof AccessRequired || privateAccount())) {
           setAccess('')
           promptLogin(true)
         }
@@ -481,6 +490,14 @@ function App({ expired = false }: { expired?: boolean }) {
         (!skill || skills[i].includes(skill)) &&
         norm([j.company, j.role, j.notes].join(' ')).includes(norm(query)),
     )
+  if (desktop && demo)
+    return (
+      <main aria-busy={busy}>
+        <h1>Shortlist</h1>
+        <p role="status">{notice || 'Opening your board…'}</p>
+        {!busy && notice && <button onClick={() => open(false)}>Retry</button>}
+      </main>
+    )
   if (!publicDemo && !demo && snapshot && snapshot.kind !== 'ready') {
     return (
       <StageContext.Provider value={options}>
@@ -506,7 +523,9 @@ function App({ expired = false }: { expired?: boolean }) {
               <span>Fictional data · Resets on refresh</span>
             </span>
           )}
-          {publicDemo ? (
+          {desktop ? (
+            <span className="desktop-status">My board · On this PC</span>
+          ) : publicDemo ? (
             <div className="controls">
               <button
                 onClick={() => {
