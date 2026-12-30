@@ -1,37 +1,28 @@
 import { desktop, privateAccount } from './api.ts'
-import { Indicator, OllamaSetup, useConnection } from './Connection.tsx'
-import { recommendedModel } from './localConnection.ts'
-import { useState, useEffect } from 'react'
+import { Indicator, useConnection } from './Connection.tsx'
+import { useState } from 'react'
 import { preferences, savePreferences, defaults, type Preferences } from './aiPreferences.ts'
 export function AISettings() {
   const [value, set] = useState(() => {
     const saved = preferences()
-    return saved.engine ? saved : { ...saved, engine: 'ollama', model: '' }
+    return saved.engine ? saved : { ...saved, engine: 'off' }
   })
-  const status = useConnection(value)
+  const choosing = value.engine === 'custom'
+  const custom = choosing || value.engine === 'llama' || value.engine === 'qwen'
+  const status = useConnection(choosing ? { ...value, engine: 'off' } : value)
   const { connection: c } = status
   const active = value.engine !== 'off'
-  const helper = useConnection({
-    ...value,
-    engine: value.engine === 'ollama' && c.state === 'offline' ? 'qwen' : 'off',
-    model: '',
-  })
-  useEffect(() => {
-    if (value.engine === 'llama' && c.models.length && !value.model) update({ model: c.models[0] })
-    if (value.engine === 'ollama' && c.models.length && !value.model)
-      update({ model: c.models.includes(recommendedModel) ? recommendedModel : c.models[0] })
-  }, [c])
   const [message, say] = useState('')
   function update(next: Partial<Preferences>) {
-    set({ ...value, ...next })
+    set((prev) => ({ ...prev, ...next }))
     say('')
   }
   return (
     <article className="ai-settings">
       <h3>Local AI for your documents</h3>
       <p>
-        Choose how to compare job requirements and tailor documents. Connection checks never send
-        your documents.
+        AI is optional. Install and run a model on this computer, then choose how to connect.
+        Connection checks never send your documents.
       </p>
       <form
         onSubmit={(e) => {
@@ -50,67 +41,84 @@ export function AISettings() {
           Local AI engine
           <select
             required
-            value={value.engine}
+            value={custom ? 'custom' : value.engine}
             onChange={(e) => update({ engine: e.target.value, model: '' })}
           >
-            <option value="ollama">Ollama · recommended for new users</option>
             <option value="off">Off · rules only</option>
-            <option value="qwen">Shortlist · Qwen 2.5 1.5B</option>
-            <option value="llama">My own llama.cpp server</option>
+            <option value="ollama">Ollama</option>
+            <option value="custom">Custom local server</option>
           </select>
         </label>
-        <Indicator connection={c} />
-        {value.engine === 'ollama' && helper.connection.state === 'ready' && (
-          <div className="detected-helper">
-            <b>Shortlist Qwen is already running.</b>
-            <p>You can start with this local model without installing anything else.</p>
-            <button type="button" onClick={() => update({ engine: 'qwen', model: '' })}>
-              Use Shortlist Qwen
-            </button>
-          </div>
-        )}
-        {value.engine === 'ollama' && (
-          <OllamaSetup status={status} model={value.model} choose={(model) => update({ model })} />
+        {custom && (
+          <label>
+            Server type
+            <select
+              required
+              value={choosing ? '' : value.engine}
+              onChange={(e) => update({ engine: e.target.value, model: '' })}
+            >
+              <option disabled value="">
+                Choose a server
+              </option>
+              <option value="llama">llama.cpp · Chat Completions</option>
+              <option value="qwen">Shortlist helper · port 5190</option>
+            </select>
+          </label>
         )}
         {value.engine === 'off' && (
           <p>Use skill matching, saved answers and document templates. No model is contacted.</p>
         )}
-        {value.engine === 'qwen' && c.state === 'offline' && (
+        {value.engine === 'ollama' && (
+          <p>Start Ollama with a local chat model on port 11434. Add or remove models in Ollama.</p>
+        )}
+        {value.engine === 'qwen' && (
           <p>
-            Open a terminal in the Shortlist folder. Start the installed helper with{' '}
-            <code>node local-ai/server.mjs</code> on port 5190.
+            Use your separately installed Shortlist helper on 127.0.0.1:5190. It supplies its own
+            model.
           </p>
         )}
         {value.engine === 'llama' && (
           <>
             <p>
-              On a private installation the port must match SHORTLIST_LLAMA_PORT (default 8080). Use
-              a trusted local server running your own model on 127.0.0.1. It must allow this browser
-              origin and support JSON chat completions. Avoid cloud proxies.
+              Use a trusted server on 127.0.0.1 that allows this app to list models and request JSON
+              chat completions. Avoid cloud proxies.
             </p>
-            <label>
-              Local port
-              <input
-                required
-                type="number"
-                min="1024"
-                max="65535"
-                value={value.port || ''}
-                onChange={(e) => update({ port: Number(e.target.value) })}
-              />
-            </label>
-            <label>
-              Model name
-              <input
-                required
-                maxLength={120}
-                value={value.model}
-                onChange={(e) => update({ model: e.target.value })}
-              />
-            </label>
+            {desktop ? (
+              <p>Start llama.cpp on port 8080.</p>
+            ) : (
+              <label>
+                Local port
+                <input
+                  required
+                  type="number"
+                  min="1024"
+                  max="65535"
+                  value={value.port || ''}
+                  onChange={(e) => update({ port: Number(e.target.value), model: '' })}
+                />
+              </label>
+            )}
           </>
         )}
-        {active && (
+        {active && !choosing && !!c.models.length && (
+          <label>
+            Installed model
+            <select
+              required
+              value={c.models.includes(value.model) ? value.model : ''}
+              onChange={(e) => update({ model: e.target.value })}
+            >
+              <option disabled value="">
+                Choose a model
+              </option>
+              {c.models.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {active && !choosing && <Indicator connection={c} />}
+        {active && !choosing && (
           <div className="connection-actions">
             <button
               type="button"
@@ -187,7 +195,7 @@ export function AISettings() {
           <button disabled={active && (status.pending || c.state !== 'ready')} className="primary">
             Save AI settings
           </button>{' '}
-          <button type="button" onClick={() => update({ ...defaults, engine: 'ollama' })}>
+          <button type="button" onClick={() => update({ ...defaults, engine: 'off' })}>
             Reset form
           </button>
         </div>

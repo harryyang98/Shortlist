@@ -22,6 +22,10 @@ try {
     await page.getByLabel('Private access key').fill(key)
     await click('Unlock board')
     await page.getByText('Private account', { exact: true }).waitFor()
+    const engine = page.getByLabel('Local AI engine')
+    assert.equal(await engine.inputValue(), 'off')
+    await engine.selectOption('ollama')
+    await page.getByLabel('Installed model').selectOption('smollm2:135m')
     await page.getByText('Connected to smollm2:135m', { exact: true }).first().waitFor()
     await page.getByText('Writing preferences', { exact: true }).click()
   }

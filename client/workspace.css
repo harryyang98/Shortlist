@@ -2515,56 +2515,12 @@ main[data-page='today'] > .sample-note {
   gap: 6px;
   margin-top: 14px;
 }
-.ai-settings .setup-steps {
-  padding: 0;
-  counter-reset: step;
-  list-style: none;
-  margin: 0;
-}
-.ai-settings .setup-steps li {
-  position: relative;
-  padding: 4px 0 14px 40px;
-  line-height: 1.6;
-  font-size: 14px;
-}
-.ai-settings .setup-steps li:before {
-  position: absolute;
-  left: 0;
-  top: 3px;
-  counter-increment: step;
-  content: counter(step);
-  display: grid;
-  place-items: center;
-  background: #ebe9ff;
-  color: #483eb9;
-  border-radius: 50%;
-  width: 26px;
-  height: 26px;
-  font-weight: 600;
-}
-.ai-settings .setup-steps a {
-  font-weight: 600;
-}
 .ai-settings :is(select, input, textarea) {
   width: 100%;
   min-width: 0;
 }
 .ai-settings p:empty {
   display: none;
-}
-.ai-settings .detected-helper {
-  background: #eef8f4;
-  border-left: 3px solid #228466;
-  padding: 14px 18px;
-  color: #145641;
-}
-.ai-settings .detected-helper p {
-  margin: 4px 0 12px;
-}
-.ai-settings .detected-helper button {
-  background: #166951;
-  color: white;
-  border-color: #166951;
 }
 .ai-settings .connection-actions button {
   margin: 0;

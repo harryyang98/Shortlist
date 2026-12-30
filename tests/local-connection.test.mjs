@@ -1,13 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkLocal, localRequest, pullModel, recommendedModel } from '../client/localConnection.ts'
+import { checkLocal, localRequest } from '../client/localConnection.ts'
 import { modelUrl, defaults } from '../client/aiPreferences.ts'
 import { writeLetter } from '../client/coverLetterAI.ts'
 import { rewrite } from '../client/resumeReview.ts'
 import { analyze } from '../client/semanticReview.ts'
-const settings = { ...defaults, engine: 'ollama', model: recommendedModel }
+const modelName = 'qwen2.5:3b'
+const settings = { ...defaults, engine: 'ollama', model: modelName }
 const model = {
-  name: recommendedModel,
+  name: modelName,
   details: { format: 'gguf', family: 'qwen2' },
   capabilities: ['completion'],
   model_info: { 'general.architecture': 'qwen2' },
@@ -28,14 +29,14 @@ test('checks only local metadata and excludes remote and embedding models', asyn
           { ...model, name: 'nomic-embed-text' },
         ],
       })
-    assert.deepEqual(JSON.parse(init.body), { model: recommendedModel })
+    assert.deepEqual(JSON.parse(init.body), { model: modelName })
     return Response.json(model)
   })
   assert.equal((await checkLocal({ ...settings, engine: 'off' }, signal)).state, 'off')
   assert.equal(seen.length, 0)
   const health = await checkLocal(settings, signal)
   assert.equal(health.state, 'ready')
-  assert.deepEqual(health.models, [recommendedModel])
+  assert.deepEqual(health.models, [modelName])
   assert.deepEqual(seen, ['http://127.0.0.1:11434/api/tags', 'http://127.0.0.1:11434/api/show'])
 })
 test('offline and missing models do not initiate downloads', async (t) => {
@@ -62,18 +63,16 @@ test('a remote alias cannot receive document data even after saving preferences'
   )
   assert.deepEqual(calls, ['http://127.0.0.1:11434/api/show'])
 })
-test('downloads require a complete success response', async (t) => {
-  let done = false
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
-    assert.equal(url, 'http://127.0.0.1:11434/api/pull')
-    assert.equal(JSON.parse(init.body).model, recommendedModel)
-    return new Response('{"completed":5,"total":10}\n' + (done ? '{"status":"success"}\n' : ''))
+test('llama.cpp lists served models and requires an explicit choice', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url, 'http://127.0.0.1:8080/v1/models')
+    return Response.json({ data: [{ id: 'small' }, { id: 'large' }, { id: 'small' }, {}] })
   })
-  await assert.rejects(pullModel(signal, () => {}))
-  done = true
-  let progress = ''
-  await pullModel(signal, (s) => (progress = s))
-  assert.match(progress, /50%/)
+  const local = { ...defaults, engine: 'llama' }
+  const result = await checkLocal(local, signal)
+  assert.deepEqual(result.models, ['small', 'large'])
+  assert.equal(result.state, 'missing')
+  assert.equal((await checkLocal({ ...local, model: 'large' }, signal)).state, 'ready')
 })
 test('Ollama supports semantic review, resume selection and letter paragraphs through local chat', async (t) => {
   const answers = [
@@ -86,7 +85,7 @@ test('Ollama supports semantic review, resume selection and letter paragraphs th
     if (url.endsWith('/show')) return Response.json(model)
     assert.equal(url, 'http://127.0.0.1:11434/v1/chat/completions')
     const body = JSON.parse(init.body)
-    assert.equal(body.model, recommendedModel)
+    assert.equal(body.model, modelName)
     assert.equal(body.response_format.type, 'json_object')
     return Response.json({ choices: [{ message: { content: JSON.stringify(answers.shift()) } }] })
   })

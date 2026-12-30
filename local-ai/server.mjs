@@ -2,6 +2,7 @@ import { letterPrompt } from './letter.ts'
 import { rank } from './semantic.mjs'
 import { analysisTask } from './analysis.ts'
 import { createServer } from 'node:http'
+import { allowedOrigin } from './origin.mjs'
 import { fileURLToPath } from 'node:url'
 import { getLlama, LlamaChatSession } from 'node-llama-cpp'
 
@@ -17,8 +18,8 @@ createServer(async (req, res) => {
   const origin = req.headers.origin
   if (
     req.headers.host !== '127.0.0.1:5190' ||
-    !/^http:\/\/(localhost|127\.0\.0\.1):518[78]$/.test(origin) ||
-    !['/health', '/rewrite', '/analyze', '/rank', '/letter'].includes(req.url)
+    !['/health', '/rewrite', '/analyze', '/rank', '/letter'].includes(req.url) ||
+    !(await allowedOrigin(origin))
   ) {
     res.writeHead(403).end()
     return
