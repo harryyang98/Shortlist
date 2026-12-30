@@ -4,6 +4,11 @@ import { localRequest, responseFormat } from './localConnection.ts'
 const weights = { experience: 30, skills: 25, seniority: 25, direction: 15, industry: 5 }
 type Scores = Record<keyof typeof weights, number>
 export type Fit = Scores & { reason: string; gap: string; score: number; strong: boolean }
+function sentence(value: string, limit: number, fallback: string) {
+  const text = value.trim()
+  if (text.length < limit - 2) return text
+  return text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? fallback
+}
 export function readFit(value: unknown): Fit {
   const data = value as Fit
   let total = 0
@@ -21,8 +26,12 @@ export function readFit(value: unknown): Fit {
     seniority: data.seniority,
     direction: data.direction,
     industry: data.industry,
-    reason: data.reason.trim(),
-    gap: data.gap.trim(),
+    reason: sentence(
+      data.reason,
+      180,
+      `Experience scored ${data.experience}/10 and skills scored ${data.skills}/10. Review the posting for details.`,
+    ),
+    gap: sentence(data.gap, 140, 'Check the required qualifications against your experience.'),
     score,
     strong: score >= 75 && data.seniority >= 6 && data.direction >= 6,
   }
@@ -38,12 +47,13 @@ leadership), direction (role and career goal), industry from 0 to 10 as integers
 without evidence of the required scope scores at most 5 for seniority. Distinguish hands-on
 engineering from enablement, management and sales. Return JSON only. In reason compare a specific
 job duty with concrete candidate evidence or explain why evidence is insufficient. In gap state
-the biggest missing requirement or what to verify. Use one short sentence each. Do not invent facts.`
+the biggest missing requirement or what to verify. Use at most 16 words each. Do not repeat scores
+or summarize the whole posting. Do not invent facts.`
 const rating = { type: 'integer', minimum: 0, maximum: 10 }
 const schema = {
   ...Object.fromEntries(Object.keys(weights).map((k) => [k, rating])),
-  reason: { type: 'string' },
-  gap: { type: 'string' },
+  reason: { type: 'string', minLength: 1, maxLength: 180 },
+  gap: { type: 'string', minLength: 1, maxLength: 140 },
 }
 export async function evaluateJob(input: string, model: Model, signal: AbortSignal) {
   const response = await localRequest(model, modelUrl(model), {
@@ -65,9 +75,29 @@ export async function evaluateJob(input: string, model: Model, signal: AbortSign
       ],
     }),
   })
-  if (!response.ok) throw Error('Model unavailable')
+  if (!response.ok) throw Error('Model server returned HTTP ' + response.status + '.')
   const output = await response.json()
-  return readFit(JSON.parse(output.choices[0].message.content))
+  const choice = output.choices?.[0]
+  if (choice?.finish_reason === 'length') throw Error('Model output exceeded the token limit.')
+  try {
+    const fit = readFit(JSON.parse(choice.message.content))
+    const { candidate } = JSON.parse(input)
+    const evidence = [candidate.experience, candidate.skills, candidate.resume].join(' ')
+    const years = /\b(\d+)\+?\s*years?\b/gi
+    const stated = new Set(Array.from(evidence.matchAll(years), (m) => m[1]))
+    if (Array.from(fit.reason.matchAll(years)).some((m) => !stated.has(m[1]))) {
+      return readFit({
+        ...fit,
+        seniority: Math.min(5, fit.seniority),
+        reason:
+          'The years of experience cited by the model could not be verified in your materials.',
+        gap: 'Compare your experience with the duration requested in the posting.',
+      })
+    }
+    return fit
+  } catch {
+    throw Error('Model returned an invalid rating or explanation.')
+  }
 }
 
 export async function fitKey(input: string) {
