@@ -11,6 +11,7 @@ import {
   WandSparkles,
 } from 'lucide-react'
 import { useRoute } from './Pages.tsx'
+import { useCareer } from './Career.tsx'
 import { useDraftGuard } from './useDraftGuard.ts'
 import { hits } from './rules.ts'
 import { readDocument } from './readDocument.ts'
@@ -29,7 +30,7 @@ type Props = {
   revision: number
   changed: () => void
 }
-type Version = {
+export type Version = {
   id: string
   name: string
   body: string
@@ -39,7 +40,7 @@ type Version = {
 const empty: Version = { id: '', name: '', body: '', version: 0, applicationId: null }
 export function Documents(props: Props) {
   const [, kind, id] = useRoute().split('/')
-  const resumes = useState<Version[]>([])
+  const { resumes } = useCareer()
   const letter = kind === 'letters'
   return (
     <section className="documents" hidden={!props.active}>
