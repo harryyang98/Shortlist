@@ -32,7 +32,7 @@ The build downloads pinned PostgreSQL and Inno Setup versions and verifies the M
 Windows CI uploads a versioned setup executable and SHA-256 file as **Shortlist-Windows-x64**. To prepare a release, bump Version in Shortlist.Windows.csproj, merge into **desktop** after checks pass and use the Windows artifacts from that merged commit. Run the following in the downloaded artifact folder with the merged commit SHA. Review the draft before publishing. Only distribute the installer and checksum. Never include a personal data folder.
 
 ```powershell
-gh release create windows-v0.1.3 ./Shortlist-0.1.3-win-x64.exe ./Shortlist-0.1.3-win-x64.exe.sha256 --repo harryyang98/Shortlist --target <merged-desktop-sha> --draft --title "Shortlist for Windows 0.1.3" --generate-notes
+gh release create windows-v0.1.4 ./Shortlist-0.1.4-win-x64.exe ./Shortlist-0.1.4-win-x64.exe.sha256 --repo harryyang98/Shortlist --target <merged-desktop-sha> --draft --title "Shortlist for Windows 0.1.4" --generate-notes
 ```
 
 **Shortlist → Check for updates** opens GitHub Releases. Close the app and run a newer installer to update it in place. Updates are manual. The Pages deployment stays on main.

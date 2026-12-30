@@ -16,8 +16,21 @@ export function AISettings() {
   const status = useConnection(value)
   const { connection: c } = status
   const active = value.engine !== 'off'
-  const [message, say] = useState('')
+  const [message, say] = useState<string | { connection: typeof c; text: string }>('')
+  const [checking, setChecking] = useState(false)
+  useEffect(() => {
+    if (!checking || status.pending) return
+    const server = value.engine === 'ollama' ? 'Ollama on port 11434' : 'llama.cpp on port ' + value.port
+    const time = new Date().toLocaleTimeString()
+    const stamp = `${server} · ${time}`
+    let text = `Connection test failed · ${stamp}. Check that the server is running and try again.`
+    if (c.state === 'ready') text = `Connection test passed · ${stamp}`
+    if (c.state === 'missing') text = `Server reached · ${stamp}. No model verified.`
+    say({ connection: c, text })
+    setChecking(false)
+  }, [checking, status.pending, c, value.engine, value.port])
   function update(next: Partial<Preferences>) {
+    setChecking(false)
     probe.current?.abort()
     set((prev) => ({ ...prev, ...next }))
     say('')
@@ -164,6 +177,7 @@ export function AISettings() {
               disabled={testing || status.pending}
               onClick={() => {
                 say('')
+                setChecking(true)
                 status.retry()
               }}
             >
@@ -181,10 +195,12 @@ export function AISettings() {
             )}
           </div>
         )}
+        <p role="status">
+          {typeof message === 'string' ? message : message.connection === c && message.text}
+        </p>
         {active && c.state === 'ready' && (
           <p>Test model sends a fictional question and answer to the selected model.</p>
         )}
-        <p role="status">{message}</p>
         {active && (
           <>
             <details>

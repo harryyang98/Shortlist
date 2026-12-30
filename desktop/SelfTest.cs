@@ -103,6 +103,8 @@ static class SelfTest
         await core.ExecuteScriptAsync("document.querySelector('.model-results section:last-of-type button').click()");
         await Expect("document.querySelector('#ai-engine').value === 'llama' && document.querySelector('#ai-model')?.value");
         await Expect("document.querySelector('.ai-settings .ai-state.ready')");
+        await core.ExecuteScriptAsync("Array.from(document.querySelectorAll('.ai-settings button')).find(b => b.textContent === 'Test connection').click()");
+        await Expect("document.body.innerText.includes('Connection test passed')");
         await core.ExecuteScriptAsync("Array.from(document.querySelectorAll('.ai-settings button')).find(b => b.textContent === 'Test model').click()");
         await Expect("document.body.innerText.includes('Model test passed.')", live ? 650 : 100);
         await core.ExecuteScriptAsync("document.querySelector('.ai-settings .primary').click()");
