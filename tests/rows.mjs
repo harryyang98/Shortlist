@@ -138,6 +138,19 @@ if (process.argv[2] === 'projected') {
     )
   await disposableOrigin()
   const resumes = origin + '/api/v1/resumes'
+  const goals = origin + '/api/v1/career/goals'
+  const targets = {
+    revision: '00000000-0000-0000-0000-000000000000',
+    values: { applications: '5', messages: '2' },
+  }
+  for (const values of [
+    { applications: '101', messages: '2' },
+    { applications: '5', messages: '0' },
+  ]) {
+    assert.equal((await send(goals, 'PUT', { ...targets, values })).status, 400)
+  }
+  assert.equal((await send(goals, 'PUT', targets)).status, 200)
+  assert.equal((await send(goals, 'PUT', targets)).status, 409)
   const versionResponse = await send(resumes, 'POST', {
     name: 'Preparation test',
     body: 'Built Python pipelines.',
