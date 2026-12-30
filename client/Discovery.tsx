@@ -339,7 +339,14 @@ export function Discovery({
                 Keyword ranking
               </button>
               <button onClick={refreshExamples}>Refresh jobs</button>
-              <button onClick={() => document.getElementById('opening-results')?.focus()}>
+              <button
+                aria-controls="opening-results"
+                onClick={() => {
+                  const results = document.getElementById('opening-results')
+                  results?.focus({ preventScroll: true })
+                  results?.scrollIntoView({ block: 'start' })
+                }}
+              >
                 View matches ↓
               </button>
             </div>

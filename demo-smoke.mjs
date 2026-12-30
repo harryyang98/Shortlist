@@ -344,6 +344,21 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375)
   await navigate(page, 'Discover')
   const ranking = page.getByRole('button', { name: 'Simulated AI ranking' })
+  const results = page.locator('#opening-results')
+  for (const size of [
+    { width: 1440, height: 1000 },
+    { width: 375, height: 820 },
+  ]) {
+    await page.setViewportSize(size)
+    await page.getByRole('button', { name: /View matches/ }).click()
+    await page.waitForFunction(() => {
+      const target = document.getElementById('opening-results')
+      const top = target.getBoundingClientRect().top
+      return document.activeElement === target && top >= 60 && top <= 110
+    })
+    assert.ok(await results.isVisible())
+    assert.ok((await page.locator('.job-fit').first().boundingBox()).y < size.height)
+  }
   await page.getByRole('button', { name: 'Strong matches · 2' }).click()
   assert.equal(await page.locator('.opening').count(), 2)
   await page.locator('.job-fit summary').first().click()
