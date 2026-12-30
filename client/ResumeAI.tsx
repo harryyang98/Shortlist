@@ -10,7 +10,8 @@ import { explain } from './jobTargets.ts'
 import { useCareer } from './Career.tsx'
 import { EvidenceQuestions, SupplyFact, SaveAnswer } from './EvidenceQuestions.tsx'
 import { questions, ground, type Grounded, type Detail } from './grounding.ts'
-import { reviewText, rewrite } from './resumeReview.ts'
+import { FitChange } from './FitReview.tsx'
+import { constrainedBullet, passages, reviewText, rewrite } from './resumeReview.ts'
 import { DocumentSheet } from './PrintDocument.tsx'
 import type { Job } from './rules.ts'
 
@@ -58,6 +59,8 @@ export function ResumeAI({
     (a, b) => Number(focus.includes(b)) - Number(focus.includes(a)),
   )
   const [error, warn] = useState('')
+  const [single, select] = useState('')
+  const bullets = letter ? [] : passages(body, job.jd, focus, findings, true).slice(1)
   const [running, run] = useState(false)
   const [preview, show] = useState(false)
   const controller = useRef<AbortController | null>(null)
@@ -70,9 +73,37 @@ export function ResumeAI({
     try {
       const result = letter
         ? await writeLetter(body, job, letter, inputs, focus, findings, settings, request.signal)
-        : await rewrite(body, job.role, job.jd, inputs, request.signal, settings, focus, findings)
+        : await rewrite(
+            body,
+            job.role,
+            job.jd,
+            inputs,
+            request.signal,
+            settings,
+            focus,
+            findings,
+            single ? Number(single) : undefined,
+          )
       if (!request.signal.aborted) {
-        set(ground(result, job, source, selected, details, !!letter, !body.trim(), focus, findings))
+        const grounded = ground(
+          result,
+          job,
+          source,
+          selected,
+          details,
+          !!letter,
+          !body.trim(),
+          focus,
+          findings,
+        )
+        if (single && result[0] && grounded[0] && constrainedBullet(result[0])) {
+          const wording = result[0].text.replace(/^I ([a-z])/i, (_, letter: string) =>
+            letter.toUpperCase(),
+          )
+          grounded[0].text = wording
+          grounded[0].safe = wording
+        }
+        set(grounded)
         if (!result.length)
           warn(
             letter
@@ -142,7 +173,27 @@ export function ResumeAI({
               previous cover letter alone cannot establish your experience.
             </p>
           )}
-          {enabled && !letter && (
+          {enabled && !letter && bullets.length > 0 && (
+            <label>
+              Optimize one experience bullet
+              <select value={single} disabled={running} onChange={(e) => select(e.target.value)}>
+                <option value="">Use my usual rewrite settings</option>
+                {bullets.map((b, i) => (
+                  <option key={b.start} value={b.start}>
+                    {i + 1}. {b.original.slice(0, 100)}
+                  </option>
+                ))}
+              </select>
+              {single && <span>{bullets.find((b) => b.start === Number(single))?.original}</span>}
+            </label>
+          )}
+          {single && (
+            <p>
+              The model receives this bullet, relevant posting terms and writing instructions. Other
+              passages stay unchanged.
+            </p>
+          )}
+          {enabled && !letter && !single && (
             <p>
               {settings.scope} · {settings.style}. The local model receives relevant resume
               passages, filtered posting, instructions and {selected.length} selected Profile
@@ -184,9 +235,10 @@ export function ResumeAI({
       ) : (
         <>
           <p>
-            Claims use your source wording. Unsupported model text was left out. Review the source
-            and add details if needed. Unchanged original passages aren’t verified.
+            Check every suggestion against the original. Review the source and add details if
+            needed. Unchanged original passages aren’t verified.
           </p>
+          {!letter && <FitChange posting={job.jd} body={body} edited={result} />}
           {letter && (
             <details className="letter-sources">
               <summary>Check the job and supporting evidence</summary>
@@ -296,7 +348,9 @@ export function ResumeAI({
                         : ['Opening', 'Supporting evidence', 'Closing'][Number(p.key.slice(9)) - 1]
                       : p.key === 'summary'
                         ? 'Summary'
-                        : 'Experience · ' + p.key.slice(6)}{' '}
+                        : single
+                          ? 'Selected experience bullet'
+                          : 'Experience · ' + p.key.slice(6)}{' '}
                     <small>{p.decision}</small>
                     {p.template && <small>Template</small>}
                   </h3>

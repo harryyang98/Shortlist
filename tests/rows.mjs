@@ -151,6 +151,52 @@ if (process.argv[2] === 'projected') {
   }
   assert.equal((await send(goals, 'PUT', targets)).status, 200)
   assert.equal((await send(goals, 'PUT', targets)).status, 409)
+  const researchPath = origin + '/api/v1/career/research'
+  const recordId = 'e641dc11-f0d0-4172-92eb-fbd341040401'
+  const source = {
+    company: 'Example Labs',
+    role: 'Engineer',
+    applicationId: recordId,
+    category: 'Hiring manager',
+    name: 'Taylor Example',
+    url: 'https://example.org/jobs/1',
+    quote: 'Hiring manager: Taylor Example',
+    note: 'Discuss team priorities.',
+    checked: '2026-12-29',
+    published: null,
+    confirmed: true,
+  }
+  const postResearch = (patch) =>
+    send(researchPath, 'PUT', {
+      revision: targets.revision,
+      values: { [recordId]: JSON.stringify({ ...source, ...patch }) },
+    })
+  for (const patch of [
+    { confirmed: false },
+    { url: 'javascript:bad' },
+    { quote: 'Team lead Taylor Example' },
+    { applicationId: null },
+  ]) {
+    assert.equal((await postResearch(patch)).status, 400)
+  }
+  assert.equal((await postResearch({})).status, 200)
+  assert.equal((await postResearch({})).status, 409)
+  const personal = origin + '/api/v1/career/personalization'
+  assert.equal(
+    (await send(personal, 'PUT', { revision: targets.revision, values: { mode: 'unknown' } }))
+      .status,
+    400,
+  )
+  assert.equal(
+    (await send(personal, 'PUT', { revision: targets.revision, values: { mode: 'Off' } })).status,
+    200,
+  )
+  const career = await (await fetch(origin + '/api/v1/career')).json()
+  assert.deepEqual(JSON.parse(career.research.values[recordId]), source)
+  assert.equal(
+    (await send(researchPath, 'PUT', { revision: career.research.revision, values: {} })).status,
+    200,
+  )
   const versionResponse = await send(resumes, 'POST', {
     name: 'Preparation test',
     body: 'Built Python pipelines.',

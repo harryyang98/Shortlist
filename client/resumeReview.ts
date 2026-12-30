@@ -36,6 +36,7 @@ export function passages(
   posting: string,
   focus: string[] = [],
   findings?: Finding[],
+  all = false,
 ) {
   const rows = Array.from(body.matchAll(/[^\r\n]+/g))
   let section = '',
@@ -105,7 +106,7 @@ export function passages(
     .filter((p) => p.key === 'bullet')
     .map((p) => ({ p, rank: score(p) }))
     .sort((a, b) => b.rank - a.rank)
-    .slice(0, 6)
+    .slice(0, all ? parts.length : 6)
     .map((item) => item.p)
   const insertion =
     first < 0 ? (parts[0] ? body.lastIndexOf('\n', parts[0].start) + 1 : body.length) : first
@@ -157,6 +158,20 @@ export function usableRewrite(p: Passage, text: string, role: string, profile: s
   return !profile.some((line) => norm(line) === norm(text) && norm(line) !== norm(p.original))
 }
 
+// Keep factual terms and their order. Allow small grammatical changes and equivalent opening verbs.
+export function constrainedBullet(p: Suggestion) {
+  const tokens = (text: string) =>
+    (
+      text
+        .toLowerCase()
+        .replace(/^(?:i )?(?:built|developed|created)\b/, 'built')
+        .match(/[\p{L}\d+#%]+/gu) ?? []
+    ).filter((w) => !/^(a|an|the|i)$/.test(w))
+  return (
+    !issues(p, p.original).length &&
+    JSON.stringify(tokens(p.original)) === JSON.stringify(tokens(p.text))
+  )
+}
 export async function rewrite(
   body: string,
   role: string,
@@ -166,12 +181,18 @@ export async function rewrite(
   settings: Preferences,
   focusOn: string[] = [],
   findings?: Finding[],
+  single?: number,
 ) {
-  const targets = passages(body, posting, focusOn, findings).filter((p, i) =>
-    p.key === 'summary'
-      ? settings.scope !== 'Experience only'
-      : settings.scope !== 'Summary only' && i <= settings.limit,
-  )
+  const targets =
+    single !== undefined
+      ? passages(body, posting, focusOn, findings, true)
+          .filter((p) => p.key !== 'summary' && p.start === single)
+          .map((p) => ({ ...p, key: 'bullet1' }))
+      : passages(body, posting, focusOn, findings).filter((p, i) =>
+          p.key === 'summary'
+            ? settings.scope !== 'Experience only'
+            : settings.scope !== 'Summary only' && i <= settings.limit,
+        )
   if (!targets.length)
     throw Error(
       'No experience passages detected. Check the Experience heading and bullets or change the rewrite sections.',

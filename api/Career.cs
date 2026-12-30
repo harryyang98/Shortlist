@@ -8,6 +8,7 @@ static class Career
     record Quote(DateOnly Day,string Currency,int Base,int Bonus,int Signing,int Equity,int Benefits,int Vacation,string Vesting);
     record Offer(string Employer, string Role, string Currency, int Base, int Bonus, int Equity, int Benefits, int Signing, int Vacation, string Notes, string Decision="Pending", DateOnly? ReplyBy=null, DateOnly? Start=null, string Location="", string Negotiation="", string Vesting="", Guid? ApplicationId=null, string Commute="",string Visa="",string Probation="",string[]? Checklist=null,Quote[]? Quotes=null);
     record SavedAnswer(string Question,string Answer,Dictionary<Guid,string> Uses);
+    record Research(string Company, string Role, Guid? ApplicationId, string Category, string Name, string Url, string Quote, string Note, DateOnly Checked, DateOnly? Published, bool Confirmed);
     record Story(string Question,string Situation,string Task,string Action,string Result,string Skill);
     record Contact(string Name, string Channel, string Referral, DateOnly? Last=null, DateOnly? Next=null, Guid? ApplicationId=null);
     record Company(string CompanyName, string Notes, Contact[] Contacts, string Aliases="");
@@ -42,8 +43,20 @@ static class Career
                 x.Last!=DateOnly.MinValue && x.Next!=DateOnly.MinValue && !(x.Next<x.Last) && Text(x.Channel, 200) && x.Referral is "None" or "Requested" or "Referred" or "Declined")),
             "answers" => Records<SavedAnswer>(fields, a => Required(a.Question,40000) && Required(a.Answer,1200) &&
                 a.Uses is { Count: <= 1000 } && a.Uses.Values.All(kind => kind is "resume" or "letter" or "both")),
+            "research" => Records<Research>(fields, r => Required(r.Company,120) && Text(r.Role,160) &&
+                Text(r.Name,100) && Required(r.Url,1200) && Uri.TryCreate(r.Url,UriKind.Absolute,out var url) &&
+                url.Scheme == Uri.UriSchemeHttps && url.UserInfo.Length == 0 && url.Host.Contains('.') &&
+                Required(r.Quote,600) && Text(r.Note,700) && r.Checked!=default && r.Published!=DateOnly.MinValue && !(r.Published>r.Checked) &&
+                r.Confirmed==(r.Category=="Hiring manager") && (r.Category switch {
+                    "Hiring manager" => r.ApplicationId.HasValue && Required(r.Role,160) && Required(r.Name,100) &&
+                        r.Quote.Contains(r.Name,StringComparison.OrdinalIgnoreCase) && r.Quote.Contains("hiring manager",StringComparison.OrdinalIgnoreCase),
+                    "Possible team lead" or "Recruiter" => Required(r.Name,100) && r.Quote.Contains(r.Name,StringComparison.OrdinalIgnoreCase),
+                    "Company overview" or "Recent news" or "Interview preparation" => r.Name.Length==0,
+                    _ => false
+                })),
             "stories" => Records<Story>(fields, q=>Required(q.Question,300) && Text(q.Skill,100) && Text(q.Situation,750) && Text(q.Task,750) && Text(q.Action,750) && Text(q.Result,750)),
             "feedback" => fields.Count <= 500 && fields.All(p => p.Key.Length is > 0 and <= 4096 && p.Value is "hidden" or "favorite"),
+            "personalization" => fields.Count==1 && fields.TryGetValue("mode",out var mode) && mode is "Off" or "Light" or "Standard",
             "goals" => fields.Count == 2 && fields.All(p => (p.Key is "applications" or "messages") &&
                 int.TryParse(p.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var target) &&
                 target is >= 1 and <= 100),

@@ -1,3 +1,4 @@
+import { FitReview } from './FitReview.tsx'
 import { Screening } from './Assistant.tsx'
 import { useEffect, useState } from 'react'
 import { exchange } from './api.ts'
@@ -371,6 +372,7 @@ export function ResumePanel({
           )}
         </section>
       )}
+      <FitReview posting={review} resume={text} />
       <Screening resume={text} />
     </details>
   )

@@ -210,6 +210,8 @@ export function recommend(
   if (p.authorization.trim()) check('authorization', null, 'Work eligibility')
   return {
     listing,
+    adjustment: 0,
+    patterns: [] as string[],
     job,
     tracked,
     until,
@@ -305,6 +307,9 @@ export function reminders(
   return notes
 }
 
+export function orderScore(m: ReturnType<typeof recommend>) {
+  return m.score + (m.adjustment ?? 0)
+}
 export function dailyMatches(ranked: ReturnType<typeof recommend>[], today: string) {
   const week = new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0, 10)
   return ranked
@@ -317,7 +322,7 @@ export function dailyMatches(ranked: ReturnType<typeof recommend>[], today: stri
     .sort(
       (a, b) =>
         Number(dayOf(b.listing.first) === today) - Number(dayOf(a.listing.first) === today) ||
-        b.score - a.score ||
+        orderScore(b) - orderScore(a) ||
         b.listing.first.localeCompare(a.listing.first) ||
         a.job.url.localeCompare(b.job.url),
     )

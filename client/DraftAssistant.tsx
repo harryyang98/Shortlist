@@ -3,6 +3,7 @@ import { DocumentChanges, DocumentSheet } from './PrintDocument.tsx'
 import { RequirementAnalysis } from './RequirementAnalysis.tsx'
 import type { Finding } from './semanticReview.ts'
 import { suggestedExperience } from './grounding.ts'
+import { FitChange } from './FitReview.tsx'
 import { ResumeAI } from './ResumeAI.tsx'
 import { trackAnswers, oneLine, type Answer } from './answers.ts'
 import { useCareer } from './Career.tsx'
@@ -332,6 +333,9 @@ export function DraftAssistant({
       )}
       {preview !== null && (
         <>
+          {!letter && target && (
+            <FitChange posting={target.jd} body={body} edited={preview} draft />
+          )}
           {plan && (
             <div className="profile-review">
               {preview === body ? (

@@ -1,3 +1,4 @@
+import { orderScore } from './discovery.ts'
 import { postingKey } from './openingGroups.ts'
 import type { Match } from './agenda.ts'
 export function identity({ listing }: Match) {
@@ -19,7 +20,7 @@ export function personalize(matches: Match[], feedback: Record<string, string>) 
         Number(!!a.expired) - Number(!!b.expired) ||
         Number(!!a.excluded) - Number(!!b.excluded) ||
         Number(!!a.reviewRequired) - Number(!!b.reviewRequired) ||
-        b.score - a.score ||
+        orderScore(b) - orderScore(a) ||
         Number(b.reasons.includes('Favorite')) - Number(a.reasons.includes('Favorite')),
     ),
   }

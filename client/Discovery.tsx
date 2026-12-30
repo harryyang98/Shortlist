@@ -2,6 +2,7 @@ import { skillNames } from './rules.ts'
 import { careerEvents } from './agenda.ts'
 import { Market } from './Market.tsx'
 import { useCareer } from './Career.tsx'
+import { adapt } from './signals.ts'
 import { personalize } from './feedback.ts'
 import { Calendar } from './Calendar.tsx'
 import { PostingImport } from './Intake.tsx'
@@ -208,7 +209,12 @@ export function Discovery({
     const history = historyIndex(jobs, body)
     return openings.map((row) => recommend(row, p, history, dates, today))
   }, [openings, jobs, p, dates, resume, versions, today])
-  const { hidden, ranked } = personalize(results, career.data.feedback?.values ?? {})
+  const mode = career.data.personalization?.values.mode ?? 'Off'
+  const feedback = career.data.feedback?.values
+  const { hidden, ranked } = useMemo(
+    () => personalize(adapt(results, items, feedback ?? {}, mode), feedback ?? {}),
+    [results, items, feedback, mode],
+  )
   const extra = careerEvents(career.data)
   const notices = reminders(items, ranked, p, today)
   return (
@@ -262,6 +268,25 @@ export function Discovery({
         ))}
         <details>
           <summary>Ranking preferences & reminders</summary>
+          <label>
+            Learn from my activity
+            <select
+              value={mode}
+              disabled={career.busy}
+              onChange={(e) => void career.save('personalization', { mode: e.target.value })}
+            >
+              <option>Off</option>
+              <option>Light</option>
+              <option>Standard</option>
+            </select>
+          </label>
+          <p>
+            Saved immediately. Shared title words and skills from saved jobs, applications,
+            interviews and favorites move similar openings up. Dismissals move them down. Light
+            adjusts order by up to one point, Standard by up to three. Only current listings
+            contribute favorite and dismissal signals. Your eligibility checks and five-point
+            minimum always use the original score.
+          </p>
           <p>
             Ranking uses the fields below and your selected resume. Profile changes never overwrite
             these settings automatically.
