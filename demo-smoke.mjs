@@ -7,6 +7,8 @@ import { audit } from './tests/job-search-browser.mjs'
 import { checkStages } from './tests/stages-browser.mjs'
 import { checkFavicon } from './tests/favicon.mjs'
 import { chromium } from 'playwright-core'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] })
 try {
@@ -34,6 +36,13 @@ try {
     return route.fulfill({ path: 'dist/Shortlist/' + file })
   })
   await page.goto('https://demo.invalid/Shortlist/')
+  for (const file of ['dashboard.js', 'dashboard.css', 'workspace.css']) {
+    const bytes = await readFile('dist/Shortlist/' + file)
+    const version = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
+    assert.ok(
+      await page.locator(`[href="./${file}?v=${version}"],[src="./${file}?v=${version}"]`).count(),
+    )
+  }
   await checkFavicon(page)
   await page.getByRole('heading', { name: /Next seven days/ }).waitFor()
   await page.getByText(/Simulated AI ranking for Alex/).waitFor()
