@@ -239,6 +239,22 @@ export async function saveTracking(
   return reconcile(board, row.id, result)
 }
 
+export async function prepareOpening(board: Board, job: Job, expires: string, resume: string) {
+  const params = new URLSearchParams()
+  if (expires) params.set('deadline', expires)
+  if (resume) params.set('resume', resume)
+  const result = await exchange(collection + (params.size ? '?' + params : ''), {
+    method: 'POST',
+    headers: { ...dashboard, ...lifecycleHeaders(false), 'Content-Type': 'application/json' },
+    body: JSON.stringify(job),
+  })
+  const created: ApplicationRow = JSON.parse(new TextDecoder().decode(result.bytes))
+  const next = await reconcile(board, undefined, result)
+  // A refresh can place another tab's new row ahead of the one we created.
+  const row = next.items?.find((item) => item.id === created.id && item.version === created.version)
+  return { next, row }
+}
+
 export async function saveRows(
   board: Board,
   next: Job[],

@@ -57,6 +57,7 @@ async function get<T>(url: string): Promise<T> {
   return JSON.parse(new TextDecoder().decode(bytes))
 }
 export function Discovery({
+  startPreparation,
   quick,
   page,
   details,
@@ -68,6 +69,7 @@ export function Discovery({
   review,
   busy,
 }: {
+  startPreparation: (job: Job, expires: string, resume: string) => void
   quick: import('./Today.tsx').ScheduleProps['quick']
   details: import('./Today.tsx').ScheduleProps['details']
   page: Page
@@ -430,6 +432,8 @@ export function Discovery({
           </details>
         )}
         <DiscoveryResults
+          prepare={(job, expires) => startPreparation(job, expires, resume)}
+          version={versions.find((v) => v.id === resume)}
           details={details}
           hidden={hidden}
           ranked={ranked}

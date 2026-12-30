@@ -25,6 +25,8 @@ import {
   type ApplicationRow,
   type Job,
   checkSize,
+  duplicate,
+  validate,
   blank,
   norm,
   hits,
@@ -46,6 +48,7 @@ import {
   loadBoard,
   storeBoard,
   saveRows,
+  prepareOpening,
   loadDetails,
   saveReadiness,
   saveTracking,
@@ -79,6 +82,7 @@ function App({ expired = false }: { expired?: boolean }) {
   const [undo, setUndo] = useState<ApplicationRow[]>([])
   const [query, search] = useState('')
   const prior = useRef<ApplicationRow | null>(null)
+  const returnTo = useRef<string | null>(null)
   const deadline = useRef('')
   const [candidate, suggest] = useState<Job>(blank)
   const [editing, edit] = useState<number | null>(null)
@@ -227,6 +231,48 @@ function App({ expired = false }: { expired?: boolean }) {
       const error = e instanceof Error ? e : Error('Unexpected save failure.')
       if (editing !== null) return error
       say('Could not confirm save. ' + error.message)
+    } finally {
+      lock(false)
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (editing !== null || !returnTo.current) return
+    const index = items?.findIndex((r) => r.id === returnTo.current) ?? -1
+    returnTo.current = null
+    if (index >= 0) void openDetails(index)
+  }, [editing])
+
+  async function startPreparation(source: Job, expires: string, resume: string) {
+    if (busy || !items) return
+    const job = {
+      ...source,
+      stage: 'Saved',
+      company: source.company.trim(),
+      role: source.role.trim(),
+      url: source.url.trim(),
+    }
+    lock(true)
+    say('')
+    try {
+      validate(job)
+      if (jobs.some((other) => duplicate(other, job)))
+        throw Error('Already tracked. Check Applications.')
+      checkSize([job, ...jobs])
+      focusOn(undefined)
+      if (demo) {
+        const row = exampleRow(job, undefined, false, today)
+        row.deadline = expires || null
+        update([row, ...examples])
+        showDetail(row)
+      } else {
+        const { next, row } = await prepareOpening(board!, job, expires, resume)
+        setSnapshot({ kind: 'ready', board: next })
+        if (row) showDetail(row)
+        else say('The saved application changed. Check Applications for the latest version.')
+      }
+    } catch (e) {
+      say('Could not confirm preparation. ' + (e as Error).message)
     } finally {
       lock(false)
     }
@@ -616,6 +662,7 @@ function App({ expired = false }: { expired?: boolean }) {
               changed={() => invalidateLibrary((n) => n + 1)}
             />
             <Discovery
+              startPreparation={startPreparation}
               quick={quick}
               details={openDetails}
               page={page}
@@ -646,6 +693,7 @@ function App({ expired = false }: { expired?: boolean }) {
                 editJob={() => {
                   const index = items?.findIndex((r) => r.id === detail.id) ?? -1
                   if (index >= 0) {
+                    returnTo.current = detail.id
                     showDetail(null)
                     edit(index)
                   }

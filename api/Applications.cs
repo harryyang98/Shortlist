@@ -171,8 +171,8 @@ static class Applications
         foreach (var job in incoming.Reverse())
         {
             var sql = old == null ? """
-                INSERT INTO shortlist.applications(company_id,role,url,stage,reapply_on,jd,notes,rejected_on,cooldown_months,deadline,prior_application)
-                VALUES ((SELECT id FROM shortlist.companies WHERE name=$1),$2,$3,$4,nullif($5,'')::date,$6,$7,$8,$9,$10,$11)
+                INSERT INTO shortlist.applications(company_id,role,url,stage,reapply_on,jd,notes,rejected_on,cooldown_months,deadline,prior_application,resume_id)
+                VALUES ((SELECT id FROM shortlist.companies WHERE name=$1),$2,$3,$4,nullif($5,'')::date,$6,$7,$8,$9,$10,$11,$12)
                 """ : """
                 UPDATE shortlist.applications SET company_id=(SELECT id FROM shortlist.companies WHERE name=$1),
                 role=$2,url=$3,stage=$4,reapply_on=nullif($5,'')::date,jd=$6,notes=$7,rejected_on=$8,cooldown_months=$9,
@@ -203,6 +203,17 @@ static class Applications
                     prior=key;
                 }
                 save.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid,(object?)prior??DBNull.Value);
+                Guid? resume = null;
+                if (!importRevision.HasValue && ctx.Request.Query.TryGetValue("resume", out var version))
+                {
+                    if (StageKey.Kind(job.Stage) != "Saved" || !Guid.TryParse(version.ToString(), out var resumeId))
+                        return Results.BadRequest();
+                    await using var check = new NpgsqlCommand("SELECT id FROM shortlist.resumes WHERE id=$1 FOR KEY SHARE", db);
+                    check.Parameters.AddWithValue(resumeId);
+                    if (await check.ExecuteScalarAsync(ct) == null) return Results.Conflict();
+                    resume = resumeId;
+                }
+                save.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid, (object?)resume ?? DBNull.Value);
             }
             created = (Guid)(await save.ExecuteScalarAsync(ct))!;
             if (!importRevision.HasValue && StageKey.Kind(job.Stage)=="Applied" && job.Stage!=old?.Job.Stage) await Packets.Capture(db,workspace,created.Value,false,ct);

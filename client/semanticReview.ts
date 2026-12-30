@@ -19,7 +19,7 @@ export function excerpts(text: string) {
 }
 const numbered = (lines: string[], prefix: string, start = 0): Record<string, string> =>
   Object.fromEntries(lines.map((s, i) => [prefix + (i + start + 1), s]))
-async function ask(input: AnalysisInput, settings: Preferences, signal: AbortSignal) {
+export async function ask(input: AnalysisInput, settings: Preferences, signal: AbortSignal) {
   const custom = settings.engine === 'llama' || settings.engine === 'ollama'
   const task = analysisTask(input)
   const request = custom

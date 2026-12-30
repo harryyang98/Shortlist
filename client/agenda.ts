@@ -18,6 +18,7 @@ export type EventItem = {
   ends?: number
   conflict?: boolean
   task?: number
+  practice?: boolean
   round?: number
   match?: Match
 }

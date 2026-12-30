@@ -7,6 +7,8 @@ import { dailyMatches, type recommend } from './discovery.ts'
 import { dayOf } from './openingGroups.ts'
 import type { Job } from './rules.ts'
 export function DiscoveryResults({
+  prepare,
+  version,
   details,
   hidden,
   ranked,
@@ -15,6 +17,8 @@ export function DiscoveryResults({
   review,
   busy,
 }: {
+  prepare: (job: Job, expires: string) => void
+  version?: { name: string; version: number }
   details: (i: number) => void
   hidden: ReturnType<typeof recommend>[]
   ranked: ReturnType<typeof recommend>[]
@@ -201,6 +205,17 @@ export function DiscoveryResults({
               </button>
             </header>
             <div className="daily">
+              {!tracked && !m.expired && !m.until && !m.reviewRequired && !m.excluded && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="prepare-opening"
+                  onClick={() => prepare(job, j.expires?.slice(0, 10) ?? '')}
+                >
+                  Save &amp; prepare
+                  {version ? ' with ' + version.name + ' v' + version.version : ''}
+                </button>
+              )}
               <button
                 disabled={career.busy}
                 aria-pressed={favorite}

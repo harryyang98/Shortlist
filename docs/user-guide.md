@@ -27,6 +27,8 @@ On **Today**, the four summaries link to the application board, calendar and off
 
 ## Ready to apply
 
+In **Discover**, choose **Save & prepare** on an eligible opening to open its checklist immediately. Shortlist saves the deadline when available and links the saved resume version selected for ranking. You can also start without a resume. Use the review option to change the job before saving. Editing a job from Details returns you to that application. You still submit the application yourself.
+
 Open a Saved role by selecting its title. Choose an item in the [checklist](readiness-mobile.png) to work on it. On My board, select a resume under **Compare resume with posting** and choose **Save details** to link it. Opening the checklist compares the linked version with the job description in your browser. Missing skill matches are prompts to review the wording. You can use this workflow with AI off.
 
 Select **Review supporting evidence** to check the excerpts. The document steps open Documents, where **Back to checklist** returns to the same role. After reviewing a document or exporting your files, select **Done** to confirm. **Skip** removes an optional letter or export from the total. **Restore** brings it back.
@@ -74,6 +76,10 @@ Review the source beside each proposed paragraph. The job posting guides relevan
 
 ## Follow up, interview and decide
 
+Open **Interview prep and debrief → Practice with local AI** for a round. Select an excerpt from the posting and choose **Generate practice questions**. Only the excerpt and round type go to the selected local model. Restart an older Shortlist AI helper after upgrading. Review the follow-up question and answer guidance, then schedule practice or add the questions to notes. Save details to keep changes. Built-in questions work without a model.
+
+**Today → Your week** suggests a check-in after seven days without a response. After a completed interview, it suggests a thank-you through day two and a status check from day seven. A follow-up date on the round takes precedence. A logged message, reply or call since the relevant event, an upcoming interview or an open follow-up task can suppress a suggestion. Edit the email, replace the signature and use **Copy email**. Draft edits last until you close Details. After sending it yourself, choose **I sent this · Log today** and **Save details** to record the subject.
+
 - **Job title → Communication history** lets you log receipts, replies and calls manually. A human reply or call ends the initial wait. Add a follow-up task and edit the draft before sending it yourself. Shortlist doesn't read your inbox or send messages.
 - **Tasks** can be completed, reopened or postponed. Use **Save details** after changing tasks, rounds or follow-ups inside the job.
 - **Profile → Interview questions → + Add question** stores practice questions and answers. Structure examples around Situation, Task, Action and Result. In an interview round, expand **Interview prep and debrief** to reuse examples, schedule practice, capture lessons and prepare a thank-you note.
@@ -82,6 +88,8 @@ Review the source beside each proposed paragraph. The job posting guides relevan
 - **Offers → + Add offer** opens the form. Move the application to **Offer** first if you want to link it. Enter base pay, annual bonus, equity, benefits, signing bonus, vacation, decision deadline and start date. Compare within a currency. Changing currency doesn't convert amounts. Edit terms during negotiations, inspect **Previous quotes**, record the decision and review **Closing steps** after acceptance.
 
 ## Weekly review
+
+**Today → Your week** compares the last seven days with the previous seven. Open a deadline to prepare the application or an upcoming interview to practice. Channel suggestions compare interview rates for submissions 14 to 90 days old, with at least five per channel. Check whether the roles were comparable before changing your search.
 
 **Outcomes** → expand **Weekly review** for the past seven days. For longer comparisons, set the submission date range. Reports use the actual submission date or the first dated Applied event. Missing dates are excluded. Backfill them from the job title. A job that reached Interview and then Offer can count in both, while multiple rounds don't inflate its interview count.
 
