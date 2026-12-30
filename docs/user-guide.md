@@ -39,6 +39,20 @@ Apply through the employer, then select **Record submission date** and **Save de
 
 ## Find and organize opportunities
 
+### Decide whether to apply
+
+In Discover, open **Should I apply?** on a listing. The review uses your selected ranking resume or your saved Profile. For a saved job, open **Resume & job match → Should I apply?** in Details to use the resume text in that panel. Expand a skill to see the posting excerpt and any matching line. Review duties, years of experience and other qualifications separately. A word match alone cannot verify proficiency or eligibility.
+
+**Ranking preferences & reminders → Learn from my activity** is off by default. Light and Standard move similar openings up or down by at most one or three points. Saving, applying and reaching interviews or offers count as increasingly strong signals. Favorites and dismissals count while their listings remain available. Expand **Activity adjustment** to see shared title words and skills. Turning learning off restores the original ranking and keeps your bookmarks and hidden openings. The original score and filters determine eligibility for daily picks.
+
+### Find the hiring manager and research the employer
+
+Open **Find the hiring manager & research company** in application Details. Shortlist checks the posting for people named as recruiters, hiring managers or reporting contacts. Add the team or location and enable **Show Google search links** to review suggested queries. Only clicking a search link sends that query to Google. Try the employer’s hiring announcement first, then check the current team and role against a public professional page. You can also paste a public excerpt for local name detection.
+
+Choose **Use this lead** or enter a finding yourself. Record a public HTTPS link and an exact excerpt. A team lead or recruiter can be a useful contact without being the decision maker. To mark a hiring manager, open the specific application, include wording that directly identifies the person as hiring manager and confirm you checked that exact opening. Leave uncertain names unconfirmed. Shortlist records your verification and date. It does not independently verify websites or contact anyone.
+
+Use **Save research** to keep one cited finding at a time, including company background, recent news and interview questions. The full pasted page stays in this tab. Saved sources appear in Companies and in other applications with the same employer name. Check which application a source belongs to before relying on it. Research is saved separately from application edits.
+
 ### Paste a posting
 
 In **Discover → Paste a job posting**, paste one listing and choose **Extract details**. The browser looks for labeled fields, common title and employer patterns, requirements, a link and an application deadline. Review the extracted fields alongside the source. Fill in blanks and correct any guesses, including the deadline, before choosing **Review application**. The editor keeps the original description and adds the location, salary and selected requirements to Notes. Saving creates a board entry. Nothing is submitted to the employer.
@@ -58,6 +72,8 @@ For postings and emails, use dates such as 2027-05-10 or May 10, 2027. Check all
 
 ## Manage the board and your day
 
+Today opens with a suggested next action and an **Up next** list. Due offer decisions, interviews and application deadlines come first. Open the action to review the relevant record. **Prepared** counts saved applications with materials reviewed and the checklist complete through export or a deliberate skip. Review the opening and submit yourself. The full calendar and seven-day goals remain available below.
+
 - **Today** shows the next seven days, overdue work, expired saved postings and top matches. Complete or postpone actions, open the linked record or join a scheduled meeting. Daily and weekly match summaries are in-app only.
 - **Calendar** lets you filter by event type and choose a date. Use **Today** to jump back. Check for overlapping interviews. For external reminders, download and import the interview calendar file described below. Postponing moves a task to the day after its due date, or tomorrow if overdue. Tasks still within the next seven days stay visible under the new date.
 - **Applications** shows current stages and skills across the whole board. Click a colored slice or its matching stage name, then select a skill to narrow the results. Click the slice again to remove that stage filter. Click the chart centre to clear those selections. Use **Reset filters** to reset the list. Each description counts once per skill.
@@ -75,6 +91,12 @@ For postings and emails, use dates such as 2027-05-10 or May 10, 2027. Check all
 4. On My board, open the job title → **Resume & job match**. Select the resume version or extract a PDF or DOCX up to 3 MiB. Review extracted text, save any new version, then **Save details** to retain the link. Editing the analysis posting doesn't change the original job.
 5. **Compare locally** checks named skills in your browser. If external OpenAI analysis is configured, it requires consent, sends both text fields and may cost money. Remove contact details first.
 6. When recording the submission, select **Letter actually sent** and enter referral and channel details. The first submission captures a copy. Use **Record an additional copy** to correct materials and **Download submission** to review past versions. Demo copies retain only posting and role. On My board, deleting a document doesn't remove historical submission copies.
+
+### Improve one experience bullet
+
+In **Documents**, open a resume and choose **Tailor**, a target job and **Tailor with local AI**. With a model connected, use **Optimize one experience bullet** to override the usual section selection for this request. The model receives that passage, relevant posting terms and your writing instructions. Check the original and proposed wording before accepting. If the suggestion changes unsupported facts, the editor keeps source wording. Use **Add missing details** to supply a verified change.
+
+The evidence comparison shows which required skills and duties gained or lost a match after accepted edits. Template previews also show the comparison. Review phrasing even when the totals stay the same, then apply and save a new version.
 
 ### Draft a cover letter with local AI
 

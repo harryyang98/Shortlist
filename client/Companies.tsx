@@ -1,3 +1,6 @@
+import { useRecords } from './useRecords.ts'
+import type { Research } from './research.ts'
+import { ResearchDesk } from './Research.tsx'
 import { useRecordPage } from './useRecordPage.ts'
 import { norm, type ApplicationRow } from './rules.ts'
 export type Contact = {
@@ -34,7 +37,11 @@ export function Companies({
     pending,
     missing,
   } = useRecordPage('companies', blank)
+  const research = useRecords<Research>('research')
   if (!active) return null
+  const otherCompanies = [
+    ...new Map(research.rows.map((r) => [norm(r.value.company), r.value.company])).values(),
+  ].filter((company) => !rows.some((r) => norm(r.value.companyName) === norm(company)))
   if (missing) return <a href="#companies">Company unavailable · Back to directory</a>
   const duplicate = rows.some(
     (r) => r.id !== id && norm(r.value.companyName) === norm(draft.companyName),
@@ -196,6 +203,12 @@ export function Companies({
           {!rows.length && (
             <p>Save a company to see its contacts and matching applications here.</p>
           )}
+          {otherCompanies.map((company) => (
+            <div key={company}>
+              <h3>{company} · Research</h3>
+              <ResearchDesk company={company} />
+            </div>
+          ))}
           {rows.map((r) => (
             <section key={r.id} id={'record-' + r.id}>
               <h3>
@@ -203,6 +216,7 @@ export function Companies({
                 {pending(r.id) && ' · Unsaved draft'}
               </h3>
               <p>{r.value.notes}</p>
+              <ResearchDesk company={r.value.companyName} />
               {r.value.contacts.map((c, i) => (
                 <p key={i}>
                   {c.name} · {c.channel} · Referral: {c.referral} {c.last && ' · Last ' + c.last}{' '}

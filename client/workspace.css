@@ -3028,3 +3028,189 @@ main[data-page='today'] > .sample-note {
 .mock section {
   margin: 12px 0;
 }
+
+.daily-plan {
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  border-radius: var(--radius);
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  margin-bottom: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.first-action {
+  background: var(--rail);
+  padding: clamp(20px, 3vw, 34px);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.first-action > div {
+  display: flex;
+  gap: 8px;
+  color: #cecaff;
+  align-items: center;
+  font-weight: 560;
+}
+.first-action h2 {
+  font-size: clamp(22px, 2.2vw, 31px);
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  line-height: 1.23;
+  margin: 19px 0 7px;
+  color: white;
+}
+.first-action p {
+  color: #d2d7eb;
+  margin: 0 0 21px;
+}
+.first-action button,
+.first-action a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: #e9e6ff;
+  color: #29205f;
+  border-radius: 9px;
+  padding: 11px 17px;
+  font-weight: 660;
+  text-decoration: none;
+  border: 0;
+}
+.first-action button:hover,
+.first-action a:hover {
+  background: white;
+}
+.next-actions {
+  padding: 20px var(--space);
+  align-self: center;
+  max-height: 400px;
+  overflow: auto;
+}
+.next-actions h3 {
+  font-size: 15px;
+  margin: 0 0 3px;
+}
+.next-actions button,
+.plan-totals button {
+  border: none;
+  background: none;
+  box-shadow: none;
+  border-radius: 5px;
+  text-align: left;
+  white-space: normal;
+}
+.next-actions button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.next-actions button svg,
+.first-action svg {
+  flex: none;
+}
+.next-actions button + button {
+  border-top: 1px solid var(--edge);
+}
+.next-actions button span span {
+  display: block;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.next-actions .plan-more {
+  color: var(--brand);
+  font-size: 13px;
+  padding-bottom: 0;
+}
+.next-actions button:hover,
+.plan-totals button:hover,
+.plan-totals a:hover {
+  background: var(--soft);
+}
+.plan-totals {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  border-top: 1px solid var(--edge);
+}
+.plan-totals button,
+.plan-totals a {
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  padding: 7px;
+  gap: 6px;
+  font-weight: 500;
+}
+.plan-totals b {
+  font-size: 16px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.fit-change,
+.research-lead,
+.fit-review > div {
+  background: var(--wash);
+  padding: 14px;
+  border-left: 3px solid var(--brand);
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.research-lead blockquote {
+  margin: 10px 0;
+  color: var(--ink);
+}
+.research h4,
+.fit-review h4,
+.fit-change h4 {
+  font-size: 15px;
+  margin: 8px 0;
+}
+.fit-review details {
+  margin-block: 8px;
+}
+.fit-review details summary {
+  font-weight: 500;
+}
+.ai-review select {
+  max-width: 100%;
+  min-width: 0;
+}
+.ai-review label span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .daily-plan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-totals {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 8px;
+  }
+  .plan-totals button,
+  .plan-totals a {
+    font-size: 12px;
+    min-height: 42px;
+  }
+  .next-actions {
+    padding-block: 14px;
+  }
+}

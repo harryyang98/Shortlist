@@ -1,9 +1,6 @@
 import {
   CalendarDays,
-  CalendarCheck2,
   ListChecks,
-  BriefcaseBusiness,
-  Handshake,
   Sparkles,
   ArrowRight,
   Clock3,
@@ -15,7 +12,7 @@ import {
 } from 'lucide-react'
 import { EmailImport } from './Intake.tsx'
 import { WeeklyPlan } from './WeeklyPlan.tsx'
-import { kindOf } from './stages.ts'
+import { DailyPlan } from './DailyPlan.tsx'
 import { shiftDay, agenda, upcoming, type Match, type EventItem } from './agenda.ts'
 import { dailyMatches } from './discovery.ts'
 import type { ApplicationRow, Job } from './rules.ts'
@@ -141,54 +138,10 @@ export function EventList({
 export function Today(props: ScheduleProps & { feed: string }) {
   const { items, ranked, today, review, busy, feed, details } = props
   const events = upcoming(agenda(items, ranked, props.extra), today)
-  const active = items.filter((r) =>
-    ['Applied', 'Interview', 'Offer'].includes(kindOf(r.job.stage)),
-  ).length
-  const stats = [
-    {
-      label: 'Active applications',
-      value: active,
-      icon: BriefcaseBusiness,
-      href: '#applications',
-      hint: 'Applied through offer',
-    },
-    {
-      label: 'Interviews',
-      value: events.filter((e) => e.kind === 'Interview').length,
-      icon: CalendarCheck2,
-      href: '#calendar',
-      hint: 'Next seven days',
-    },
-    {
-      label: 'Open tasks',
-      value: events.filter((e) => ['Task', 'Follow-up'].includes(e.kind)).length,
-      icon: ListChecks,
-      href: '#calendar',
-      hint: '7 days, including overdue',
-    },
-    {
-      label: 'Offer stage',
-      value: items.filter((r) => kindOf(r.job.stage) === 'Offer').length,
-      icon: Handshake,
-      href: '#offers',
-      hint: 'On your board',
-    },
-  ]
-  const picks = dailyMatches(ranked, today).slice(0, 3)
+  const picks = dailyMatches(ranked, today)
   return (
     <>
-      <div className="stats">
-        {stats.map(({ label, icon: Icon, value, href, hint }) => (
-          <a key={label} href={href}>
-            <span className="tile">
-              <Icon />
-            </span>
-            <span>{label}</span>
-            <b>{value}</b>
-            <small>{hint}</small>
-          </a>
-        ))}
-      </div>
+      <DailyPlan {...{ items, today, details, review, busy, events, picks }} />
       {items.length > 0 && <EmailImport {...{ items, today, details, busy }} />}
       <section className="today day-view">
         <article className="agenda">
@@ -232,11 +185,11 @@ export function Today(props: ScheduleProps & { feed: string }) {
         <article className="matches">
           <h2>
             <Sparkles />
-            Top matches <small>{picks.length}</small>
+            Top matches <small>{Math.min(3, picks.length)}</small>
           </h2>
           <p>{feed || 'Recent openings based on your preferences'}</p>
           {!feed && !picks.length && <p>No new matches. Check your preferences in Discover.</p>}
-          {picks.map(({ job, listing, warnings }, i) => (
+          {picks.slice(0, 3).map(({ job, listing, warnings, patterns }, i) => (
             <div key={i} className="match-entry">
               <span className="monogram">{job.company.slice(0, 2).toUpperCase()}</span>
               <div>
@@ -245,6 +198,7 @@ export function Today(props: ScheduleProps & { feed: string }) {
                 <small>
                   {[listing.opening.mode, listing.opening.location].filter(Boolean).join(' · ')}
                 </small>
+                {!!patterns?.length && <small>Activity · {patterns[0]}</small>}
                 {!!warnings.length && <p className="alert">{warnings.join(' · ')}</p>}
               </div>
               <button

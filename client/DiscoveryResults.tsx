@@ -1,3 +1,4 @@
+import { FitReview } from './FitReview.tsx'
 import { Bookmark, EyeOff, ArrowUpRight } from 'lucide-react'
 import { useCareer } from './Career.tsx'
 import { identity } from './feedback.ts'
@@ -18,7 +19,7 @@ export function DiscoveryResults({
   busy,
 }: {
   prepare: (job: Job, expires: string) => void
-  version?: { name: string; version: number }
+  version?: { name: string; version: number; body: string }
   details: (i: number) => void
   hidden: ReturnType<typeof recommend>[]
   ranked: ReturnType<typeof recommend>[]
@@ -286,6 +287,39 @@ export function DiscoveryResults({
                   <span key={r}>{r}</span>
                 ))}
             </div>
+            <FitReview
+              discovery
+              posting={job.jd}
+              resume={version?.body ?? ''}
+              hold={
+                tracked
+                  ? 'Already on your board'
+                  : m.expired
+                    ? 'Posting expired'
+                    : m.until
+                      ? 'Wait until ' + m.until
+                      : m.excluded
+                        ? 'Outside your required preferences'
+                        : m.reviewRequired
+                          ? 'Resolve the posting checks first'
+                          : undefined
+              }
+            />
+            {m.patterns.length > 0 && (
+              <details className="pattern">
+                <summary>
+                  Activity adjustment · {m.adjustment > 0 ? '+' : ''}
+                  {m.adjustment}
+                </summary>
+                <p>
+                  Base score {m.score} · Ordering score {m.score + m.adjustment}
+                </p>
+                {m.patterns.map((p) => (
+                  <p key={p}>{p}</p>
+                ))}
+                <p>Based on up to three shared signals. Change this under Ranking preferences.</p>
+              </details>
+            )}
             <details className="match-score">
               <summary>
                 {m.score} points ·{' '}

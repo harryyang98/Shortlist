@@ -1,3 +1,4 @@
+import { ResearchDesk } from './Research.tsx'
 import { EmailReview } from './Intake.tsx'
 import { ReadyToApply } from './ReadyToApply.tsx'
 import { LinkedRecords } from './LinkedRecords.tsx'
@@ -237,6 +238,7 @@ export function Details({
             {a.job.role} · {name(a.job.stage)}
           </button>
         ))}
+        <ResearchDesk row={row} />
         <LinkedRecords row={row} close={close} dirty={dirty || blocked} />
         {job.notes && <p className="copy">{job.notes}</p>}
         {job.jd && (
