@@ -19,7 +19,7 @@ test('private AI settings never touch shared storage and reset on session change
   savePreferences(sample)
   setAccessKey('a'.repeat(64))
   assert.deepEqual(preferences(), defaults)
-  const privateValue = { ...defaults, engine: 'qwen', instructions: 'private' }
+  const privateValue = { ...defaults, engine: 'llama', model: 'chat', instructions: 'private' }
   savePreferences(privateValue)
   assert.deepEqual(preferences(), privateValue)
   assert.deepEqual([...memory.values()], [JSON.stringify(sample)])

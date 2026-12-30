@@ -15,7 +15,7 @@ try {
       .split(';')
       .map((s) => s.trim())
       .find((s) => s.startsWith('connect-src')),
-    "connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:5190 http://127.0.0.1:8080",
+    "connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:8080",
   )
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
   async function login(key) {

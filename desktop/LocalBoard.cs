@@ -5,7 +5,9 @@ using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Npgsql;
 
 namespace Shortlist.Windows;
@@ -192,9 +194,40 @@ sealed class LocalBoard(string home)
             ["SHORTLIST_KEYRING"] = Path.Combine(Data, "keys"),
             ["JOBICY_ENABLED"] = offline ? "false" : "true"
         });
+        MapModelSettings(service);
         await service.StartAsync();
         if (!Origin.StartsWith("http://127.0.0.1:", StringComparison.Ordinal))
             throw new InvalidOperationException("Unexpected server address.");
+    }
+
+    // Desktop origins change on every launch. Keep the user's model choice
+    // separate from their documents, snapshots and temporary writing instructions.
+    sealed record ModelChoice(string Engine, string Model)
+    {
+        public bool Valid() => Engine == "off" ? Model == "" :
+            Engine is "ollama" or "llama" && !string.IsNullOrWhiteSpace(Model) &&
+            Model.Length <= 1024 && !Model.Any(char.IsControl);
+    }
+
+    void MapModelSettings(WebApplication app)
+    {
+        var path = Path.Combine(home, "model.json");
+        const string route = "/api/v1/desktop/model";
+        app.MapGet(route, () => {
+            try
+            {
+                if (File.Exists(path) && JsonSerializer.Deserialize<ModelChoice>(File.ReadAllText(path)) is { } saved && saved.Valid())
+                    return saved;
+            }
+            catch (JsonException) { }
+            return new ModelChoice("off", "");
+        });
+        app.MapPut(route, (ModelChoice choice) => {
+            if (!choice.Valid()) return Results.BadRequest();
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(choice));
+            File.Move(path + ".tmp", path, true);
+            return Results.NoContent();
+        });
     }
 
     public async Task Stop()

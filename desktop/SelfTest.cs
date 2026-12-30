@@ -45,11 +45,65 @@ static class SelfTest
             if (state.Contains("My board") && state.Contains("Today") && !state.Contains("Sample board"))
             {
                 await CheckArchives(core, menu);
+                await CheckModels(core);
                 return;
             }
         }
         throw new Exception("Desktop board failed to open. " + state);
     }
+    static async Task CheckModels(CoreWebView2 core)
+    {
+        async Task Expect(string condition, int attempts = 100)
+        {
+            for (int i = 0; i < attempts; i++)
+            {
+                await Task.Delay(100);
+                if (await core.ExecuteScriptAsync("Boolean(" + condition + ")") == "true") return;
+            }
+            throw new Exception("Model setup failed: " + condition);
+        }
+        // No model or internet access is required on the clean Windows runner.
+        // Local packaging can additionally exercise a real user-supplied server.
+        bool live = Environment.GetEnvironmentVariable("SHORTLIST_TEST_LLAMA") == "1";
+        if (!live)
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("""
+                const originalFetch = window.fetch.bind(window)
+                window.fetch = (url, options) => {
+                    if (url === 'http://127.0.0.1:8080/v1/models')
+                        return Promise.resolve(Response.json({data: [{id: 'fixture-chat'}]}))
+                    if (url === 'http://127.0.0.1:8080/v1/chat/completions') {
+                        const body = JSON.parse(options.body)
+                        if (body.model !== 'fixture-chat' || !body.messages[1].content.includes('reporting tool'))
+                            throw Error('Unexpected test request')
+                        return Promise.resolve(Response.json({choices: [{message: {content: '{"first":"E1"}'}}]}))
+                    }
+                    return originalFetch(url, options)
+                }
+                """);
+        await core.ExecuteScriptAsync("location.hash = 'profile/ai'");
+        core.Reload();
+        await Expect("document.querySelector('#ai-engine')?.value === 'off'");
+        await core.ExecuteScriptAsync("""
+            const engine = document.querySelector('#ai-engine')
+            engine.value = 'llama'
+            engine.dispatchEvent(new Event('change', {bubbles:true}))
+            """);
+        await Expect("document.querySelector('#ai-model')?.options.length > 1 && document.querySelector('.ai-settings .primary').disabled");
+        await core.ExecuteScriptAsync("""
+            const models = document.querySelector('#ai-model')
+            models.selectedIndex = 1
+            models.dispatchEvent(new Event('change', {bubbles:true}))
+            """);
+        await Expect("document.querySelector('.ai-settings .ai-state.ready')");
+        await core.ExecuteScriptAsync("Array.from(document.querySelectorAll('.ai-settings button')).find(b => b.textContent === 'Test model').click()");
+        await Expect("document.body.innerText.includes('Model test passed.')", live ? 650 : 100);
+        await core.ExecuteScriptAsync("document.querySelector('.ai-settings .primary').click()");
+        await Expect("document.body.innerText.includes('AI settings saved.')");
+        await core.ExecuteScriptAsync("window.beforeReload = true");
+        core.Reload();
+        await Expect("!window.beforeReload && document.querySelector('#ai-engine')?.value === 'llama' && document.querySelector('#ai-model')?.value && document.querySelector('.ai-settings .ai-state.ready')");
+    }
+
     static async Task CheckArchives(CoreWebView2 core, ToolStripMenuItem menu)
     {
         async Task Expect(string condition)

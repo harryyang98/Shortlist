@@ -12,7 +12,7 @@
     <Nullable>enable</Nullable>
     <ApplicationIcon>Shortlist.ico</ApplicationIcon>
     <Product>Shortlist</Product>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <IsPublishable>true</IsPublishable>
   </PropertyGroup>
   <ItemGroup>

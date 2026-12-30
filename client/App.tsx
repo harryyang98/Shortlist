@@ -1,4 +1,5 @@
 import { changeEvent } from './actions.ts'
+import { defaults, resetAISettings, savePreferences } from './aiPreferences.ts'
 import type { EventItem } from './agenda.ts'
 import { kindOf } from './stages.ts'
 import { matchesAction, changeDue, actions } from './actions.ts'
@@ -16,6 +17,7 @@ import { standardStages, type Catalog } from './stages.ts'
 import { Account } from './Account.tsx'
 import {
   desktop,
+  exchange,
   AccessRequired,
   privateAccount,
   sessionEnded,
@@ -125,7 +127,17 @@ function App({ expired = false }: { expired?: boolean }) {
   }
 
   useLayoutEffect(() => {
-    if (desktop) void open(false)
+    if (!desktop) return
+    resetAISettings(true)
+    exchange('/api/v1/desktop/model')
+      .then(({ bytes }) => {
+        const { engine, model } = JSON.parse(new TextDecoder().decode(bytes))
+        savePreferences({ ...defaults, engine, model })
+      })
+      .catch(() => {
+        /* Model settings must never block access to the board. */
+      })
+      .finally(() => void open(false))
   }, [])
   async function open(isDemo: boolean) {
     if (publicDemo || busy) return false
