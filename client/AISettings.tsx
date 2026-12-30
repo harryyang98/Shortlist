@@ -1,4 +1,4 @@
-import { privateAccount } from './api.ts'
+import { desktop, privateAccount } from './api.ts'
 import { Indicator, OllamaSetup, useConnection } from './Connection.tsx'
 import { recommendedModel } from './localConnection.ts'
 import { useState, useEffect } from 'react'
@@ -176,9 +176,11 @@ export function AISettings() {
           </>
         )}
         <p>
-          {privateAccount()
-            ? 'Settings expire on sign-out or reload.'
-            : 'Settings stay in this browser.'}{' '}
+          {desktop
+            ? 'These settings last for this window.'
+            : privateAccount()
+              ? 'Settings expire on sign-out or reload.'
+              : 'Settings stay in this browser.'}{' '}
           Shortlist never switches to a cloud service.
         </p>
         <div className="connection-actions">

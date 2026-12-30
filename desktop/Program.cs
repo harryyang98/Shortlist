@@ -71,7 +71,7 @@ sealed class BoardWindow : Form
                 if (test) await SelfTest.RoundTrip(board);
                 await Task.Run(() => board.Start(test));
                 await OpenView();
-                if (test) await SelfTest.CheckWindow(view.CoreWebView2);
+                if (test) await SelfTest.CheckWindow(view.CoreWebView2, (ToolStripMenuItem)MainMenuStrip!.Items[0]);
                 ExitCode = 0;
                 if (!test) { busy = false; return; }
             }
@@ -144,6 +144,21 @@ sealed class BoardWindow : Form
             "if (location.origin === '" + origin + "') Object.defineProperty(window,'shortlistDesktop',{value:true})");
         var menu = new MenuStrip();
         var file = new ToolStripMenuItem("&Shortlist");
+        async Task Archive(string command)
+        {
+            if (!Local(core.Source) || closing) return;
+            try
+            {
+                var ignored = await core.ExecuteScriptAsync(
+                    "window.dispatchEvent(new CustomEvent('shortlist:archive',{cancelable:true,detail:'" + command + "'}))");
+                if (ignored != "false" && !test && !closing)
+                    MessageBox.Show(this, "Finish the current task and close any open dialog first.", "Shortlist");
+            }
+            catch (InvalidOperationException) when (closing) { }
+        }
+        file.DropDownItems.Add("Export data…", null, async (_,_) => await Archive("export"));
+        file.DropDownItems.Add("Verify archive…", null, async (_,_) => await Archive("verify"));
+        file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("Back up and exit…", null, (_,_) =>
         {
             if (MessageBox.Show(this, "Save edits first. Close Shortlist and create a local snapshot?",

@@ -12,7 +12,7 @@ On the first run, a compatible existing installation in `%LOCALAPPDATA%\Shortlis
 
 Save your edits, then choose **Shortlist → Back up and exit**. The app closes the database and snapshots its files, key ring and Windows-protected credentials. Use **Restore Shortlist** in the Start menu while the app is closed and select a dated folder. Restoring retains a copy of the previous board. Test recovery before relying on it.
 
-The board and snapshots stay under `%LOCALAPPDATA%\Shortlist\desktop`. They are separate from program files and survive upgrades and uninstall. These local snapshots are tied to this Windows user and machine through DPAPI. They do not protect against disk loss. Application data is not fully encrypted at rest. Private account exports are readable JSON and require secure storage. An export is not a full database restore.
+The board and snapshots stay under `%LOCALAPPDATA%\Shortlist\desktop`. They are separate from program files and survive upgrades and uninstall. These local snapshots are tied to this Windows user and machine through DPAPI. They do not protect against disk loss. Application data is not fully encrypted at rest. Use **Shortlist → Export data** to save readable JSON. Store it securely. **Shortlist → Verify archive** checks its checksum and submission copies locally without changing the board. An export is not a full database restore.
 
 ## Building and distribution
 
@@ -28,7 +28,7 @@ The build downloads pinned PostgreSQL and Inno Setup versions and verifies the M
 Windows CI uploads a versioned setup executable and SHA-256 file as **Shortlist-Windows-x64**. To prepare a release, bump Version in Shortlist.Windows.csproj, merge into **desktop** after checks pass and use the Windows artifacts from that merged commit. Run the following in the downloaded artifact folder with the merged commit SHA. Review the draft before publishing. Only distribute the installer and checksum. Never include a personal data folder.
 
 ```powershell
-gh release create windows-v0.1.0 ./Shortlist-0.1.0-win-x64.exe ./Shortlist-0.1.0-win-x64.exe.sha256 --repo harryyang98/Shortlist --target <merged-desktop-sha> --draft --title "Shortlist for Windows 0.1.0" --generate-notes
+gh release create windows-v0.1.1 ./Shortlist-0.1.1-win-x64.exe ./Shortlist-0.1.1-win-x64.exe.sha256 --repo harryyang98/Shortlist --target <merged-desktop-sha> --draft --title "Shortlist for Windows 0.1.1" --generate-notes
 ```
 
 **Shortlist → Check for updates** opens GitHub Releases. Close the app and run a newer installer to update it in place. Updates are manual. The Pages deployment stays on main.
