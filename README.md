@@ -4,6 +4,8 @@ Track job applications across hiring cycles, spot repeat postings, and check com
 
 [Try the public demo](https://harryyang98.github.io/Shortlist/) · [Build checks](https://github.com/harryyang98/Shortlist/actions)
 
+Open [Discover](https://harryyang98.github.io/Shortlist/#discover) to compare simulated AI rankings with keyword matching. The demo uses fixed ratings for a fictional developer, applies the same score weights and eligibility checks as the desktop app, and requires no model or account. Select **Refresh jobs** to add a sample opening. **Reset demo** restores the original examples.
+
 [Private installation and encrypted recovery](docs/private-install.md) covers a separate loopback-only PostgreSQL stack and an optional daily backup timer.
 
 Select **Interview** and **React** to find matching roles. The chart centre clears both filters. Charts describe current stages across the whole board. Each description contributes at most once per skill. Keyword matching runs in the browser. The demo uses fictional records and resets on refresh.

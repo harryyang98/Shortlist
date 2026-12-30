@@ -1,12 +1,31 @@
 import { archiveBoard, digest, verifyArchive } from './archive.ts'
-import { useState } from 'react'
-import { exchange, reloadRows, stageSettings } from './api.ts'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { desktop, exchange, reloadRows, stageSettings } from './api.ts'
 import { downloadJson } from './download.ts'
 
 export function Account({ busy }: { busy: boolean }) {
   const [confirm, set] = useState('')
   const [status, say] = useState('')
   const [running, lock] = useState(false)
+  const [tool, choose] = useState<'export' | 'verify'>()
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    if (!desktop) return
+    function open(event: Event) {
+      const command = (event as CustomEvent).detail
+      if (command !== 'export' && command !== 'verify') return
+      if (running || busy || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      say('')
+      choose(command)
+    }
+    window.addEventListener('shortlist:archive', open)
+    return () => window.removeEventListener('shortlist:archive', open)
+  }, [running, busy])
+  useLayoutEffect(() => {
+    if (tool) dialog.current?.showModal()
+  }, [tool])
+
   async function act(remove: boolean) {
     if (running || busy) return
     lock(true)
@@ -62,6 +81,75 @@ export function Account({ busy }: { busy: boolean }) {
       lock(false)
     }
   }
+  if (desktop && !tool) return null
+  const verify = (
+    <label>
+      Verify archive locally
+      <input
+        type="file"
+        accept=".json"
+        disabled={running}
+        onChange={async (e) => {
+          const f = e.target.files?.[0]
+          if (!f) return
+          e.target.value = ''
+          lock(true)
+          say('Checking archive…')
+          try {
+            const archive = await verifyArchive(await f.text())
+            say(
+              'Verified ' +
+                archive.board.items.length +
+                ' applications and ' +
+                archive.copies.length +
+                ' copies. No data changed.',
+            )
+          } catch {
+            say('Invalid or incomplete archive.')
+          } finally {
+            lock(false)
+          }
+        }}
+      />
+    </label>
+  )
+  if (desktop)
+    return (
+      <dialog
+        ref={dialog}
+        aria-labelledby="archive-heading"
+        onClose={() => choose(undefined)}
+        onCancel={(e) => {
+          if (running) e.preventDefault()
+        }}
+      >
+        <h2 id="archive-heading">{tool === 'export' ? 'Export data' : 'Verify archive'}</h2>
+        {tool === 'export' ? (
+          <>
+            <p>
+              This JSON file contains personal data in plain text, including résumés and past
+              submissions. Store it securely.
+            </p>
+            <p>For a restorable snapshot, use Shortlist → Back up and exit.</p>
+            <button className="primary" disabled={busy || running} onClick={() => act(false)}>
+              {running ? 'Preparing…' : 'Export JSON'}
+            </button>
+          </>
+        ) : (
+          <>
+            <p>
+              Choose a Shortlist JSON export to check its checksum and submission copies. Your board
+              stays unchanged.
+            </p>
+            {verify}
+          </>
+        )}
+        <p role="status">{status}</p>
+        <button disabled={running} onClick={() => dialog.current?.close()}>
+          Close
+        </button>
+      </dialog>
+    )
   return (
     <details className="insights">
       <summary>Private account</summary>
@@ -69,29 +157,7 @@ export function Account({ busy }: { busy: boolean }) {
         Plain text archive includes historical submission copies. Store securely. Keep a separate
         database backup.
       </p>
-      <label>
-        Verify archive locally
-        <input
-          type="file"
-          accept=".json"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            if (!f) return
-            try {
-              const archive = await verifyArchive(await f.text())
-              say(
-                'Verified ' +
-                  archive.board.items.length +
-                  ' applications and ' +
-                  archive.copies.length +
-                  ' copies. No data changed.',
-              )
-            } catch {
-              say('Invalid or incomplete archive.')
-            }
-          }}
-        />
-      </label>
+      {verify}
       <p>Access lasts until you refresh or sign out. Use your private key to return.</p>
       <button disabled={busy || running} onClick={() => act(false)}>
         Export account data

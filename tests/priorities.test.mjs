@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { chatReply, chatInput, mockChat } from './chat-fixture.mjs'
 import { fit, compareFit } from '../client/fit.ts'
 import { researchQueries, peopleIn, directEvidence, sourceUrl } from '../client/research.ts'
 import { dailyMatches, defaults, recommend, historyIndex } from '../client/discovery.ts'
@@ -21,6 +22,17 @@ const job = {
   notes: '',
 }
 const row = { job, id: '1', rounds: [], history: [], submitted: null, rejected: null }
+test('a clipped feed ending and pay disclaimer are not missing responsibilities', () => {
+  const ending = 'Build data pipelines. The pay range includes bonuses. You’ll hav'
+  const excerpt = ending.padStart(6000, ' ')
+  const report = fit(excerpt, body)
+  assert.deepEqual(
+    report.duties.map((d) => d.quote),
+    ['Build data pipelines.'],
+  )
+  assert.equal(report.incomplete, true)
+  assert.equal(fit('You’ll manage production incidents', body).duties.length, 1)
+})
 test('evidence assessment separates optional skills, missing terms and actual duties', () => {
   const view = fit(posting, body)
   assert.deepEqual(view.required.map((s) => s.skill).sort(), ['Python', 'SQL'])
@@ -37,14 +49,14 @@ test('single-bullet rewrite isolates one passage even outside the top six', asyn
     body + Array.from({ length: 8 }, (_, i) => '\n- Maintained service ' + i + '.').join('')
   const target = passages(full, posting, [], undefined, true).at(-1)
   let calls = 0
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
+  mockChat(t, async (url, init) => {
     calls++
-    const data = JSON.parse(init.body)
+    const data = chatInput(init)
     assert.deepEqual(data.passages, { bullet1: target.original })
     assert.ok(
       !init.body.includes('private example') && !init.body.includes('Developed SQL reports'),
     )
-    return Response.json({ bullet1: 'Maintained the service 7.' })
+    return chatReply({ bullet1: 'Maintained the service 7.' })
   })
   const [p] = await rewrite(
     full,
@@ -52,7 +64,7 @@ test('single-bullet rewrite isolates one passage even outside the top six', asyn
     posting,
     ['private example'],
     new AbortController().signal,
-    { ...settings, engine: 'qwen' },
+    { ...settings, engine: 'llama', model: 'chat' },
     [],
     undefined,
     target.start,

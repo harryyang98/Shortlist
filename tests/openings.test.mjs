@@ -1,11 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { evaluateJob, readFit } from '../client/jobFit.ts'
+import { chatReply, mockChat } from './chat-fixture.mjs'
+test('ranking bounds both explanations and checks experience claims against candidate evidence', async (t) => {
+  mockChat(t, (_, init) => {
+    const fields = JSON.parse(init.body).response_format.json_schema.schema.properties
+    assert.equal(fields.reason.maxLength, 180)
+    assert.equal(fields.gap.maxLength, 140)
+    return chatReply({
+      experience: 10,
+      skills: 10,
+      seniority: 10,
+      direction: 10,
+      industry: 10,
+      reason: 'The candidate has 8 years of experience.',
+      gap: 'Check scope.',
+    })
+  })
+  const result = await evaluateJob(
+    JSON.stringify({
+      candidate: { experience: '3 years building APIs' },
+      posting: { description: '8 years required' },
+    }),
+    { engine: 'llama', port: 8080, model: 'test' },
+    new AbortController().signal,
+  )
+  assert.equal(result.strong, false)
+  assert.doesNotMatch(result.reason, /8 years/)
+})
 import {
   dailyMatches,
   defaults,
   alertTypes,
   historyIndex,
   recommend,
+  refreshReport,
   reminders,
 } from '../client/discovery.ts'
 const today = '2026-12-29'
@@ -25,8 +54,55 @@ const listing = {
     expires: '2027-01-02',
   },
 }
+test('job refresh distinguishes cached, new and failed sources and excludes manual imports', () => {
+  const feed = { source: 'Employer', state: 'Ready', last: today, next: '2026-12-30' }
+  const before = { sources: ['Employer'], feeds: [feed], jobs: [listing] }
+  assert.match(refreshReport(before, before, false), /cached jobs.*No new listings.*Next check/)
+  const after = {
+    ...before,
+    feeds: [{ ...feed, last: '2026-12-29T12:00:00Z' }],
+    jobs: [listing, { ...listing, opening: { id: '2' } }, { manualId: '3', opening: { id: '3' } }],
+  }
+  assert.match(refreshReport(before, after, false), /Sources updated.*1 new listing\./)
+  after.feeds[0].state = 'Retry scheduled'
+  assert.match(refreshReport(before, after, false), /sources failed/)
+  assert.match(refreshReport(before, after, true), /Still waiting/)
+})
 const rank = (p = defaults, jobs = [], dates = new Map()) =>
   recommend(listing, p, historyIndex(jobs, 'React'), dates)
+test('AI picks prioritize fit and reject level mismatches even with perfect keyword overlap', () => {
+  const evidence = {
+    experience: 10,
+    skills: 10,
+    direction: 10,
+    industry: 10,
+    seniority: 10,
+    reason: 'Experience building APIs matches the role.',
+    gap: 'Check leadership scope.',
+  }
+  const lead = {
+    ...rank(),
+    job: { ...rank().job, role: 'Data Platform Enablement Lead' },
+    fit: readFit({ ...evidence, seniority: 4 }),
+  }
+  assert.equal(lead.fit.score, 85)
+  const strong = {
+    ...rank(),
+    score: 0,
+    listing: { ...listing, first: '2026-12-28' },
+    fit: readFit(evidence),
+  }
+  const newer = { ...rank(), fit: readFit({ ...evidence, experience: 8 }) }
+  assert.deepEqual(dailyMatches([lead, newer, strong, { ...rank(), fit: null }], today), [
+    strong,
+    newer,
+  ])
+  for (const flag of ['reviewRequired', 'excluded', 'tracked', 'until'])
+    assert.deepEqual(dailyMatches([{ ...strong, [flag]: true }], today), [])
+  assert.equal(readFit({ ...evidence, direction: 4 }).strong, false)
+  assert.throws(() => readFit({ ...evidence, gap: '' }))
+  assert.throws(() => readFit({ ...evidence, skills: 11 }))
+})
 test('ranking separates leads from tracked applications and checks distinct currencies', () => {
   const result = rank({ ...defaults, cad: '100000' })
   assert.equal(result.job.stage, 'Saved')

@@ -25,6 +25,11 @@ export class BoardFieldError extends Error {
 
 export class AccessRequired extends Error {}
 let session = new AbortController()
+declare const SHORTLIST_DEMO: boolean
+export const desktop =
+  (typeof SHORTLIST_DEMO === 'undefined' || !SHORTLIST_DEMO) &&
+  typeof window !== 'undefined' &&
+  (window as Window & { shortlistDesktop?: boolean }).shortlistDesktop === true
 let access = ''
 export const sessionEnded = 'shortlist:session-ended'
 export function setAccessKey(value: string) {
@@ -34,7 +39,7 @@ export function setAccessKey(value: string) {
   resetAISettings(Boolean(value))
 }
 export function privateAccount() {
-  return Boolean(access)
+  return desktop || Boolean(access)
 }
 
 export async function exchange(path: string, options: RequestInit = {}) {
@@ -58,6 +63,8 @@ export async function exchange(path: string, options: RequestInit = {}) {
   } catch {
     throw Error('Server unreachable. Reload My board to check the latest version before retrying.')
   }
+  if (response.status === 401 && desktop)
+    throw Error('Could not open your local board. Close and reopen Shortlist.')
   if (response.status === 401 && access) {
     setAccessKey('')
     window.dispatchEvent(new Event(sessionEnded))

@@ -15,13 +15,18 @@ try {
       .split(';')
       .map((s) => s.trim())
       .find((s) => s.startsWith('connect-src')),
-    "connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:5190 http://127.0.0.1:8080",
+    "connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:8080",
   )
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
   async function login(key) {
     await page.getByLabel('Private access key').fill(key)
     await click('Unlock board')
     await page.getByText('Private account', { exact: true }).waitFor()
+    const engine = page.getByLabel('Local AI engine')
+    assert.equal(await engine.inputValue(), 'off')
+    await click('Find models')
+    await page.locator('.model-results button').filter({ hasText: 'smollm2:135m' }).click()
+    assert.equal(await engine.inputValue(), 'ollama')
     await page.getByText('Connected to smollm2:135m', { exact: true }).first().waitFor()
     await page.getByText('Writing preferences', { exact: true }).click()
   }

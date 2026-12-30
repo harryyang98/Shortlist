@@ -8,6 +8,7 @@ import { dailyMatches, type recommend } from './discovery.ts'
 import { dayOf } from './openingGroups.ts'
 import type { Job } from './rules.ts'
 export function DiscoveryResults({
+  ai,
   prepare,
   version,
   details,
@@ -18,6 +19,7 @@ export function DiscoveryResults({
   review,
   busy,
 }: {
+  ai: boolean
   prepare: (job: Job, expires: string) => void
   version?: { name: string; version: number; body: string }
   details: (i: number) => void
@@ -38,6 +40,8 @@ export function DiscoveryResults({
   }
   const [order, sort] = useState('Recommended')
   const [favorites, only] = useState(false)
+  const [strong, filterStrong] = useState(false)
+  const [dismiss, setDismiss] = useState('')
   const stageName = useStageName()
   const [daily, toggle] = useState(false)
   const [limit, more] = useState(10)
@@ -50,7 +54,8 @@ export function DiscoveryResults({
       ? picks
       : ranked
   const visible = group.filter(
-    ({ listing: { opening: o } }) =>
+    ({ listing: { opening: o }, fit }) =>
+      (!ai || !strong || !!fit?.strong) &&
       (!arrangement || arrangement === o.mode) &&
       [o.company, o.role, o.location, o.description]
         .join(' ')
@@ -67,19 +72,34 @@ export function DiscoveryResults({
   return (
     <>
       {' '}
-      <div className="daily">
+      <div className="daily" id="opening-results" tabIndex={-1}>
         <button
-          aria-pressed={!daily && !favorites}
+          aria-pressed={!daily && !favorites && !(ai && strong)}
           onClick={() => {
+            filterStrong(false)
             only(false)
             toggle(false)
           }}
         >
           All openings
         </button>
+        {ai && (
+          <button
+            aria-pressed={strong}
+            onClick={() => {
+              only(false)
+              toggle(false)
+              filterStrong(true)
+              more(10)
+            }}
+          >
+            Strong matches · {ranked.filter((m) => m.fit?.strong).length}
+          </button>
+        )}
         <button
           aria-pressed={daily}
           onClick={() => {
+            filterStrong(false)
             only(false)
             toggle(true)
           }}
@@ -89,6 +109,7 @@ export function DiscoveryResults({
         <button
           aria-pressed={favorites}
           onClick={() => {
+            filterStrong(false)
             only(true)
             toggle(false)
           }}
@@ -158,6 +179,7 @@ export function DiscoveryResults({
           {hidden.map((m) => (
             <p key={identity(m)}>
               {m.job.company} · {m.job.role}{' '}
+              {flags[identity(m)] !== 'hidden' && <span>{flags[identity(m)]} </span>}
               <button disabled={career.busy} onClick={() => flag(identity(m), '')}>
                 Restore opening
               </button>
@@ -177,8 +199,9 @@ export function DiscoveryResults({
       {favorites && !group.length && <p>No favorites available.</p>}
       {daily && (
         <p>
-          {today} · Up to ten matches first seen in seven days, with today’s openings first. Already
-          tracked roles and active cooldowns are excluded.{' '}
+          {today} · Up to ten matches first seen in seven days,{' '}
+          {ai ? 'strongest AI scores first' : 'with today’s openings first'}. Already tracked roles
+          and active cooldowns are excluded.{' '}
           {!picks.length && 'Adjust preferences or check back for new roles.'}
         </p>
       )}
@@ -205,6 +228,24 @@ export function DiscoveryResults({
                 {tracked ? 'On board' : 'Review for ' + stageName('Saved')}
               </button>
             </header>
+            {m.fit && (
+              <div className="job-fit">
+                <b>
+                  {demo ? 'Simulated AI fit' : 'AI fit'} · {m.fit.score}/100 ·{' '}
+                  {m.fit.strong ? 'Strong match' : m.fit.score >= 50 ? 'Review fit' : 'Weak match'}
+                </b>
+                <p>{m.fit.reason}</p>
+                <p>Check · {m.fit.gap}</p>
+                <details>
+                  <summary>Score breakdown</summary>
+                  <p>
+                    Experience {m.fit.experience}/10 · Skills {m.fit.skills}/10 · Seniority{' '}
+                    {m.fit.seniority}/10 · Direction {m.fit.direction}/10 · Industry{' '}
+                    {m.fit.industry}/10
+                  </p>
+                </details>
+              </div>
+            )}
             <div className="daily">
               {!tracked && !m.expired && !m.until && !m.reviewRequired && !m.excluded && (
                 <button
@@ -225,10 +266,31 @@ export function DiscoveryResults({
                 <Bookmark />
                 {favorite ? 'Remove favorite' : 'Favorite'}
               </button>
-              <button disabled={career.busy} onClick={() => flag(key, 'hidden')}>
+              <button
+                disabled={career.busy}
+                onClick={() => (ai ? setDismiss(dismiss === key ? '' : key) : flag(key, 'hidden'))}
+              >
                 <EyeOff />
                 Not interested
               </button>
+              {ai && dismiss === key && (
+                <>
+                  {['Wrong seniority', 'Wrong role', 'Wrong skills', 'Hide without reason'].map(
+                    (reason) => (
+                      <button
+                        key={reason}
+                        disabled={career.busy}
+                        onClick={() => {
+                          setDismiss('')
+                          flag(key, reason === 'Hide without reason' ? 'hidden' : reason)
+                        }}
+                      >
+                        {reason}
+                      </button>
+                    ),
+                  )}
+                </>
+              )}
             </div>
             {j.min !== null && (
               <p>
@@ -322,6 +384,7 @@ export function DiscoveryResults({
             )}
             <details className="match-score">
               <summary>
+                {ai && 'Keyword score · '}
                 {m.score} points ·{' '}
                 {m.factors
                   .slice(0, 2)
@@ -338,8 +401,8 @@ export function DiscoveryResults({
                 </p>
               ))}
               <p>
-                Daily picks need at least 5 points, a first sighting in the last seven days and no
-                holds, expiry or required checks.
+                Daily picks need {ai ? 'a strong AI match' : 'at least 5 points'}, a first sighting
+                in the last seven days and no holds, expiry or required checks.
               </p>
             </details>
             <details>

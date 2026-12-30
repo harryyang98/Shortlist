@@ -59,9 +59,7 @@ function QuestionSet({ jd, kind, practice, notes, edit }: Parameters<typeof Inte
       if (!request.signal.aborted) show(next)
     } catch {
       if (!request.signal.aborted)
-        say(
-          'No practice set returned. Check your local model, restart an older Shortlist helper or use the built-in questions.',
-        )
+        say('No practice set returned. Check your local model or use the built-in questions.')
     } finally {
       if (!request.signal.aborted) lock(false)
     }

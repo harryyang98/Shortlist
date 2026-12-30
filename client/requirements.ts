@@ -102,7 +102,9 @@ export function requirements(posting: string) {
       : /\b(must|required|minimum|at least)\b/i.test(s) || facts.years
         ? 'Required'
         : category
-    if (/equal opportunity|we offer|salary range|apply now|^about us/i.test(s)) continue
+    if (/equal opportunity|we offer|salary range|pay range|apply now|^about us/i.test(s)) continue
+    if (/^you(?:['’]ll| will)\s+\S+$/i.test(s) && !facts.actions.length && !facts.skills.length)
+      continue
     if (
       !facts.actions.length &&
       !facts.skills.length &&

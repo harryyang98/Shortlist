@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { chatReply, chatInput, mockChat } from './chat-fixture.mjs'
 import { followUp } from '../client/followUp.ts'
 import { searchPlan } from '../client/searchPlan.ts'
 import { practiceTopics, practiceQuestions } from '../client/practiceQuestions.ts'
@@ -70,16 +71,21 @@ test('interview practice prioritizes required excerpts and sends only the select
   const passage = 'Required: Build Python pipelines.'
   assert.equal(practiceTopics('Other benefits.\n' + passage)[0], passage)
   assert.throws(() => analysisTask({ interview: 'Coding', passage: 'x'.repeat(901) }))
-  const settings = { ...defaults, engine: 'qwen', instructions: 'Private information' }
+  const settings = {
+    ...defaults,
+    engine: 'llama',
+    model: 'chat',
+    instructions: 'Private information',
+  }
   let response = {
     question: 'Which inputs can fail?',
     followUp: 'How would you test this?',
     guidance: 'Give an example.',
   }
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(url, 'http://127.0.0.1:5190/analyze')
-    assert.deepEqual(JSON.parse(options.body), { interview: 'Coding', passage })
-    return Response.json(response)
+  mockChat(t, async (url, options) => {
+    assert.equal(url, 'http://127.0.0.1:8080/v1/chat/completions')
+    assert.deepEqual(chatInput(options), { interview: 'Coding', passage })
+    return chatReply(response)
   })
   const get = () => practiceQuestions('Coding', passage, settings, new AbortController().signal)
   assert.deepEqual(await get(), response)
