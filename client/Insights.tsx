@@ -1,7 +1,7 @@
 import { progression } from './weekly.ts'
 import { weekly, average } from './weekly.ts'
 import { useLocalDay } from './useLocalDay.ts'
-import { Analytics, ResumeOutcomes } from './Breakdown.tsx'
+import { Analytics, InterviewOutcomes } from './Breakdown.tsx'
 import { useStageName } from './StageOptions.tsx'
 import { useState } from 'react'
 import { cohort } from './tracking.ts'
@@ -146,8 +146,8 @@ export function Insights({
               ))}
             </details>
           )}
+          {active && submitted > 0 && <InterviewOutcomes {...{ items, from, to, demo }} />}
           {active && submitted > 0 && <Analytics {...{ items, from, to }} />}
-          {active && submitted > 0 && <ResumeOutcomes {...{ items, from, to, demo }} />}
         </>
       )}
     </article>

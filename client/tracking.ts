@@ -58,6 +58,13 @@ export function exampleRow(
   }
   return {
     job,
+    demoGaps: reset || previous?.job.jd !== job.jd ? null : previous?.demoGaps,
+    readiness:
+      reset ||
+      previous?.job.jd !== job.jd ||
+      (plan && plan.resumeId !== (previous?.resumeId ?? null))
+        ? null
+        : previous?.readiness,
     priorApplication: previous?.priorApplication,
     id: previous?.id ?? crypto.randomUUID(),
     version: (previous?.version ?? 0) + 1,

@@ -14,7 +14,7 @@ import { useRoute } from './Pages.tsx'
 import { useDraftGuard } from './useDraftGuard.ts'
 import { hits } from './rules.ts'
 import { readDocument } from './readDocument.ts'
-import { PrintDocument } from './PrintDocument.tsx'
+import { PrintDocument, defaultFormat } from './PrintDocument.tsx'
 import { DraftAssistant } from './DraftAssistant.tsx'
 import { useEffect, useState } from 'react'
 import { exchange } from './api.ts'
@@ -22,6 +22,7 @@ import { downloadJson } from './download.ts'
 import type { ApplicationRow } from './rules.ts'
 
 type Props = {
+  preparing: string
   active: boolean
   demo: boolean
   items: ApplicationRow[]
@@ -65,6 +66,7 @@ export function Documents(props: Props) {
   )
 }
 function Library({
+  preparing,
   active,
   resumes,
   loadResumes,
@@ -87,6 +89,7 @@ function Library({
   const letters = useState<Version[]>([])
   const [versions, list] = letter ? letters : resumes
   const [drafts, setDrafts] = useState<Record<string, Version>>({})
+  const [settings, changeFormat] = useState(defaultFormat)
   const [mode, setMode] = useState<'read' | 'edit' | 'tailor'>('read')
   const [query, search] = useState('')
 
@@ -399,16 +402,22 @@ function Library({
               </div>
               <div className="sheet-area" hidden={mode !== 'read'}>
                 {mode === 'read' && (
-                  <PrintDocument versions={versions} draft={draft} letter={letter} />
+                  <PrintDocument
+                    settings={settings}
+                    change={changeFormat}
+                    versions={versions}
+                    draft={draft}
+                    letter={letter}
+                  />
                 )}
               </div>
             </div>
             <aside>
               <div hidden={mode !== 'tailor'}>
                 <DraftAssistant
-                  key={key}
+                  key={key + ':' + preparing}
                   resumes={resumes[0]}
-                  linked={draft.applicationId}
+                  linked={draft.applicationId || preparing}
                   items={items}
                   letter={letter}
                   body={draft.body}

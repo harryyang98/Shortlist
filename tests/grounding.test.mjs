@@ -111,3 +111,41 @@ test('a direct saved answer outranks unrelated wording from the model', () => {
   )
   assert.equal(item.fact.quote, answer)
 })
+
+test('model phrasing and unrelated answers cannot supply missing posting evidence', () => {
+  const [p] = ground(
+    [raw],
+    { ...job, jd: 'Maintain Kafka clusters.' },
+    resume,
+    [],
+    [{ topic: 'React', answer: 'I built React dashboards.' }],
+    true,
+    true,
+    [],
+  )
+  assert.equal(p.text, '')
+  assert.deepEqual(p.alternatives, [])
+})
+test('summary alternatives retain the original and use distinct relevant sources', () => {
+  const original = 'Software developer.'
+  const [p] = ground(
+    [{ ...raw, key: 'summary', original }],
+    job,
+    resume,
+    ['Managed Kafka clusters.', 'Managed Kafka clusters.', 'Trained retail staff.'],
+    [],
+    false,
+    false,
+    [],
+  )
+  assert.equal(p.alternatives.length, 2)
+  assert.equal(p.fact.quote, 'Managed Kafka clusters.')
+  assert.deepEqual(
+    p.alternatives.map((a) => a.repeated),
+    [false, true],
+  )
+  for (const { text, fact } of p.alternatives) {
+    assert.equal(text, original + ' ' + fact.quote.replace(/^• /, ''))
+    assert.doesNotMatch(text, /75%|retail/)
+  }
+})

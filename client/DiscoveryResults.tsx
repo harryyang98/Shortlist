@@ -7,6 +7,7 @@ import { dailyMatches, type recommend } from './discovery.ts'
 import { dayOf } from './openingGroups.ts'
 import type { Job } from './rules.ts'
 export function DiscoveryResults({
+  details,
   hidden,
   ranked,
   today,
@@ -14,6 +15,7 @@ export function DiscoveryResults({
   review,
   busy,
 }: {
+  details: (i: number) => void
   hidden: ReturnType<typeof recommend>[]
   ranked: ReturnType<typeof recommend>[]
   today: string
@@ -29,6 +31,7 @@ export function DiscoveryResults({
     else delete next[key]
     void career.save('feedback', next)
   }
+  const [order, sort] = useState('Recommended')
   const [favorites, only] = useState(false)
   const stageName = useStageName()
   const [daily, toggle] = useState(false)
@@ -49,6 +52,13 @@ export function DiscoveryResults({
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   )
+  if (!daily && order === 'Newest')
+    visible.sort((a, b) => b.listing.first.localeCompare(a.listing.first))
+  if (!daily && order === 'Closing soon')
+    visible.sort((a, b) => {
+      const end = (m: typeof a) => (m.expired ? 'Z' : m.listing.opening.expires || 'Y')
+      return end(a).localeCompare(end(b))
+    })
   return (
     <>
       {' '}
@@ -116,6 +126,22 @@ export function DiscoveryResults({
           Reset filters
         </button>
       </div>
+      {!daily && (
+        <label className="opening-order">
+          Sort openings
+          <select
+            value={order}
+            onChange={(e) => {
+              sort(e.target.value)
+              more(10)
+            }}
+          >
+            <option>Recommended</option>
+            <option>Newest</option>
+            <option>Closing soon</option>
+          </select>
+        </label>
+      )}
       {(arrangement || query) && (
         <p role="status">
           {visible.length} of {group.length} openings match your filters
@@ -223,6 +249,15 @@ export function DiscoveryResults({
               ))}
               {j.expires && ' · Expires ' + j.expires.slice(0, 10)}
             </p>
+            {m.possibleCopy !== undefined && (
+              <p className="possible-copy">
+                Possible repost · The company, title and description match a saved posting. Check
+                the location and requisition.
+                <button type="button" disabled={busy} onClick={() => details(m.possibleCopy!)}>
+                  Compare with board
+                </button>
+              </p>
+            )}
             <div className="tags">
               {(m.excluded || m.reviewRequired) && (
                 <strong>{m.excluded ? 'Outside requirements' : 'Review required'}</strong>
@@ -230,10 +265,34 @@ export function DiscoveryResults({
               {m.warnings.map((w) => (
                 <span key={w}>{w}</span>
               ))}
-              {reasons.map((r) => (
-                <span key={r}>{r}</span>
-              ))}
+              {reasons
+                .filter((r) => !m.factors.some((f) => f.reason === r))
+                .map((r) => (
+                  <span key={r}>{r}</span>
+                ))}
             </div>
+            <details className="match-score">
+              <summary>
+                {m.score} points ·{' '}
+                {m.factors
+                  .slice(0, 2)
+                  .map((f) => f.reason)
+                  .join(' · ') || 'How this ranks'}
+              </summary>
+              {m.factors.map((f) => (
+                <p key={f.reason}>
+                  <strong>
+                    {f.points > 0 ? '+' : ''}
+                    {f.points}
+                  </strong>{' '}
+                  {f.reason}
+                </p>
+              ))}
+              <p>
+                Daily picks need at least 5 points, a first sighting in the last seven days and no
+                holds, expiry or required checks.
+              </p>
+            </details>
             <details>
               <summary>Posting excerpt</summary>
               <p>{j.description}</p>

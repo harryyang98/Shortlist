@@ -47,6 +47,7 @@ import {
   storeBoard,
   saveRows,
   loadDetails,
+  saveReadiness,
   saveTracking,
   reloadRows,
 } from './api.ts'
@@ -58,6 +59,7 @@ function App({ expired = false }: { expired?: boolean }) {
   const [demo, mode] = useState(true)
   const [examples, update] = useState(() => sampleBoard())
   const [libraryRevision, invalidateLibrary] = useState(0)
+  const [preparing, prepare] = useState('')
   const [detail, showDetail] = useState<ApplicationRow | null>(null)
   const [company, byCompany] = useState('')
   const [snapshot, setSnapshot] = useState<BoardRead | null>(null)
@@ -92,7 +94,11 @@ function App({ expired = false }: { expired?: boolean }) {
   const importButton = useRef<HTMLButtonElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const items = demo ? examples : board?.items
+  const preparationIndex = items?.findIndex((r) => r.id === preparing) ?? -1
   const { page, title, subtitle, navigation } = usePages(!!items)
+  useLayoutEffect(() => {
+    if (page !== 'documents') prepare('')
+  }, [page])
   useLayoutEffect(() => say(''), [page])
   const sampleJobs = useMemo(() => examples.map((x) => x.job), [examples])
   const jobs = demo ? sampleJobs : snapshot?.kind === 'ready' ? snapshot.board.jobs : []
@@ -136,6 +142,7 @@ function App({ expired = false }: { expired?: boolean }) {
       location.reload()
       return false
     }
+    prepare('')
     mode(isDemo)
     return true
   }
@@ -594,7 +601,13 @@ function App({ expired = false }: { expired?: boolean }) {
           >
             <Offers active={page === 'offers'} items={items} />
             <Companies active={page === 'companies'} items={items} details={openDetails} />
+            {page === 'documents' && preparationIndex >= 0 && (
+              <button type="button" disabled={busy} onClick={() => openDetails(preparationIndex)}>
+                Back to checklist · {items[preparationIndex].job.company}
+              </button>
+            )}
             <Documents
+              preparing={preparing}
               key={demo ? 'docs' + demoRevision : 'docs-private'}
               active={page === 'documents'}
               items={items}
@@ -658,6 +671,32 @@ function App({ expired = false }: { expired?: boolean }) {
                   edit(-1)
                 }}
                 close={() => showDetail(null)}
+                documents={(hash) => {
+                  prepare(detail.id)
+                  showDetail(null)
+                  location.hash = hash
+                }}
+                demoMatch={
+                  demo
+                    ? (demoGaps) => {
+                        if ((detail.demoGaps ?? null) === demoGaps) return
+                        const saved = { ...detail, demoGaps }
+                        update(examples.map((x) => (x === detail ? saved : x)))
+                        showDetail(saved)
+                      }
+                    : undefined
+                }
+                check={async (readiness) => {
+                  if (demo || publicDemo) {
+                    const saved = { ...detail, readiness, version: detail.version + 1 }
+                    update(examples.map((x) => (x === detail ? saved : x)))
+                    showDetail(saved)
+                  } else {
+                    const { next, saved } = await saveReadiness(board!, detail, readiness)
+                    setSnapshot({ kind: 'ready', board: next })
+                    showDetail(saved)
+                  }
+                }}
                 save={async (plan, confirmed) => {
                   const row = detail
                   if (publicDemo || demo) {

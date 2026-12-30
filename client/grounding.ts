@@ -6,8 +6,13 @@ import type { Finding } from './semanticReview.ts'
 import { gapReview } from './requirements.ts'
 
 import { originalQuestion } from './answers.ts'
-export type Fact = { label: string; quote: string; question?: string }
-export type Grounded = Suggestion & { fact?: Fact; safe: string; question: string }
+export type Fact = { label: string; quote: string; question?: string; topic?: string }
+export type Grounded = Suggestion & {
+  fact?: Fact
+  alternatives: { fact: Fact; text: string; repeated: boolean }[]
+  safe: string
+  question: string
+}
 // Reuse the same evidence that suppresses follow-up questions, including duties
 // with no recognized technology keyword. Users can still deselect any match.
 export function suggestedExperience(
@@ -76,6 +81,7 @@ export function sources(resume: string, profile: string[], details: Detail[]) {
     label: 'Your answer · ' + d.topic,
     quote: d.answer,
     question: originalQuestion(d.topic),
+    topic: d.topic,
   }))
   profile.forEach((quote, i) => rows.push({ label: 'Profile · selected entry ' + (i + 1), quote }))
   for (const b of layout(resume, false)) {
@@ -99,6 +105,9 @@ export function ground(
 ): Grounded[] {
   const facts = sources(resume, profile, details)
   const used = new Set<string>()
+  const resumeLines = new Set(
+    facts.filter((f) => f.label === 'Resume').map((f) => renderFact(f, false).toLowerCase()),
+  )
   return items.map((p, index) => {
     const summary = p.key === 'summary'
     const target = p.target?.quote || focus[0] || job.jd
@@ -123,40 +132,70 @@ export function ground(
         findings?.filter((r) => !focus.length || focus.includes(r.quote)),
       ),
     )
+    const targetSignals = signals(target)
     const rank = (f: Fact) => {
-      const matched = findings?.some(
-        (r) => focus.includes(r.quote) && (r.resume === f.quote || r.profile === f.quote),
+      if (!summary && !letter) return 1
+      const overlap = [...signals(f.quote)].filter(
+        (s) =>
+          targetSignals.has(s) &&
+          !/^(?:\d|experience$|skills$|years$|working$|including$|strong$|ability$|required$|using$|teams?$)/i.test(
+            s,
+          ),
       )
+
+      const matched = findings?.some(
+        (r) =>
+          (r.quote === target || target === job.jd) &&
+          r.label === 'Evidence found' &&
+          (r.resume === f.quote || r.profile === f.quote),
+      )
+      const answer = !!f.question
+      const addressed =
+        f.topic && f.topic !== 'Another relevant example' && clean(target).includes(clean(f.topic))
+      if (!overlap.length && !matched && !addressed) return 0
+      // Model wording breaks ties only after relevance to the posting.
       return (
-        (matched ? 80 : relevant.has(f.quote) ? 40 : 0) +
-        (f.label.startsWith('Your answer') ? 100 : 0) +
-        score(p.text, f.quote) +
-        score(target, f.quote) * 2 +
-        score(p.original, f.quote)
+        (matched ? 80 : 0) +
+        (answer ? 35 : 0) +
+        (relevant.has(f.quote) ? 15 : 0) +
+        Math.min(overlap.length, 10) * 10 +
+        Math.min(9, score(p.text, f.quote) + score(p.original, f.quote))
       )
     }
-    const fact =
+    const choices =
       opening || closing
-        ? undefined
+        ? []
         : candidates
             .filter(
               (f) =>
-                !used.has(f.quote) &&
+                !used.has(clean(f.quote).toLowerCase()) &&
                 (!summary || !clean(p.original).includes(clean(f.quote))) &&
                 (!letter ||
                   verbs.test(clean(f.quote)) ||
                   /^(I |My )/.test(clean(f.quote)) ||
                   f.label.startsWith('Your answer')),
             )
-            .map((f) => ({ f, score: rank(f) }))
+            .map((f) => ({
+              f,
+              score: rank(f),
+              repeated: summary && resumeLines.has(renderFact(f, false).toLowerCase()),
+            }))
             .filter((r) => r.score > 0)
-            .sort((a, b) => b.score - a.score)[0]?.f
-    if (fact && letter) used.add(fact.quote)
-    let text = opening ? intro : closing ? close : fact ? renderFact(fact, letter) : ''
-    // A role-specific bullet may never borrow achievements from a different job.
-    if (summary && text && p.original.trim() && !clean(p.original).includes(clean(fact!.quote)))
-      text = finish(clean(p.original)) + ' ' + text
-    if (text.length > 1800) text = ''
+            .sort((a, b) => Number(a.repeated) - Number(b.repeated) || b.score - a.score)
+    const alternatives: Grounded['alternatives'] = []
+    const seen = new Set<string>()
+    for (const { f, repeated } of choices) {
+      const wording = renderFact(f, letter)
+      const text =
+        summary && p.original.trim() ? finish(clean(p.original)) + ' ' + wording : wording
+      if (!text.trim() || text.length > 1800 || seen.has(text.toLowerCase())) continue
+      seen.add(text.toLowerCase())
+      alternatives.push({ fact: f, text, repeated })
+      if (alternatives.length === 4) break
+    }
+    const fact = alternatives[0]?.fact
+    if (fact && letter) used.add(clean(fact.quote).toLowerCase())
+    const text = opening ? intro : closing ? close : (alternatives[0]?.text ?? '')
     const trace = p.trace && {
       ...p.trace,
       generated: text,
@@ -182,6 +221,7 @@ export function ground(
       ...p,
       trace,
       text,
+      alternatives,
       safe: text,
       template: opening || closing,
       fact,

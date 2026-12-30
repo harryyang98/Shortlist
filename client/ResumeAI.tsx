@@ -319,6 +319,42 @@ export function ResumeAI({
                       {p.original}
                     </p>
                   )}
+                  {p.alternatives.some((a) => a.repeated && a.text === p.text) && (
+                    <p>This summary repeats a resume passage. Check whether it adds value here.</p>
+                  )}
+                  {p.alternatives.length > 1 && (
+                    <details className="evidence-options">
+                      <summary>
+                        Choose supporting evidence · {p.alternatives.length} options
+                      </summary>
+                      {p.alternatives.map(({ fact, text, repeated }) => {
+                        const duplicate =
+                          !!letter &&
+                          items.some(
+                            (other) =>
+                              other !== p &&
+                              other.decision !== 'rejected' &&
+                              other.fact?.quote === fact.quote,
+                          )
+                        return (
+                          <button
+                            key={text}
+                            type="button"
+                            disabled={duplicate}
+                            aria-pressed={p.text === text && p.fact === fact}
+                            onClick={() => update({ fact, text, safe: text, decision: 'pending' })}
+                          >
+                            <strong>
+                              {fact.label}
+                              {repeated && ' · Already in resume'}
+                              {duplicate ? ' · Used in another paragraph' : ''}
+                            </strong>
+                            {fact.quote}
+                          </button>
+                        )
+                      })}
+                    </details>
+                  )}
                   <label>
                     Suggested wording
                     <textarea

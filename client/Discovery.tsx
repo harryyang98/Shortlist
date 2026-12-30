@@ -203,10 +203,8 @@ export function Discovery({
   const results = useMemo(() => {
     const body = versions.find((v) => v.id === resume)?.body ?? ''
     const history = historyIndex(jobs, body)
-    return openings
-      .map((row) => recommend(row, p, history, dates))
-      .sort((a, b) => Number(a.tracked) - Number(b.tracked) || b.score - a.score)
-  }, [openings, jobs, p, dates, resume, versions])
+    return openings.map((row) => recommend(row, p, history, dates, today))
+  }, [openings, jobs, p, dates, resume, versions, today])
   const { hidden, ranked } = personalize(results, career.data.feedback?.values ?? {})
   const extra = careerEvents(career.data)
   const notices = reminders(items, ranked, p, today)
@@ -432,6 +430,7 @@ export function Discovery({
           </details>
         )}
         <DiscoveryResults
+          details={details}
           hidden={hidden}
           ranked={ranked}
           today={today}

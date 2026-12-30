@@ -1,3 +1,4 @@
+import { localMatch, requiredGaps } from './match.ts'
 import { sourceNotes } from './posting.ts'
 import { agenda, upcoming } from './agenda.ts'
 import { dayOf, postingKey } from './openingGroups.ts'
@@ -57,24 +58,55 @@ export const defaults = {
 }
 export type Preferences = typeof defaults
 const clean = (s: string) => norm(s.replace(/-/g, ' '))
+function phrase(text: string, value: string) {
+  const term = clean(value)
+  if (!term) return false
+  for (let i = text.indexOf(term); i >= 0; i = text.indexOf(term, i + 1)) {
+    if (
+      !/[\p{L}\p{N}]/u.test(text.charAt(i - 1)) &&
+      !/[\p{L}\p{N}]/u.test(text.charAt(i + term.length))
+    )
+      return true
+  }
+  return false
+}
+
+// A close content match is a review prompt, never a unique posting identifier.
+function descriptionKey(company: string, role: string, description: string) {
+  const body = clean(description.replace(/[•▪●]/g, ' '))
+  return body.length < 120 ? '' : JSON.stringify([norm(company), clean(role), body])
+}
+
 export function historyIndex(jobs: Job[], resume: string) {
+  const descriptions = new Map<string, number>()
   const companies = new Set<string>(),
     urls = new Set<string>(),
     allTitles = new Set<string>(),
     titles = new Set<string>()
-  for (const j of jobs) {
+  for (const [i, j] of jobs.entries()) {
+    const key = descriptionKey(j.company, j.role, j.jd ?? '')
+    if (key) descriptions.set(key, i)
     companies.add(norm(j.company))
     allTitles.add(norm(j.company) + '\n' + norm(j.role))
     if (j.url) urls.add(postingKey(j.url))
     else titles.add(norm(j.company) + '\n' + norm(j.role))
   }
-  return { companies, urls, titles, allTitles, skills: new Set(hits(resume)) }
+  return {
+    descriptions,
+    companies,
+    urls,
+    titles,
+    allTitles,
+    hasResume: !!resume.trim(),
+    skills: new Set(hits(resume)),
+  }
 }
 export function recommend(
   listing: Listing,
   p: Preferences,
   history: ReturnType<typeof historyIndex>,
   dates: ReadonlyMap<string, string>,
+  today?: string,
 ) {
   const j = listing.opening
   const job = {
@@ -92,31 +124,45 @@ export function recommend(
         )
       : history.allTitles.has(norm(j.company) + '\n' + norm(j.role))) ||
     history.titles.has(norm(j.company) + '\n' + norm(j.role))
+  const possibleCopy = tracked
+    ? undefined
+    : history.descriptions.get(descriptionKey(job.company, job.role, job.jd))
+  const expired = !!(today && j.expires && j.expires.slice(0, 10) < today)
   const until = eligible(dates, job)
+  const factors: { points: number; reason: string }[] = []
   const reasons: string[] = []
   let score = 0
   const add = (points: number, reason: string) => {
+    factors.push({ points, reason })
     score += points
     reasons.push(reason)
   }
   const role = clean(j.role),
     text = clean(j.role + ' ' + j.description)
-  if (p.roles.split(',').some((s) => clean(s) && role.includes(clean(s)))) add(5, 'Target role')
-  if (p.level && role.includes(norm(p.level))) add(2, 'Level')
+  const targets = p.roles.split(',').map(clean).filter(Boolean)
+  if (targets.includes(role)) add(7, 'Exact target role')
+  else if (targets.some((s) => phrase(role, s))) add(5, 'Target role')
+  if (p.level && phrase(role, p.level)) add(2, 'Level')
   if (
     p.location.trim() &&
     (clean(j.location).includes(clean(p.location)) || clean(j.location) === 'anywhere')
   )
     add(2, 'Location')
   if (p.mode && p.mode === j.mode) add(2, p.mode)
-  const shared = hits(text).filter((s) => history.skills.has(s))
+  const required = p.required ?? []
+  const requiredSkills = history.hasResume ? requiredGaps(localMatch(j.description, '')) : []
+  const covered = requiredSkills.filter((s) => history.skills.has(s))
+  const missing = requiredSkills.filter((s) => !history.skills.has(s))
+  if (covered.length)
+    add(Math.min(6, 2 * covered.length), 'Required skills on resume · ' + covered.join(', '))
+  const shared = hits(text).filter((s) => history.skills.has(s) && !covered.includes(s))
   if (shared.length) add(Math.min(5, shared.length), 'Resume · ' + shared.join(', '))
   const found = new Set(hits(text))
   const matched = skillNames(p.skills)
     .map(norm)
     .filter((s) => {
       const [canonical] = hits(s)
-      return canonical && norm(canonical) === s ? found.has(canonical) : text.includes(s)
+      return canonical && norm(canonical) === s ? found.has(canonical) : phrase(text, s)
     })
   if (matched.length) add(2, 'Skills · ' + matched.join(', '))
   if (p.cad && j.currency === 'CAD' && j.period === 'yearly' && j.max !== null)
@@ -127,8 +173,9 @@ export function recommend(
       : reasons.push('Check work eligibility')
   if (history.companies.has(norm(j.company))) add(-1, 'Company on board')
   if (until) add(-12, 'Cooldown until ' + until)
-  const required = p.required ?? []
   const warnings: string[] = []
+  if (expired) warnings.push('Expired')
+  if (missing.length) warnings.push('Check resume evidence · ' + missing.join(', '))
   const blocked: string[] = []
   const unknown: string[] = []
   function check(key: string, ok: boolean | null, label: string) {
@@ -167,11 +214,25 @@ export function recommend(
     tracked,
     until,
     score,
+    factors,
+    possibleCopy,
+    expired,
     reasons,
     warnings,
     excluded: blocked.length > 0,
-    reviewRequired: unknown.length > 0,
+    reviewRequired: unknown.length > 0 || possibleCopy !== undefined,
   }
+}
+function eligibleMatch(r: ReturnType<typeof recommend>, today: string) {
+  const end = r.listing.opening.expires?.slice(0, 10)
+  return (
+    !r.tracked &&
+    !r.until &&
+    !r.excluded &&
+    !r.reviewRequired &&
+    (!end || end >= today) &&
+    r.score >= 5
+  )
 }
 export const alertTypes = ['New matches', 'Interviews', 'Follow-ups', 'Cooldowns', 'Deadlines']
 export function reminders(
@@ -230,9 +291,7 @@ export function reminders(
       j.company + ' · ' + e.title + ' · ' + e.day,
     )
   }
-  const matches = ranked.filter(
-    (r) => !r.tracked && !r.until && !r.excluded && !r.reviewRequired && r.score >= 5,
-  )
+  const matches = ranked.filter((r) => eligibleMatch(r, today) && dayOf(r.listing.first) <= today)
   for (const { listing, job } of matches)
     if (dayOf(listing.first) === today) add('New matches', job.role + ' · ' + job.company)
   if (p.digest)
@@ -251,11 +310,7 @@ export function dailyMatches(ranked: ReturnType<typeof recommend>[], today: stri
   return ranked
     .filter(
       (r) =>
-        !r.tracked &&
-        !r.until &&
-        !r.excluded &&
-        !r.reviewRequired &&
-        r.score >= 5 &&
+        eligibleMatch(r, today) &&
         dayOf(r.listing.first) >= week &&
         dayOf(r.listing.first) <= today,
     )

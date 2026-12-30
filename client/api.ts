@@ -203,6 +203,23 @@ function lifecycleHeaders(confirmed: boolean): Record<string, string> {
   if (confirmed) headers['X-Confirm-Reopen'] = 'yes'
   return headers
 }
+export async function saveReadiness(
+  board: Board,
+  row: ApplicationRow,
+  checks: import('./rules.ts').Readiness,
+) {
+  const result = await exchange(collection + '/' + row.id + '/readiness', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'If-Match': '"' + row.version + '"' },
+    body: JSON.stringify(checks),
+  })
+  const saved: ApplicationRow = JSON.parse(new TextDecoder().decode(result.bytes))
+  const next = await reconcile(board, row.id, result)
+  if (next.items?.find((r) => r.id === row.id)?.version !== saved.version)
+    throw Error('Application changed. Reload My board.')
+  return { next, saved }
+}
+
 export async function saveTracking(
   board: Board,
   row: ApplicationRow,

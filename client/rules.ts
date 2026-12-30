@@ -68,7 +68,11 @@ export type Plan = Materials & {
   rounds: Round[]
   until: string | null
 }
+export type Decision = 'pending' | 'done' | 'skipped'
+export type Readiness = { evidence: boolean; resume: boolean; letter: Decision; export: Decision }
 export type ApplicationRow = Materials & {
+  readiness?: Readiness | null
+  demoGaps?: number | null
   priorApplication?: string | null
   packets?: Packet[]
   deadline?: string | null
