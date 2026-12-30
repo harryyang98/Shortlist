@@ -27,14 +27,14 @@ export async function checkResumes(page, origin) {
   await paper.close()
   assert.match((await (await send('/extract/pdf', pdf)).json()).text, /React Developer/)
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
-  await page.locator('.resume summary').click()
+  await page.locator('.resume > summary').click()
   await page.getByRole('button', { name: 'Run mock analysis' }).waitFor()
   await page
     .locator('.resume input[type=file]')
     .setInputFiles({ name: 'synthetic.docx', mimeType: 'application/octet-stream', buffer: docx })
   const text = page.getByLabel('Resume text')
   await page.waitForFunction(
-    () => document.querySelector('.resume textarea').value === 'React and PostgreSQL',
+    () => document.querySelector('.resume > fieldset textarea').value === 'React and PostgreSQL',
   )
   await page.getByLabel('Version name').fill('Backend')
   await click('Save new version')
@@ -78,7 +78,7 @@ export async function checkResumes(page, origin) {
     .waitFor()
   await navigate(page, 'Applications')
   await click('Details for Engineer at Example Labs')
-  await page.locator('.resume summary').click()
+  await page.locator('.resume > summary').click()
   await page.getByLabel('Resume version').selectOption(versions[1].id)
   await click('Delete unused version')
   await click('Confirm delete')

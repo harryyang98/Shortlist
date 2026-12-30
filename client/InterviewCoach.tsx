@@ -1,3 +1,4 @@
+import { MockInterview } from './Assistant.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { preferences } from './aiPreferences.ts'
 import { practiceTopics, practiceQuestions } from './practiceQuestions.ts'
@@ -110,6 +111,11 @@ function QuestionSet({ jd, kind, practice, notes, edit }: Parameters<typeof Inte
       {result && (
         <div aria-live="polite">
           <h4>{result.question}</h4>
+          <MockInterview
+            key={result.question}
+            first={result.question}
+            {...{ passage, notes, edit }}
+          />
           <p>Follow-up · {result.followUp}</p>
           <details>
             <summary>What to cover in your answer</summary>

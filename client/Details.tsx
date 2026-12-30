@@ -1,3 +1,4 @@
+import { EmailReview } from './Intake.tsx'
 import { ReadyToApply } from './ReadyToApply.tsx'
 import { LinkedRecords } from './LinkedRecords.tsx'
 import { FollowUpDraft } from './FollowUpDraft.tsx'
@@ -75,17 +76,19 @@ export function Details({
   const focusDraft = focusEvent?.kind === 'Follow-up' && focusEvent.round === undefined
   useEffect(() => {
     if (!focusEvent) return
-    const selector = focusDraft
-      ? '.follow-draft summary'
-      : focusEvent.practice
-        ? '.round .prep > summary'
-        : focusEvent.round !== undefined
-          ? '[data-interview]'
-          : focusEvent.task !== undefined
-            ? '[data-task]'
-            : focusEvent.kind === 'Deadline'
-              ? 'input[name=submitted]'
-              : '#reapply-heading'
+    const selector = focusEvent.mail
+      ? '[data-mail]'
+      : focusDraft
+        ? '.follow-draft summary'
+        : focusEvent.practice
+          ? '.round .prep > summary'
+          : focusEvent.round !== undefined
+            ? '[data-interview]'
+            : focusEvent.task !== undefined
+              ? '[data-task]'
+              : focusEvent.kind === 'Deadline'
+                ? 'input[name=submitted]'
+                : '#reapply-heading'
     const el =
       ref.current?.querySelectorAll<HTMLElement>(selector)[focusEvent.round ?? focusEvent.task ?? 0]
     if (el && (focusEvent.practice || focusDraft)) {
@@ -192,6 +195,7 @@ export function Details({
             </button>
           ))}
         </div>
+        {focusEvent?.mail && <EmailReview mail={focusEvent.mail} row={row} plan={plan} set={set} />}
         <ReadyToApply
           row={row}
           gaps={personal ? gaps : (row.demoGaps ?? null)}

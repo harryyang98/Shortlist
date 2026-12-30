@@ -1,3 +1,4 @@
+import { Screening } from './Assistant.tsx'
 import { useEffect, useState } from 'react'
 import { exchange } from './api.ts'
 import { localMatch, requiredGaps, type Finding } from './match.ts'
@@ -370,6 +371,7 @@ export function ResumePanel({
           )}
         </section>
       )}
+      <Screening resume={text} />
     </details>
   )
 }
