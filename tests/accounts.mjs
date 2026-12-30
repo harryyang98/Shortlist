@@ -147,6 +147,19 @@ assert.ok(version.id)
 const profile = { revision: '00000000-0000-0000-0000-000000000000', values: { name: 'Example' } }
 assert.equal((await call(a, 'v1/career/profile', 'PUT', profile)).status, 200)
 assert.equal((await call(a, 'v1/career/profile', 'PUT', profile)).status, 409)
+const weeklyGoals = { revision: profile.revision, values: { applications: '5', messages: '2' } }
+assert.equal(
+  (
+    await call(a, 'v1/career/goals', 'PUT', {
+      ...weeklyGoals,
+      values: { applications: '101', messages: '0' },
+    })
+  ).status,
+  400,
+)
+assert.equal((await call(a, 'v1/career/goals', 'PUT', weeklyGoals)).status, 200)
+assert.equal((await call(a, 'v1/career/goals', 'PUT', weeklyGoals)).status, 409)
+assert.deepEqual((await (await call(a, 'v1/career')).json()).goals.values, weeklyGoals.values)
 assert.deepEqual(await (await call(b, 'v1/career')).json(), {})
 const story = {
   question: 'Tell me about a project',

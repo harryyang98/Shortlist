@@ -4,6 +4,7 @@ import { Market } from './Market.tsx'
 import { useCareer } from './Career.tsx'
 import { personalize } from './feedback.ts'
 import { Calendar } from './Calendar.tsx'
+import { PostingImport } from './Intake.tsx'
 import { Today } from './Today.tsx'
 import type { Page } from './Pages.tsx'
 import { SkillInsights } from './SkillInsights.tsx'
@@ -241,6 +242,7 @@ export function Discovery({
           Review a posting before adding it to {stageName('Saved')}. You apply on the employer’s
           site.
         </p>
+        <PostingImport busy={busy} review={review} />
         <Market groups={openings} today={today} />
         {error && <p role="alert">{error}</p>}
         {!data && !error && <p>Checking sources…</p>}

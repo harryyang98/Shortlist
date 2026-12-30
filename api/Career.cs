@@ -44,6 +44,9 @@ static class Career
                 a.Uses is { Count: <= 1000 } && a.Uses.Values.All(kind => kind is "resume" or "letter" or "both")),
             "stories" => Records<Story>(fields, q=>Required(q.Question,300) && Text(q.Skill,100) && Text(q.Situation,750) && Text(q.Task,750) && Text(q.Action,750) && Text(q.Result,750)),
             "feedback" => fields.Count <= 500 && fields.All(p => p.Key.Length is > 0 and <= 4096 && p.Value is "hidden" or "favorite"),
+            "goals" => fields.Count == 2 && fields.All(p => (p.Key is "applications" or "messages") &&
+                int.TryParse(p.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var target) &&
+                target is >= 1 and <= 100),
             "learning" => fields.Count <= 80 && fields.All(p => p.Key.Length is > 0 and <= 80 && p.Value is "Planned" or "Practicing" or "Completed"),
             "profile" => fields.All(p => p.Key switch {
                 "name" or "target" or "location" => p.Value.Length <= 120,

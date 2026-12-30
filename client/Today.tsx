@@ -13,6 +13,7 @@ import {
   BookOpen,
   ChevronRight,
 } from 'lucide-react'
+import { EmailImport } from './Intake.tsx'
 import { WeeklyPlan } from './WeeklyPlan.tsx'
 import { kindOf } from './stages.ts'
 import { shiftDay, agenda, upcoming, type Match, type EventItem } from './agenda.ts'
@@ -188,6 +189,7 @@ export function Today(props: ScheduleProps & { feed: string }) {
           </a>
         ))}
       </div>
+      {items.length > 0 && <EmailImport {...{ items, today, details, busy }} />}
       <section className="today day-view">
         <article className="agenda">
           <header>
@@ -258,7 +260,7 @@ export function Today(props: ScheduleProps & { feed: string }) {
           </a>
         </article>
       </section>
-      {items.length > 0 && <WeeklyPlan {...{ items, today, busy, details, events }} />}
+      <WeeklyPlan {...{ items, today, busy, details, events }} />
       <article className={items.length ? 'start' : 'start first-job'}>
         <details open={!items.length}>
           <summary>

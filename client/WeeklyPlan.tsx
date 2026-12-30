@@ -1,3 +1,4 @@
+import { WeeklyGoals } from './WeeklyGoals.tsx'
 import type { EventItem } from './agenda.ts'
 import { useState } from 'react'
 import { searchPlan } from './searchPlan.ts'
@@ -47,6 +48,7 @@ export function WeeklyPlan({
               ))}
             </tbody>
           </table>
+          <WeeklyGoals items={items} today={today} />
           <p>{insight}</p>
           <small>
             Channel comparisons use submissions from 14 to 90 days ago and need five per group.

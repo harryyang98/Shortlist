@@ -39,6 +39,14 @@ Apply through the employer, then select **Record submission date** and **Save de
 
 ## Find and organize opportunities
 
+### Paste a posting
+
+In **Discover → Paste a job posting**, paste one listing and choose **Extract details**. The browser looks for labeled fields, common title and employer patterns, requirements, a link and an application deadline. Review the extracted fields alongside the source. Fill in blanks and correct any guesses, including the deadline, before choosing **Review application**. The editor keeps the original description and adds the location, salary and selected requirements to Notes. Saving creates a board entry. Nothing is submitted to the employer.
+
+For postings and emails, use dates such as 2027-05-10 or May 10, 2027. Check all dates manually. Relative dates and ambiguous numeric dates need your input.
+
+### More ways to find roles
+
 | Where | What to do |
 | --- | --- |
 | Discover → Ranking preferences & reminders | Set titles, skills, region, work arrangement, experience, minimum annual CAD pay and eligibility wording. Load a saved resume where available. Mark must-haves under **Required for daily picks**. Unknown conditions may keep jobs out of picks, so check **All openings** too. |
@@ -74,9 +82,25 @@ Open **Documents → Cover letters**. Choose **New cover letter → Generate a d
 
 Review the source beside each proposed paragraph. The job posting guides relevance. Only resume passages, selected Profile details and explicit answers supply personal claims. An older letter is not proof. **Possible match** indicates shared language with the job description. Answer missing requirements or skip them. Review and accept or reject each suggestion. Existing text left unchanged is not audited. References stay out of the saved letter. **Preview accepted** shows the resulting letter. **Apply accepted** updates the editor and links the application. Check names, claims, greeting and signature before saving a new version. Existing letters use blank lines between paragraphs and support up to nine body paragraphs. Nothing is sent to employers.
 
+### Answer a screening question
+
+Open **Application details → Resume & job match → Answer a screening question**. Choose or paste your resume, enter the question and set the employer’s character limit (1–1,200). The assistant ranks up to eight excerpts from the resume, Profile and saved answers. Check the relevant lines and choose **Draft from selection**. With a local model enabled, **Draft with local AI** sends the question and the displayed excerpts to the model to select one passage. Answers use the source wording. If the selection exceeds the limit, choose less evidence or write a shorter answer.
+
+Review the facts, edit for tone and copy the answer into the employer’s form yourself. **Save answer to Profile** stores it immediately for reuse. Closing Details clears the unsaved draft.
+
 ## Follow up, interview and decide
 
+### Review a recruiter email
+
+In **Today → Review a recruiter email**, paste only the latest message. Choose **Find application** and check the employer, role, dates and suggested action. If several applications match, choose one. You can change the suggestion to a reply or receipt, or enter an optional note. Choose **Review in Details → Add proposed update to form** to stage the changes. Review them before **Save details**.
+
+An interview adds a scheduled round. Set its type, time and time zone in Interviews. The stage stays unchanged. A rejection changes the stage on save. Only the reviewed log entry and any approved changes are saved. The original email stays in the browser until you clear it or leave Today.
+
+### Practice an interview
+
 Open **Interview prep and debrief → Practice with local AI** for a round. Select an excerpt from the posting and choose **Generate practice questions**. Only the excerpt and round type go to the selected local model. Restart an older Shortlist AI helper after upgrading. Review the follow-up question and answer guidance, then schedule practice or add the questions to notes. Save details to keep changes. Built-in questions work without a model.
+
+After generating a question, open **Mock interview**. Answer each prompt and choose **Get feedback**. Your selected local model sees the posting excerpt, current question and answer for that turn. The three-turn session includes feedback and a STAR practice prompt. A built-in question replaces repeated or malformed follow-ups. After any turn, use **Add practice summary to notes** and **Save details** to keep the question summaries and coaching prompts. The full conversation is temporary. Restart a running Shortlist AI helper after upgrading to enable screening and mock interview requests.
 
 **Today → Your week** suggests a check-in after seven days without a response. After a completed interview, it suggests a thank-you through day two and a status check from day seven. A follow-up date on the round takes precedence. A logged message, reply or call since the relevant event, an upcoming interview or an open follow-up task can suppress a suggestion. Edit the email, replace the signature and use **Copy email**. Draft edits last until you close Details. After sending it yourself, choose **I sent this · Log today** and **Save details** to record the subject.
 
@@ -88,6 +112,8 @@ Open **Interview prep and debrief → Practice with local AI** for a round. Sele
 - **Offers → + Add offer** opens the form. Move the application to **Offer** first if you want to link it. Enter base pay, annual bonus, equity, benefits, signing bonus, vacation, decision deadline and start date. Compare within a currency. Changing currency doesn't convert amounts. Edit terms during negotiations, inspect **Previous quotes**, record the decision and review **Closing steps** after acceptance.
 
 ## Weekly review
+
+Use **Today → Your week → Set weekly goals** to set targets from 1 to 100 for submissions and messages sent. These targets repeat over a rolling seven-day window. Only entries logged as **Sent** count toward outreach. The plan suggests upcoming work from saved deadlines and follow-ups. It also checks for missing replies, interviews or offers among applications submitted 14 to 90 days ago. Incomplete tracking can change the advice. Check your records before changing strategy.
 
 **Today → Your week** compares the last seven days with the previous seven. Open a deadline to prepare the application or an upcoming interview to practice. Channel suggestions compare interview rates for submissions 14 to 90 days old, with at least five per channel. Check whether the roles were comparable before changing your search.
 

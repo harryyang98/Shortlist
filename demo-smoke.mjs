@@ -1,5 +1,7 @@
 import { zipSync, strToU8 } from 'fflate'
 import { navigate } from './tests/navigate.mjs'
+import { mockCoach } from './tests/mock-coach-browser.mjs'
+import { assistantAudit } from './tests/assistant-browser.mjs'
 import { audit } from './tests/job-search-browser.mjs'
 import { checkStages } from './tests/stages-browser.mjs'
 import { checkFavicon } from './tests/favicon.mjs'
@@ -563,8 +565,13 @@ try {
   )
   await page.reload()
   await audit(page)
+  await page.reload()
+  await assistantAudit(page)
   assert.deepEqual(errors, [])
   assert.ok(requests.every((path) => path.startsWith('/Shortlist/') && !path.includes('/api/')))
+  // Simulate the loopback helper only after verifying the offline demo.
+  await mockCoach(page)
+  assert.deepEqual(errors, [])
 } finally {
   await browser.close()
 }

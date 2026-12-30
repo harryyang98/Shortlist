@@ -2926,3 +2926,105 @@ main[data-page='today'] > .sample-note {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.workbench,
+.goal-plan {
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-block: 1px solid var(--edge);
+  margin: 16px 0;
+  padding: 14px 0;
+}
+.workbench summary {
+  cursor: pointer;
+  color: var(--brand);
+  font-weight: 650;
+}
+.workbench[open] > summary {
+  margin-bottom: 12px;
+}
+.workbench p,
+.goal-plan p,
+.goal-plan li {
+  line-height: 1.55;
+  font-size: 14px;
+  max-width: 72ch;
+}
+.workbench label,
+.goal-plan label {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.workbench :is(input:not([type='checkbox']), textarea, select),
+.goal-plan input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 400;
+}
+.workbench button,
+.goal-plan button {
+  margin: 4px 6px 4px 0;
+  white-space: normal;
+}
+.workbench .source-choice {
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: baseline;
+  font-weight: 400;
+}
+.source-choice b {
+  color: var(--brand);
+}
+.source-review {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 20px;
+}
+.source-review > div {
+  min-width: 0;
+}
+.source-review > div:only-child {
+  grid-column: 1/-1;
+}
+.source-review > div + div,
+.mock section {
+  background: var(--wash);
+  padding: 16px;
+  border-left: 3px solid var(--brand);
+}
+.mail-in {
+  background: white;
+  padding: 14px var(--space);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.goal-plan ol {
+  padding-left: 20px;
+}
+.goal-plan li {
+  margin-block: 8px;
+}
+.goal {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  font-size: 14px;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.goal progress,
+.mock progress {
+  grid-column: 1/-1;
+  width: 100%;
+  accent-color: #007663;
+  height: 10px;
+}
+.mock section {
+  margin: 12px 0;
+}
