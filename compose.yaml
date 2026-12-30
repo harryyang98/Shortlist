@@ -3,6 +3,7 @@ services:
     build: .
     ports: ["127.0.0.1:5187:8080"]
     environment:
+      BRAVE_SEARCH_API_KEY: "${BRAVE_SEARCH_API_KEY:-}"
       JOBICY_ENABLED: "${JOBICY_ENABLED:-false}"
       ENABLE_AI_MATCHING: "${ENABLE_AI_MATCHING:-false}"
       MATCH_PROVIDER: "${MATCH_PROVIDER:-local}"

@@ -197,6 +197,41 @@ if (process.argv[2] === 'projected') {
     (await send(researchPath, 'PUT', { revision: career.research.revision, values: {} })).status,
     200,
   )
+  const query = { company: 'Example', role: 'Engineer', team: '', topic: 'people', consent: false }
+  const endpoint = origin + '/api/v1/public-search'
+  assert.equal((await send(endpoint, 'POST', query)).status, 400)
+  assert.equal(
+    (await (await send(endpoint, 'POST', { ...query, consent: true })).json()).state,
+    'disabled',
+  )
+  const network = origin + '/api/v1/career/network'
+  const interaction = { stage: 'Connected', day: '2026-12-20', note: 'Met the team' }
+  const thread = {
+    company: 'Example',
+    role: 'Engineer',
+    name: 'Taylor Example',
+    applicationId: recordId,
+    next: '2026-12-25',
+    history: [interaction],
+  }
+  const logInteraction = (patch) =>
+    send(network, 'PUT', {
+      revision: targets.revision,
+      values: { [recordId]: JSON.stringify({ ...thread, ...patch }) },
+    })
+  for (const patch of [
+    { next: '2026-12-10' },
+    { history: [] },
+    { history: [{ ...interaction, stage: 'Do not contact' }] },
+  ])
+    assert.equal((await logInteraction(patch)).status, 400)
+  assert.equal((await logInteraction({})).status, 200)
+  const savedNetwork = (await (await fetch(origin + '/api/v1/career')).json()).network
+  assert.deepEqual(JSON.parse(savedNetwork.values[recordId]), thread)
+  assert.equal(
+    (await send(network, 'PUT', { revision: savedNetwork.revision, values: {} })).status,
+    200,
+  )
   const versionResponse = await send(resumes, 'POST', {
     name: 'Preparation test',
     body: 'Built Python pipelines.',

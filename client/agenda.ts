@@ -122,6 +122,29 @@ export function careerEvents(data: Record<string, { values: Record<string, strin
         index: -1,
       })
   }
+  const threads = Object.entries(data.network?.values ?? {}).map(([id, raw]) => ({
+    id,
+    thread: JSON.parse(raw) as import('./network.ts').Relationship,
+  }))
+  for (const { id, thread } of threads) {
+    if (
+      thread.next &&
+      !threads.some(
+        ({ thread: t }) =>
+          t.company.trim().toLowerCase() === thread.company.trim().toLowerCase() &&
+          t.name.trim().toLowerCase() === thread.name.trim().toLowerCase() &&
+          t.history.at(-1)?.stage === 'Do not contact',
+      )
+    )
+      result.push({
+        day: thread.next,
+        kind: 'Contact',
+        title: 'Reconnect with ' + thread.name + ' · ' + thread.company,
+        route: 'companies',
+        recordId: 'network-' + id,
+        index: -1,
+      })
+  }
   for (const [recordId, raw] of Object.entries(data.companies?.values ?? {})) {
     const c: Company = JSON.parse(raw)
     for (const person of c.contacts)

@@ -1,3 +1,4 @@
+import { Network } from './Network.tsx'
 import { ResearchDesk } from './Research.tsx'
 import { EmailReview } from './Intake.tsx'
 import { ReadyToApply } from './ReadyToApply.tsx'
@@ -238,6 +239,14 @@ export function Details({
             {a.job.role} · {name(a.job.stage)}
           </button>
         ))}
+        <Network
+          row={row}
+          gaps={personal ? gaps : (row.demoGaps ?? null)}
+          jump={(selector) => {
+            if (selector === '.ready-heading') expand(true)
+            jump(selector)
+          }}
+        />
         <ResearchDesk row={row} />
         <LinkedRecords row={row} close={close} dirty={dirty || blocked} />
         {job.notes && <p className="copy">{job.notes}</p>}

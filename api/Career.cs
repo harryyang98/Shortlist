@@ -9,6 +9,8 @@ static class Career
     record Offer(string Employer, string Role, string Currency, int Base, int Bonus, int Equity, int Benefits, int Signing, int Vacation, string Notes, string Decision="Pending", DateOnly? ReplyBy=null, DateOnly? Start=null, string Location="", string Negotiation="", string Vesting="", Guid? ApplicationId=null, string Commute="",string Visa="",string Probation="",string[]? Checklist=null,Quote[]? Quotes=null);
     record SavedAnswer(string Question,string Answer,Dictionary<Guid,string> Uses);
     record Research(string Company, string Role, Guid? ApplicationId, string Category, string Name, string Url, string Quote, string Note, DateOnly Checked, DateOnly? Published, bool Confirmed);
+    record Interaction(DateOnly Day,string Stage,string Note);
+    record Relationship(string Company,string Name,string Role,Guid ApplicationId,DateOnly? Next,Interaction[] History);
     record Story(string Question,string Situation,string Task,string Action,string Result,string Skill);
     record Contact(string Name, string Channel, string Referral, DateOnly? Last=null, DateOnly? Next=null, Guid? ApplicationId=null);
     record Company(string CompanyName, string Notes, Contact[] Contacts, string Aliases="");
@@ -43,6 +45,12 @@ static class Career
                 x.Last!=DateOnly.MinValue && x.Next!=DateOnly.MinValue && !(x.Next<x.Last) && Text(x.Channel, 200) && x.Referral is "None" or "Requested" or "Referred" or "Declined")),
             "answers" => Records<SavedAnswer>(fields, a => Required(a.Question,40000) && Required(a.Answer,1200) &&
                 a.Uses is { Count: <= 1000 } && a.Uses.Values.All(kind => kind is "resume" or "letter" or "both")),
+            "network" => Records<Relationship>(fields, r => Required(r.Company,120) && Required(r.Name,100) &&
+                Required(r.Role,160) && r.ApplicationId != Guid.Empty && r.Next!=DateOnly.MinValue &&
+                r.History is {Length: >0 and <=30} && r.History.All(h=>h!=null && h.Day!=default && Text(h.Note,240) &&
+                    h.Stage is "Connection requested" or "Connected" or "Message sent" or "Referral requested" or "Referred" or "Reply received" or "Conversation" or "Follow-up sent" or "Do not contact") &&
+                r.History.Select(h=>h.Day).SequenceEqual(r.History.Select(h=>h.Day).Order()) &&
+                !(r.Next<r.History.Last().Day) && (r.History.Last().Stage!="Do not contact"||r.Next==null)),
             "research" => Records<Research>(fields, r => Required(r.Company,120) && Text(r.Role,160) &&
                 Text(r.Name,100) && Required(r.Url,1200) && Uri.TryCreate(r.Url,UriKind.Absolute,out var url) &&
                 url.Scheme == Uri.UriSchemeHttps && url.UserInfo.Length == 0 && url.Host.Contains('.') &&
