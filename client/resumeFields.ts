@@ -13,14 +13,28 @@ export function resumeFields(text: string, current: Fields) {
   let section = ''
   for (const line of lines) {
     const [label, ...rest] = line.split(':')
-    const heading = sectionTitle(label)
+    // "Languages: C#, Python" inside Technical Skills is a category, not a new section.
+    const category =
+      /skills|competencies/i.test(section) &&
+      rest.length &&
+      label.trim().toLowerCase() === 'languages'
+    const heading = category ? undefined : sectionTitle(label)
     if (heading) section = heading
     const value = heading ? rest.join(':').trim() : line
     if (!value) continue
     if (/skills|competencies/i.test(section)) {
-      skills.push(value.replace(/^[•●▪*-]\s*/, ''))
+      const items = value
+        .replace(/^[•●▪*-]\s*/, '')
+        .replace(/^[\p{L} &/.-]{1,45}:\s*(?=.*[,;|])/u, '')
+        .replace(/\s+\(([^()]*,[^()]*)\)/g, ', $1')
+      skills.push(items)
     } else if (/experience|employment|work history|achievements/i.test(section)) {
       experience.push(value)
+    } else if (/summary|profile/i.test(section)) {
+      const role = value.match(
+        /^((?:[\p{L}+#.-]+\s+){1,5}(?:engineer|developer|analyst|designer|manager|specialist|architect|scientist|consultant))\s+with\b/iu,
+      )
+      if (role) found.target ??= role[1]
     } else if (!section) {
       const match = line.match(
         /^(?:display |full )?(name|target role|desired role|preferred location|location)\s*[:·]\s*(.+)$/i,
@@ -30,13 +44,20 @@ export function resumeFields(text: string, current: Fields) {
         found[key] = match[2]
       } else if (
         line === lines[0] &&
-        /^[\p{L}\p{M}.'’-]+(?:\s+[\p{L}\p{M}.'’-]+){1,4}$/u.test(line) &&
+        /^[\p{L}\p{M}.'’-]+(?:\s+(?:\([\p{L}\p{M}.'’-]+\)|[\p{L}\p{M}.'’-]+)){1,4}$/u.test(line) &&
         !/\b(resume|résumé|curriculum vitae|engineer|developer|manager|designer|analyst)\b/i.test(
           line,
         )
       ) {
         found.name = line
       } else if (/^[•●▪*-]\s+/.test(line)) experience.push(line)
+      else {
+        const city = line
+          .split(/[|•·]/)
+          .map((part) => part.trim())
+          .find((part) => /^[\p{L} .’'-]+,\s*[A-Z]{2}$/u.test(part))
+        if (city) found.location ??= city
+      }
     }
   }
   found.experience = experience.join('\n')

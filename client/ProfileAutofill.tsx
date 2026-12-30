@@ -50,8 +50,8 @@ function ResumeSource({ values, apply }: Props) {
   return (
     <form onSubmit={(e) => e.preventDefault()}>
       <p>
-        Only blank fields will change. Review them below before saving. Shortlist reads your resume
-        in this browser.
+        Only blank fields will change. Check that the role and location from your resume match your
+        preferences before saving. Shortlist reads your resume in this browser.
       </p>
       {libraryStatus && <p role="status">{libraryStatus}</p>}
       <fieldset disabled={busy || reading}>
