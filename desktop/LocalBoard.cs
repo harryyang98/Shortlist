@@ -196,10 +196,41 @@ sealed class LocalBoard(string home)
             ["JOBICY_ENABLED"] = offline ? "false" : "true"
         });
         MapModelSettings(service);
+        MapJobCache(service);
         await service.StartAsync();
         if (!Origin.StartsWith("http://127.0.0.1:", StringComparison.Ordinal))
             throw new InvalidOperationException("Unexpected server address.");
     }
+
+    // Explanations may quote a resume. Protect them like other local private data.
+    void MapJobCache(WebApplication app)
+    {
+        const string route = "/api/v1/desktop/job-cache";
+        var path = Path.Combine(Data, "job-fit.dpapi");
+        app.MapGet(route, () => {
+            try
+            {
+                if (File.Exists(path))
+                    return Results.Bytes(ProtectedData.Unprotect(File.ReadAllBytes(path), null,
+                        DataProtectionScope.CurrentUser), "application/json");
+            }
+            catch (CryptographicException) { }
+            return Results.Ok(new Dictionary<string,string>());
+        });
+        app.MapPut(route, (Dictionary<string,string> entries) => {
+            if (entries.Count > 600 || entries.Any(e => e.Key.Length != 64 || e.Value is not { Length: <= 4096 }))
+                return Results.BadRequest();
+            var bytes = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(entries), null,
+                DataProtectionScope.CurrentUser);
+            lock (entriesLock)
+            {
+                File.WriteAllBytes(path + ".tmp", bytes);
+                File.Move(path + ".tmp", path, true);
+            }
+            return Results.NoContent();
+        });
+    }
+    readonly object entriesLock = new();
 
     // Desktop origins change on every launch. Keep the user's model choice
     // separate from their documents, snapshots and temporary writing instructions.

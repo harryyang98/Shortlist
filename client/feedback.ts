@@ -9,7 +9,7 @@ export function personalize(matches: Match[], feedback: Record<string, string>) 
     visible: Match[] = []
   for (const m of matches) {
     const flag = feedback[identity(m)]
-    if (flag === 'hidden') hidden.push(m)
+    if (flag && flag !== 'favorite') hidden.push(m)
     else visible.push(flag === 'favorite' ? { ...m, reasons: ['Favorite', ...m.reasons] } : m)
   }
   return {

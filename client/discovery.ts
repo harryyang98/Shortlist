@@ -1,4 +1,5 @@
 import { localMatch, requiredGaps } from './match.ts'
+import type { Fit } from './jobFit.ts'
 import { sourceNotes } from './posting.ts'
 import { agenda, upcoming } from './agenda.ts'
 import { dayOf, postingKey } from './openingGroups.ts'
@@ -43,6 +44,26 @@ export type Feed = {
   feeds: { source: string; state: string; last: string | null; next: string }[]
   jobs: Listing[]
 }
+export function refreshReport(previous: Feed, current: Feed, waiting: boolean) {
+  if (!current.sources.length) return 'No job sources configured. Follow an employer below.'
+  if (waiting) return 'Still waiting for job sources. Check the source status below.'
+  const id = (j: Feed['jobs'][number]) => JSON.stringify([j.source, j.opening.id])
+  const known = new Set(previous.jobs.map(id))
+  const added = current.jobs.filter((j) => !j.manualId && !known.has(id(j))).length
+  const count = added ? `${added} new listing${added === 1 ? '' : 's'}.` : 'No new listings.'
+  const next = new Date(Math.min(...current.feeds.map((f) => Date.parse(f.next))))
+  const failed = current.feeds.some((f) => f.state === 'Retry scheduled')
+  const changed = current.feeds.some(
+    (f) => f.last && !previous.feeds.some((old) => old.source === f.source && old.last === f.last),
+  )
+  const status = failed
+    ? 'Some sources failed. Showing available listings.'
+    : changed
+      ? 'Sources updated.'
+      : 'Showing cached jobs.'
+  return `${status} ${count} Next check ${next.toLocaleString()}.`
+}
+
 export const defaults = {
   roles:
     'Software Engineer II, Software Developer II, Intermediate Software Engineer, Senior Software Engineer, Backend, Full Stack, Data Platform, SaaS',
@@ -211,6 +232,7 @@ export function recommend(
   return {
     listing,
     adjustment: 0,
+    fit: undefined as Fit | null | undefined,
     patterns: [] as string[],
     job,
     tracked,
@@ -233,7 +255,7 @@ function eligibleMatch(r: ReturnType<typeof recommend>, today: string) {
     !r.excluded &&
     !r.reviewRequired &&
     (!end || end >= today) &&
-    r.score >= 5
+    (r.fit === undefined ? r.score >= 5 : r.fit?.strong === true)
   )
 }
 export const alertTypes = ['New matches', 'Interviews', 'Follow-ups', 'Cooldowns', 'Deadlines']
@@ -321,6 +343,7 @@ export function dailyMatches(ranked: ReturnType<typeof recommend>[], today: stri
     )
     .sort(
       (a, b) =>
+        (b.fit?.score ?? 0) - (a.fit?.score ?? 0) ||
         Number(dayOf(b.listing.first) === today) - Number(dayOf(a.listing.first) === today) ||
         orderScore(b) - orderScore(a) ||
         b.listing.first.localeCompare(a.listing.first) ||
