@@ -8,6 +8,10 @@ The desktop app uses the current Windows account. Lock Windows before leaving th
 
 On the first run, a compatible existing installation in `%LOCALAPPDATA%\Shortlist\personal` is copied once. Shut down its local server and PostgreSQL first. The app refuses to copy a running database. The original is kept intact. Later edits are independent. Use the **Shortlist** icon for the new board. Opening it starts a private PostgreSQL 17 cluster, an in-process API on a dynamic loopback port and a WebView2 window. Only local API requests in that window get the owner credential. Closing the window stops the services.
 
+## Optional local AI
+
+Shortlist starts with AI off. Tracking, resume autofill, skill matching and templates work without a model. To use AI, run a local chat model yourself and open **Profile → AI settings**. Choose **Ollama** (port 11434) or **Custom local server → llama.cpp** (port 8080), select an available model and save. If you run the [separate Shortlist helper](../local-ai/README.md), use **Custom local server → Shortlist helper** (port 5190). Settings last for this window.
+
 ## Backups and recovery
 
 Save your edits, then choose **Shortlist → Back up and exit**. The app closes the database and snapshots its files, key ring and Windows-protected credentials. Use **Restore Shortlist** in the Start menu while the app is closed and select a dated folder. Restoring retains a copy of the previous board. Test recovery before relying on it.

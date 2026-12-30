@@ -163,12 +163,18 @@ try {
   await page.getByLabel(/Resume file \(PDF/).setInputFiles({
     name: 'example.txt',
     mimeType: 'text/plain',
-    buffer: Buffer.from('Alex Lee\nTarget role: Consultant\nSkills: Python'),
+    buffer: Buffer.from(
+      'Alex (Al) Lee\nCalgary, AB | al@example.com\nSummary\nSoftware engineer with experience\nTechnical Skills\nLanguages: Python, SQL',
+    ),
   })
   await page.getByText('Fill blank fields').click()
-  assert.equal(await page.getByLabel('Display name', { exact: true }).inputValue(), 'Alex Lee')
+  assert.equal(await page.getByLabel('Display name', { exact: true }).inputValue(), 'Alex (Al) Lee')
+  assert.equal(
+    await page.getByLabel('Preferred location', { exact: true }).inputValue(),
+    'Calgary, AB',
+  )
   assert.equal(await page.getByLabel('Target role', { exact: true }).inputValue(), 'Developer')
-  assert.equal(await page.getByLabel('Skills and proficiency').inputValue(), 'Python')
+  assert.equal(await page.getByLabel('Skills and proficiency').inputValue(), 'Python, SQL')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.getByText('Discard edits', { exact: true }).click()
   assert.equal(await page.getByLabel('Display name', { exact: true }).inputValue(), '')

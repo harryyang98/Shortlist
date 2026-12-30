@@ -109,7 +109,7 @@ export function RequirementAnalysis({
         <Indicator connection={health.connection} />
         <b>Compare requirements with local AI</b>
         <p>
-          {settings.engine === 'qwen' ? 'Qwen and BGE' : settings.model} will read the posting,
+          {settings.engine === 'qwen' ? 'Your local helper' : settings.model} will read the posting,
           resume and all saved Profile skills and achievements on this computer. Review each match
           before using it.
         </p>

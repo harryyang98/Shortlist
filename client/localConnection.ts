@@ -1,6 +1,5 @@
 import { modelUrl, type Preferences } from './aiPreferences.ts'
 const base = 'http://127.0.0.1:11434/api/'
-export const recommendedModel = 'qwen2.5:3b'
 const local = { credentials: 'omit', redirect: 'error', cache: 'no-store' } as const
 type Model = {
   name: string
@@ -70,7 +69,7 @@ export async function checkLocal(s: Preferences, signal: AbortSignal): Promise<C
           'missing',
           models.length
             ? 'Choose an installed model'
-            : 'Ollama is running. Download a chat model to continue.',
+            : 'No local chat models found. Add one in Ollama and test again.',
         )
       try {
         await verifyModel(s.model, signal)
@@ -90,10 +89,17 @@ export async function checkLocal(s: Preferences, signal: AbortSignal): Promise<C
       })
       if (!r.ok) throw Error()
       const list = await r.json()
-      models.push(...list.data.map((m: { id: string }) => m.id))
+      for (const entry of list.data) {
+        const id = entry?.id
+        if (typeof id === 'string' && id.trim() && !models.includes(id)) models.push(id)
+      }
+      if (!models.length) return result('missing', 'Load a model in llama.cpp and test again.')
       if (!models.includes(s.model)) return result('missing', 'Choose a model served by llama.cpp.')
     }
-    return result('ready', 'Connected to ' + (s.engine === 'qwen' ? 'Shortlist Qwen' : s.model))
+    return result(
+      'ready',
+      'Connected to ' + (s.engine === 'qwen' ? 'your Shortlist helper' : s.model),
+    )
   } catch {
     return result(
       'offline',
@@ -103,29 +109,5 @@ export async function checkLocal(s: Preferences, signal: AbortSignal): Promise<C
           ? 'Shortlist helper is unavailable'
           : 'Cannot reach llama.cpp',
     )
-  }
-}
-export async function pullModel(signal: AbortSignal, progress: (s: string) => void) {
-  const r = await fetch(base + 'pull', json({ model: recommendedModel, stream: true }, signal))
-  if (!r.ok || !r.body) throw Error()
-  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
-  let buffer = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    buffer += value ?? ''
-    const lines = buffer.split('\n')
-    buffer = done ? '' : lines.pop()!
-    for (const line of lines) {
-      if (!line.trim()) continue
-      const msg = JSON.parse(line)
-      if (msg.error) throw Error()
-      if (msg.status === 'success') return
-      progress(
-        msg.total
-          ? 'Downloading · ' + Math.floor((100 * (msg.completed ?? 0)) / msg.total) + '%'
-          : 'Preparing model…',
-      )
-    }
-    if (done) throw Error()
   }
 }

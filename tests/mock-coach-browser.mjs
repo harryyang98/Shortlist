@@ -16,10 +16,43 @@ export async function mockCoach(page) {
         : { feedback: 'Describe the release.', star: 'Result', next: 'What did you measure?' }
     return route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } })
   })
-  await page.evaluate(() =>
-    localStorage.setItem('shortlist.localAI.v2', JSON.stringify({ engine: 'qwen' })),
-  )
+  const calls = []
+  for (const [endpoint, json] of [
+    ['8080/v1/models', { data: [{ id: 'small' }, { id: 'large' }] }],
+    ['11434/api/tags', { models: [] }],
+    ['5190/health', { engine: 'qwen' }],
+  ]) {
+    await page.route('http://127.0.0.1:' + endpoint, (route) => {
+      calls.push(endpoint)
+      return route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } })
+    })
+  }
+  await navigate(page, 'Profile')
+  await page.getByText('AI settings', { exact: true }).first().click()
+  const engine = page.getByLabel('Local AI engine')
+  const server = page.getByLabel('Server type')
+  const save = page.getByRole('button', { name: 'Save AI settings' })
+  assert.equal(await engine.inputValue(), 'off')
+  assert.doesNotMatch(await page.locator('.ai-settings').innerText(), /Qwen|Download/)
+  assert.deepEqual(calls, [])
+  await engine.selectOption('ollama')
+  await page.getByText(/No local chat models found/).waitFor()
+  assert.ok(await save.isDisabled())
+  assert.deepEqual(calls, ['11434/api/tags'])
+  await engine.selectOption('custom')
+  await server.selectOption('llama')
+  const model = page.getByLabel('Installed model')
+  await model.waitFor()
+  assert.equal(await model.inputValue(), '')
+  assert.ok(await save.isDisabled())
+  await model.selectOption('large')
+  await page.getByText('Connected to large').waitFor()
+  await server.selectOption('qwen')
+  await page.getByText('Connected to your Shortlist helper').waitFor()
+  await save.click()
+  await page.getByText('AI settings saved.').waitFor()
   await page.reload()
+  assert.equal(await server.inputValue(), 'qwen')
   await navigate(page, 'Today')
   await page
     .locator('.weekly-plan')
