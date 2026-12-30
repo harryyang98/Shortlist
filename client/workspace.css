@@ -2914,7 +2914,7 @@ main[data-page='today'] > .sample-note {
 .week-columns h3:not(:first-child) {
   margin-top: 20px;
 }
-.week-columns button {
+.week-columns > div > button {
   display: block;
   width: 100%;
   text-align: left;
@@ -2926,7 +2926,7 @@ main[data-page='today'] > .sample-note {
   overflow-wrap: anywhere;
   color: var(--brand);
 }
-.week-columns button:hover {
+.week-columns > div > button:hover {
   background: var(--wash);
 }
 .week-columns small {

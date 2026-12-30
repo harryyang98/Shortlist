@@ -53,6 +53,20 @@ static class SelfTest
             state = await core.ExecuteScriptAsync("document.body?.innerText?.slice(0,500) || ''");
             if (state.Contains("My board") && state.Contains("Today") && !state.Contains("Sample board"))
             {
+                if (await core.ExecuteScriptAsync("Boolean(document.querySelector('.goal-plan > button:enabled'))") != "true")
+                    continue;
+                await core.ExecuteScriptAsync("document.querySelector('.goal-plan > button').click()");
+                await Task.Delay(200);
+                var visible = await core.ExecuteScriptAsync("""
+                    (() => {
+                        const save = document.querySelector('.goal-plan form button.primary');
+                        if (!save || !save.offsetWidth || save.textContent !== 'Save weekly goals') return false;
+                        const style = getComputedStyle(save);
+                        return style.color !== style.backgroundColor;
+                    })()
+                    """);
+                if (visible != "true") throw new Exception("Weekly goals save button is missing or unreadable.");
+                await core.ExecuteScriptAsync("document.querySelector('.goal-plan form button[type=button]').click()");
                 await CheckArchives(core, menu);
                 await CheckModels(core);
                 return;

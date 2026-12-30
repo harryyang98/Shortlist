@@ -41,7 +41,15 @@ export async function assistantAudit(page) {
   await button('Save details', modal).click()
   await navigate(page, 'Today')
   await button('Set weekly goals').click()
-  await button('Save weekly goals').click()
+  const saveGoals = button('Save weekly goals')
+  await page.mouse.move(0, 0)
+  const [label, background] = await saveGoals.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return [style.color, style.backgroundColor]
+  })
+  assert.notEqual(label, background, 'Save weekly goals must be readable before hover')
+  await fits(page.locator('.goal-plan'))
+  await saveGoals.click()
   await page.getByText('Weekly goals saved.').waitFor()
   await page.getByText('Review a recruiter email', { exact: true }).click()
   await page
