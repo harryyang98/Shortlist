@@ -43,6 +43,26 @@ export type Feed = {
   feeds: { source: string; state: string; last: string | null; next: string }[]
   jobs: Listing[]
 }
+export function refreshReport(previous: Feed, current: Feed, waiting: boolean) {
+  if (!current.sources.length) return 'No job sources configured. Follow an employer below.'
+  if (waiting) return 'Still waiting for job sources. Check the source status below.'
+  const id = (j: Feed['jobs'][number]) => JSON.stringify([j.source, j.opening.id])
+  const known = new Set(previous.jobs.map(id))
+  const added = current.jobs.filter((j) => !j.manualId && !known.has(id(j))).length
+  const count = added ? `${added} new listing${added === 1 ? '' : 's'}.` : 'No new listings.'
+  const next = new Date(Math.min(...current.feeds.map((f) => Date.parse(f.next))))
+  const failed = current.feeds.some((f) => f.state === 'Retry scheduled')
+  const changed = current.feeds.some(
+    (f) => f.last && !previous.feeds.some((old) => old.source === f.source && old.last === f.last),
+  )
+  const status = failed
+    ? 'Some sources failed. Showing available listings.'
+    : changed
+      ? 'Sources updated.'
+      : 'Showing cached jobs.'
+  return `${status} ${count} Next check ${next.toLocaleString()}.`
+}
+
 export const defaults = {
   roles:
     'Software Engineer II, Software Developer II, Intermediate Software Engineer, Senior Software Engineer, Backend, Full Stack, Data Platform, SaaS',

@@ -4,6 +4,14 @@ using System.Text.Json;
 class Discovery(Accounts accounts, NpgsqlDataSource db, IConfiguration config, IWebHostEnvironment env, ILogger<Discovery> log) : BackgroundService
 {
     readonly Dictionary<string, string?> feeds = Sources(config, env);
+    readonly SemaphoreSlim refresh = new(0, 1);
+
+    // Wake the single worker. Sync still claims only due feeds and respects retry delays.
+    public void RequestRefresh()
+    {
+        lock (refresh)
+            if (refresh.CurrentCount == 0) refresh.Release();
+    }
     static Dictionary<string, string?> Sources(IConfiguration config, IWebHostEnvironment env)
     {
         var sources = new Dictionary<string, string?>();
@@ -46,7 +54,7 @@ class Discovery(Accounts accounts, NpgsqlDataSource db, IConfiguration config, I
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested) { log.LogWarning("Company sync failed: {Kind}", ex.GetType().Name); }
             }
-            await Task.Delay(env.IsEnvironment("Testing") ? TimeSpan.FromSeconds(1) : TimeSpan.FromMinutes(1), ct);
+            await refresh.WaitAsync(env.IsEnvironment("Testing") ? TimeSpan.FromSeconds(1) : TimeSpan.FromMinutes(1), ct);
         }
     }
 

@@ -181,6 +181,24 @@ function Profile({ active }: { active: boolean }) {
           <button type="button" onClick={() => edit(null)}>
             Discard edits
           </button>
+          <button
+            type="button"
+            disabled={!draft && !Object.values(values).some(Boolean)}
+            onClick={async () => {
+              if (
+                !window.confirm(
+                  'Reset your career profile? This clears all five saved fields and unsaved edits. Your documents, applications, saved answers, interview questions, Discover preferences and AI settings will stay.',
+                )
+              )
+                return
+              if (await save('profile', {})) {
+                edit(null)
+                say('Profile reset.')
+              }
+            }}
+          >
+            Reset profile
+          </button>
           <p role="status">{draft ? 'Unsaved changes' : message}</p>
         </fieldset>
       </form>

@@ -112,6 +112,10 @@ static class SelfTest
         await core.ExecuteScriptAsync("window.beforeReload = true");
         core.Reload();
         await Expect("!window.beforeReload && document.querySelector('#ai-engine')?.value === 'llama' && document.querySelector('#ai-model')?.value && document.querySelector('.ai-settings .ai-state.ready')");
+        await core.ExecuteScriptAsync("location.hash = 'discover'");
+        await Expect("document.querySelector('.discovery #refresh-jobs')?.disabled === false");
+        await core.ExecuteScriptAsync("document.querySelector('#refresh-jobs').click()");
+        await Expect("document.body.innerText.includes('No job sources configured')");
     }
 
     static async Task CheckArchives(CoreWebView2 core, ToolStripMenuItem menu)

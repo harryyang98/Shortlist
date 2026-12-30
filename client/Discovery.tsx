@@ -15,7 +15,7 @@ import { Watchlist, changeDiscovery } from './Watchlist.tsx'
 import { groupOpenings } from './openingGroups.ts'
 import { DiscoveryResults } from './DiscoveryResults.tsx'
 import { useEffect, useState, useMemo, useRef } from 'react'
-import { exchange, privateAccount } from './api.ts'
+import { desktop, exchange, privateAccount } from './api.ts'
 import {
   defaults,
   historyIndex,
@@ -23,6 +23,7 @@ import {
   reminders,
   alertTypes,
   type Preferences,
+  refreshReport,
   type Feed,
 } from './discovery.ts'
 import type { Job, ApplicationRow } from './rules.ts'
@@ -101,6 +102,22 @@ export function Discovery({
     [],
   )
   const [revision, reload] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
+  const [report, setReport] = useState('')
+  const beforeRefresh = useRef<Feed | null>(null)
+  async function refreshJobs() {
+    if (refreshing) return
+    setRefreshing(true)
+    setReport('')
+    try {
+      await changeDiscovery('refresh', 'POST')
+      beforeRefresh.current = data ?? { feeds: [], jobs: [], sources: [] }
+      reload((n) => n + 1)
+    } catch {
+      setReport('Could not refresh jobs. Your saved jobs are unchanged. Try again.')
+      setRefreshing(false)
+    }
+  }
 
   const [libraryMessage, setLibraryMessage] = useState('')
   const [requested, requestLibrary] = useState(false)
@@ -153,21 +170,40 @@ export function Discovery({
                 }
               }
             }
-            if (
-              quickChecks++ < 24 &&
-              value.watches?.some(
-                (w) => !value.feeds.some((f) => f.source === w.source && f.state !== 'Refreshing'),
-              )
-            ) {
+            const previous = beforeRefresh.current
+            const waiting = previous
+              ? value.sources.some(
+                  (source) =>
+                    !value.feeds.some(
+                      (f) =>
+                        f.source === source &&
+                        f.state !== 'Refreshing' &&
+                        Date.parse(f.next) > Date.now(),
+                    ),
+                )
+              : (value.watches?.some(
+                  (w) =>
+                    !value.feeds.some((f) => f.source === w.source && f.state !== 'Refreshing'),
+                ) ?? false)
+            if (!previous) setReport('')
+            if (waiting && quickChecks++ < 24) {
               clearTimeout(pending)
               pending = setTimeout(refresh, 5000)
+            } else if (previous) {
+              setReport(refreshReport(previous, value, waiting))
+              beforeRefresh.current = null
+              setRefreshing(false)
             }
             show(value)
             warn('')
           }
         })
         .catch(() => {
-          if (active) warn('Discovery unavailable. Reopen My board to retry.')
+          if (active && current === request) {
+            beforeRefresh.current = null
+            setRefreshing(false)
+            warn('Discovery unavailable. Reopen My board to retry.')
+          }
         })
     }
     refresh()
@@ -245,6 +281,18 @@ export function Discovery({
           Discover jobs · {ranked.length}
           {notices.length > 0 && ' · ' + notices.length + ' reminders'}
         </h2>
+        {desktop && !demo && (
+          <div>
+            <button
+              id="refresh-jobs"
+              disabled={(!data && !error) || refreshing}
+              onClick={refreshJobs}
+            >
+              {refreshing ? 'Refreshing jobs…' : 'Refresh jobs'}
+            </button>
+            <p role="status">{refreshing ? 'Checking job sources…' : report}</p>
+          </div>
+        )}
         <p>
           Review a posting before adding it to {stageName('Saved')}. You apply on the employer’s
           site.

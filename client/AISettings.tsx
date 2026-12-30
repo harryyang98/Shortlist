@@ -20,7 +20,8 @@ export function AISettings() {
   const [checking, setChecking] = useState(false)
   useEffect(() => {
     if (!checking || status.pending) return
-    const server = value.engine === 'ollama' ? 'Ollama on port 11434' : 'llama.cpp on port ' + value.port
+    const server =
+      value.engine === 'ollama' ? 'Ollama on port 11434' : 'llama.cpp on port ' + value.port
     const time = new Date().toLocaleTimeString()
     const stamp = `${server} · ${time}`
     let text = `Connection test failed · ${stamp}. Check that the server is running and try again.`

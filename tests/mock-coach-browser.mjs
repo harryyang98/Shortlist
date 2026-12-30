@@ -73,7 +73,7 @@ export async function mockCoach(page) {
   await check.click()
   await page.getByText(/Connection test passed.*llama\.cpp.*8080/).waitFor({ timeout: 3000 })
   assert.equal(requests.length, 0)
-  await page.route('http://127.0.0.1:8080/v1/models', route => route.abort(), { times: 1 })
+  await page.route('http://127.0.0.1:8080/v1/models', (route) => route.abort(), { times: 1 })
   await check.click()
   await page.getByText(/Connection test failed.*llama\.cpp.*8080/).waitFor({ timeout: 3000 })
   assert.ok(await save.isDisabled())

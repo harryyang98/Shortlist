@@ -4,6 +4,8 @@ Run the x64 installer and open **Shortlist** from the desktop or Start menu. Win
 
 ## Personal board
 
+**Profile → Reset profile** clears the five career fields after confirmation. It keeps documents, saved answers, questions, applications, ranking preferences and AI settings. **Discover → Refresh jobs** checks due feeds immediately and reloads available listings. It respects the six-hour sync interval and retry delays. The result shows new listings across sources before ranking and filtering.
+
 The desktop app uses the current Windows account. Lock Windows before leaving the PC. A new Windows user gets an empty board. Open **Profile** and **Documents** to add targets and a résumé, then use **Discover** to save ranking preferences. Saved data is available offline. The Canadian remote feed and employer watches refresh when due while the app runs. External job links open in your default browser. Applying and messaging stay manual.
 
 On the first run, a compatible existing installation in `%LOCALAPPDATA%\Shortlist\personal` is copied once. Shut down its local server and PostgreSQL first. The app refuses to copy a running database. The original is kept intact. Later edits are independent. Use the **Shortlist** icon for the new board. Opening it starts a private PostgreSQL 17 cluster, an in-process API on a dynamic loopback port and a WebView2 window. Only local API requests in that window get the owner credential. Closing the window stops the services.

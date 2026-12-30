@@ -6,6 +6,7 @@ import {
   alertTypes,
   historyIndex,
   recommend,
+  refreshReport,
   reminders,
 } from '../client/discovery.ts'
 const today = '2026-12-29'
@@ -25,6 +26,20 @@ const listing = {
     expires: '2027-01-02',
   },
 }
+test('job refresh distinguishes cached, new and failed sources and excludes manual imports', () => {
+  const feed = { source: 'Employer', state: 'Ready', last: today, next: '2026-12-30' }
+  const before = { sources: ['Employer'], feeds: [feed], jobs: [listing] }
+  assert.match(refreshReport(before, before, false), /cached jobs.*No new listings.*Next check/)
+  const after = {
+    ...before,
+    feeds: [{ ...feed, last: '2026-12-29T12:00:00Z' }],
+    jobs: [listing, { ...listing, opening: { id: '2' } }, { manualId: '3', opening: { id: '3' } }],
+  }
+  assert.match(refreshReport(before, after, false), /Sources updated.*1 new listing\./)
+  after.feeds[0].state = 'Retry scheduled'
+  assert.match(refreshReport(before, after, false), /sources failed/)
+  assert.match(refreshReport(before, after, true), /Still waiting/)
+})
 const rank = (p = defaults, jobs = [], dates = new Map()) =>
   recommend(listing, p, historyIndex(jobs, 'React'), dates)
 test('ranking separates leads from tracked applications and checks distinct currencies', () => {

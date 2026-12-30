@@ -56,7 +56,11 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var rows = builder.Configuration["SHORTLIST_STORAGE"] == "relational";
-if (rows) builder.Services.AddHostedService<Discovery>();
+if (rows)
+{
+    builder.Services.AddSingleton<Discovery>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<Discovery>());
+}
 var app = builder.Build();
 if (members != null && !rows) throw new InvalidOperationException("Accounts require relational storage.");
 var accounts = app.Services.GetRequiredService<Accounts>();
@@ -79,6 +83,11 @@ if (rows)
     app.MapCareer();
     app.MapPost("/api/v1/public-search", PublicSearch.Run);
     app.MapGet("/api/v1/discovery", Discovery.List);
+    if (desktop != null)
+        app.MapPost("/api/v1/discovery/refresh", (Discovery worker) => {
+            worker.RequestRefresh();
+            return Results.Accepted();
+        });
 }
 StageSettings.Map(app, rows);
 // Only the configured loopback endpoints may receive browser-side model requests.
