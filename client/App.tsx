@@ -602,7 +602,7 @@ function App({ expired = false }: { expired?: boolean }) {
           )}
         </header>
         <div role="status">{busy ? 'Working…' : notice}</div>
-        {!publicDemo && demo && login && (
+        {!desktop && !publicDemo && demo && login && (
           <form
             className="insights"
             onSubmit={(e) => {

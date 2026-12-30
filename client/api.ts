@@ -61,6 +61,8 @@ export async function exchange(path: string, options: RequestInit = {}) {
   } catch {
     throw Error('Server unreachable. Reload My board to check the latest version before retrying.')
   }
+  if (response.status === 401 && desktop)
+    throw Error('Could not open your local board. Close and reopen Shortlist.')
   if (response.status === 401 && access) {
     setAccessKey('')
     window.dispatchEvent(new Event(sessionEnded))
