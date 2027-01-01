@@ -1,0 +1,27 @@
+name: Publish Windows 0.1.7 beta
+on:
+  push:
+    branches: [release/windows-v0.1.7-beta]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'harryyang98/Shortlist'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: harryyang98/Shortlist
+    steps:
+      - name: Verify the tested build and publish the preview
+        run: |
+          set -euo pipefail
+          gh api repos/harryyang98/Shortlist/actions/artifacts/18267137649/zip > build.zip
+          echo '491ec8339fd0a4cc09096a4001cebeb439ebef394af1d0476f2f7b3774c47cc5  build.zip' | sha256sum -c -
+          exe=Shortlist-0.1.7-win-x64.exe
+          unzip build.zip "$exe" "$exe.sha256"
+          tr -d '\r' < "$exe.sha256" | sha256sum -c -
+          gh release create windows-v0.1.7 "$exe" "$exe.sha256" --target 7fc6d02c66f37d3ae9f9efaa5d9a7569eeb2e67a --prerelease --title 'Shortlist for Windows 0.1.7 Beta' --notes 'Download Shortlist-0.1.7-win-x64.exe under Assets and run it on Windows 11 x64. The beta is unsigned, so Windows may display a warning. The SHA-256 checksum is included. First launch may require internet access for WebView2.
+
+          Open Profile to set your job preferences, then try Discover and save a job to your board. Data is stored locally under your Windows account. Please back up important data and omit personal details from bug reports.'
